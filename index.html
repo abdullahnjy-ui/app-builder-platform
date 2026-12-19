@@ -122,7 +122,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <section class="stage" aria-live="polite">
 <div class="phone" id="phone"><div class="screen" id="screen"><div class="empty">ستظهر معاينة تطبيقك هنا بعد البناء</div></div></div>
 <div class="out"><button type="button" disabled>تنزيل APK</button><button type="button" disabled>نشر على المتجر</button></div>
-<p class="note">التنزيل والنشر يعملان بعد تفعيل البناء السحابي وحسابات المتاجر.</p>
+<p class="note">هذا تطبيق ويب يعمل داخل الجوال. ملفات APK والنشر على المتاجر مرحلة لاحقة.</p>
 </section>
 </div>
 </main>
@@ -177,59 +177,82 @@ $("signup").onclick=function(){
 $("out").onclick=function(){sb.auth.signOut()};
 
 function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
+var cache={};
 function loadMine(){
-  sb.from("apps").select("*").then(function(r){
+  sb.from("apps").select("id,name,platform,html").then(function(r){
     var ul=$("mine");
     if(r.error){ul.innerHTML='<li><small>تعذّر تحميل التطبيقات: '+esc(r.error.message)+'</small></li>';return}
     if(!r.data||!r.data.length){ul.innerHTML='<li><small>لا توجد تطبيقات محفوظة بعد.</small></li>';return}
     ul.innerHTML=r.data.slice().reverse().map(function(a){
-      return '<li><span>'+esc(a.name||"تطبيق")+'</span><small>'+(a.platform==="ios"?"آيفون":"أندرويد")+'</small></li>'
+      cache[a.id]=a.html;
+      return '<li><span>'+esc(a.name||"تطبيق")+' <small>'+(a.platform==="ios"?"آيفون":"أندرويد")+'</small></span>'+(a.html?'<button class="link" type="button" data-id="'+a.id+'">فتح</button>':'')+'</li>'
     }).join("");
+    Array.prototype.forEach.call(ul.querySelectorAll("button[data-id]"),function(b){b.onclick=function(){showHtml(cache[b.getAttribute("data-id")])}});
   });
 }
-
 var desc=$("desc"),go=$("go"),screen=$("screen"),phone=$("phone"),steps=$("steps").children;
 var platform="android",busy=false;
-var colors=["#2a6fdb","#0f8f7e","#c2410c","#7c3aed","#be185d"];
 function setPlat(p){platform=p;$("pa").setAttribute("aria-pressed",p==="android");$("pi").setAttribute("aria-pressed",p==="ios");phone.className="phone"+(p==="ios"?" ios":"")}
 $("pa").onclick=function(){setPlat("android")};
 $("pi").onclick=function(){setPlat("ios")};
 Array.prototype.forEach.call($("chips").children,function(c){c.onclick=function(){desc.value=c.textContent}});
-function parse(t){
-  var name="تطبيقي",rest=t,m=t.split(":");
-  if(m.length>1){name=m[0].trim();rest=m.slice(1).join(":")}
-  else{var w=t.replace(/^تطبيق\s+(ل|لـ)?/,"").trim().split(/\s+/).slice(0,3).join(" ");name=w||name}
-  var feats=rest.split(/[،,]|\sو(?=\S)/).map(function(s){return s.trim()}).filter(Boolean).slice(0,6);
-  if(!feats.length)feats=["الشاشة الرئيسية","الإعدادات"];
-  return {name:name.slice(0,28),feats:feats}
-}
-function render(a){
-  var c=colors[(a.name.length+a.feats.length)%colors.length];
-  var cards=a.feats.slice(0,5).map(function(f){return '<div class="card"><i></i><span>'+esc(f)+'</span></div>'}).join("");
-  var tabs=a.feats.slice(0,3).map(function(f){return '<span>'+esc(f.split(" ")[0])+'</span>'}).join("");
-  screen.style.setProperty("--app",c);
-  screen.innerHTML='<div class="bar">'+esc(a.name)+'</div><div class="body">'+cards+'</div><div class="tab">'+tabs+'</div>';
+function showHtml(html){
+  screen.innerHTML="";
+  var f=document.createElement("iframe");
+  f.setAttribute("sandbox","allow-scripts allow-forms");
+  f.style.cssText="width:100%;height:100%;border:0;background:#fff";
+  f.srcdoc=html;screen.appendChild(f);
 }
 function reset(){for(var i=0;i<steps.length;i++)steps[i].className="";msg($("saveMsg"),"")}
-function save(text,a){
-  return sb.from("apps").insert({user_id:user.id,name:a.name,description:text,platform:platform});
+function fail(text){reset();msg($("saveMsg"),text,"err");busy=false;go.disabled=false}
+function shell(name,color,body,js){
+  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+name+'</title><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f4f6fa;color:#14213d}h1{margin:0;padding:22px 14px 12px;background:'+color+';color:#fff;font-size:1.05rem}main{padding:12px}input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #cdd6e3}button{background:'+color+';color:#fff;border:0;cursor:pointer}.row{display:flex;gap:6px;margin-bottom:10px}.row input{flex:1;min-width:0}ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}li{background:#fff;border:1px solid #dde4ee;border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.9rem}li.done span{text-decoration:line-through;opacity:.55}.x{background:#fff;color:#b42318;border:1px solid #e6c3bf;padding:2px 8px}small{color:#5b6b82}</style></head><body><h1>'+name+'</h1><main>'+body+'</main><script>'+js+'<\/script></body></html>';
+}
+function kindOf(t){
+  if(/مهام|مهمة|task|todo|تذكير/i.test(t))return "todo";
+  if(/متجر|منتج|سلة|shop|store|بيع/i.test(t))return "store";
+  return "list";
+}
+function localBuild(t){
+  var p=t.split(":"),name=(p.length>1?p[0]:t.split(/\s+/).slice(0,3).join(" ")).trim().slice(0,28)||"تطبيقي";
+  var feats=(p.length>1?p.slice(1).join(":"):t).split(/[،,]/).map(function(x){return x.trim()}).filter(Boolean).slice(0,6);
+  var color=["#2a6fdb","#0f8f7e","#c2410c","#7c3aed","#be185d"][name.length%5],k=kindOf(t),html;
+  if(k==="todo"){
+    html=shell(name,color,'<div class="row"><input id="i" placeholder="مهمة جديدة"><button id="a">إضافة</button></div><ul id="l"></ul><p><small id="c"></small></p>',
+    'var d=[];function r(){var l=document.getElementById("l");l.innerHTML="";d.forEach(function(x,n){var li=document.createElement("li");if(x.d)li.className="done";var s=document.createElement("span");s.textContent=x.t;s.onclick=function(){x.d=!x.d;r()};var b=document.createElement("button");b.className="x";b.textContent="حذف";b.onclick=function(){d.splice(n,1);r()};li.appendChild(s);li.appendChild(b);l.appendChild(li)});document.getElementById("c").textContent="المتبقي: "+d.filter(function(x){return !x.d}).length+" من "+d.length}document.getElementById("a").onclick=function(){var i=document.getElementById("i");if(i.value.trim()){d.push({t:i.value.trim(),d:false});i.value="";r()}};r();');
+  }else if(k==="store"){
+    var items=(feats.length>2?feats:["منتج 1","منتج 2","منتج 3","منتج 4"]).slice(0,6).map(function(x,n){return {n:x,p:(n+2)*15}});
+    html=shell(name,color,'<ul id="l"></ul><p><b>السلة: <span id="t">0</span> ر.س</b> <small id="q"></small></p><button id="z">تفريغ السلة</button>',
+    'var it='+JSON.stringify(items)+',c=0,q=0;var l=document.getElementById("l");it.forEach(function(x){var li=document.createElement("li");var s=document.createElement("span");s.textContent=x.n+" - "+x.p+" ر.س";var b=document.createElement("button");b.textContent="أضف";b.onclick=function(){c+=x.p;q++;u()};li.appendChild(s);li.appendChild(b);l.appendChild(li)});function u(){document.getElementById("t").textContent=c;document.getElementById("q").textContent="("+q+" منتج)"}document.getElementById("z").onclick=function(){c=0;q=0;u()};');
+  }else{
+    html=shell(name,color,'<div class="row"><input id="i" placeholder="عنصر جديد"><button id="a">إضافة</button></div><ul id="l"></ul>'+(feats.length?'<p><small>الأقسام: '+feats.join(" · ").replace(/</g,"")+'</small></p>':''),
+    'var d=[];function r(){var l=document.getElementById("l");l.innerHTML="";d.forEach(function(x,n){var li=document.createElement("li");var s=document.createElement("span");s.textContent=x;var b=document.createElement("button");b.className="x";b.textContent="حذف";b.onclick=function(){d.splice(n,1);r()};li.appendChild(s);li.appendChild(b);l.appendChild(li)})}document.getElementById("a").onclick=function(){var i=document.getElementById("i");if(i.value.trim()){d.push(i.value.trim());i.value="";r()}};r();');
+  }
+  return {name:name,html:html};
+}
+function done(res,t,note){
+  for(var i=0;i<3;i++)steps[i].className="done";
+  showHtml(res.html);steps[3].className="run";
+  sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).then(function(x){
+    if(x.error){steps[3].className="";msg($("saveMsg"),"ظهر التطبيق لكن تعذّر الحفظ: "+x.error.message,"err")}
+    else{steps[3].className="done";msg($("saveMsg"),note+"تم حفظه في حسابك.","ok");loadMine()}
+    busy=false;go.disabled=false;
+  });
 }
 go.onclick=function(){
   if(busy||!user)return;
   var t=desc.value.trim();
   if(!t){desc.focus();desc.placeholder="اكتب وصفًا قصيرًا لتطبيقك أولًا";return}
   busy=true;go.disabled=true;reset();
-  var a=parse(t),i=0;
-  (function next(){
-    if(i>0)steps[i-1].className="done";
-    if(i<3){steps[i].className="run";if(i===2)render(a);i++;setTimeout(next,700);return}
-    steps[3].className="run";
-    save(t,a).then(function(r){
-      if(r.error){steps[3].className="";msg($("saveMsg"),"تعذّر الحفظ: "+r.error.message,"err")}
-      else{steps[3].className="done";msg($("saveMsg"),"تم حفظ التطبيق في حسابك.","ok");loadMine()}
-      busy=false;go.disabled=false;
-    });
-  })();
+  msg($("saveMsg"),"جارٍ البناء…");
+  steps[0].className="run";
+  var t1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
+  var t2=setTimeout(function(){steps[1].className="done";steps[2].className="run"},6000);
+  sb.functions.invoke("generate-app",{body:{description:t,platform:platform}}).then(function(r){
+    clearTimeout(t1);clearTimeout(t2);
+    if(r.error||!r.data||!r.data.html){done(localBuild(t),t,"تم البناء بالنمط المبسّط (الذكاء الاصطناعي غير مفعّل بعد). ");return}
+    done({name:r.data.name,html:r.data.html},t,"تم البناء بالذكاء الاصطناعي. ");
+  });
 };
 })();
 </script>
