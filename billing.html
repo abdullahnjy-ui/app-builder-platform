@@ -68,6 +68,7 @@ var ST={open:"بانتظار الدفع",paid:"مدفوعة",failed:"فشل ال
 var SUBST={trialing:"فترة تجريبية",active:"نشط",past_due:"متعثر الدفع"};
 var interval="monthly",me=null,prof={},INV=[],PLANS=[];
 function money(n){return Number(n||0).toFixed(2)}
+function ar(n,one,two,few,many){n=Number(n);return n===1?one:n===2?two:(n>=3&&n<=10)?n+" "+few:n+" "+many}
 function fmt(d){return d?new Date(d).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory"):"—"}
 function msg(t,k){var e=$("msg");e.textContent=t;e.className="msg "+(k||"")}
 
@@ -85,7 +86,7 @@ async function init(){
 async function loadCur(){
   var r=await sb.rpc("my_plan");
   if(r.error||!r.data){$("cur").textContent="تعذّر تحميل اشتراكك: "+(r.error?r.error.message:"");return}
-  var d=r.data,h='<h2>اشتراكي الحالي</h2><p style="margin:0"><b>'+esc(d.plan)+'</b>'+(d.status?' · '+esc(SUBST[d.status]||d.status):'')+' · '+d.used_apps+' من '+d.max_apps+' تطبيقات</p>';
+  var d=r.data,h='<h2>اشتراكي الحالي</h2><p style="margin:0"><b>'+esc(d.plan)+'</b>'+(d.status?' · '+esc(SUBST[d.status]||d.status):'')+' · التطبيقات: '+d.used_apps+'/'+d.max_apps+'</p>';
   if(d.plan_code!=="free"){
     h+='<p style="margin:6px 0;color:var(--muted)">'+(d.status==="trialing"?"تنتهي التجربة في ":"ينتهي الدور الحالي في ")+fmt(d.period_end)+(d.cancel_at_period_end?" · التجديد التلقائي ملغى":" · يتجدد تلقائيًا")+'</p>';
     h+='<button class="go alt" id="renew" type="button">'+(d.cancel_at_period_end?"استئناف التجديد التلقائي":"إلغاء التجديد التلقائي")+'</button>';
@@ -111,7 +112,7 @@ function renderPlans(){
     return '<div class="plan'+(window.__cur===p.code?" cur":"")+'"><b>'+esc(p.name)+'</b>'
       +'<div class="price">'+money(price)+' <small>'+esc(p.currency)+(interval==="yearly"?" / سنة":" / شهر")+'</small></div>'
       +(p.trial_days>0?'<span class="tag">تجربة مجانية '+p.trial_days+' يومًا</span>':'')
-      +'<ul class="f"><li>'+p.max_apps+' تطبيقات محفوظة</li><li>'+(p.ai_generations_monthly>0?p.ai_generations_monthly+' توليد بالذكاء الاصطناعي شهريًا':'بناء بالقوالب')+'</li><li>نشر '+p.publish_slots+' تطبيقات ضمن الباقة</li><li>مساحة '+p.storage_mb+' ميجابايت</li>'+feats+'</ul>'
+      +'<ul class="f"><li>حفظ حتى '+ar(p.max_apps,"تطبيق واحد","تطبيقين","تطبيقات","تطبيقًا")+'</li><li>'+(p.ai_generations_monthly>0?ar(p.ai_generations_monthly,"عملية توليد","عمليتا توليد","عمليات توليد","عملية توليد")+' بالذكاء الاصطناعي شهريًا':'بناء بالقوالب')+'</li><li>'+(p.publish_slots>0?'نشر '+ar(p.publish_slots,"تطبيق واحد","تطبيقين","تطبيقات","تطبيقًا")+' ضمن الباقة':'النشر برسوم شهرية')+'</li><li>مساحة '+p.storage_mb+' ميجابايت</li>'+feats+'</ul>'
       +(isFree?'<span style="color:var(--muted)">الباقة الأساسية</span>':'<button class="go" type="button" data-plan="'+esc(p.code)+'">'+(window.__cur===p.code?"تجديد / إعادة الشراء":"اشترك")+'</button>')
       +'</div>';
   }).join("");

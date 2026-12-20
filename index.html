@@ -185,7 +185,7 @@ function loadAccount(){
     if(r.error||!r.data)return;
     planUsed=r.data.used_apps;planMax=r.data.max_apps;
     var roles={super_admin:" · مدير عام",admin:" · أدمن"};
-    $("planInfo").textContent="الباقة: "+r.data.plan+" · "+planUsed+" من "+planMax+" تطبيقات"+(r.data.ai_limit!==undefined?" · توليد AI: "+r.data.ai_used+"/"+r.data.ai_limit+" · نشر مشمول: "+r.data.publish_used+"/"+r.data.publish_slots:"")+(roles[r.data.role]||"");
+    $("planInfo").textContent="الباقة: "+r.data.plan+" · التطبيقات: "+planUsed+"/"+planMax+(r.data.ai_limit!==undefined?" · توليد AI: "+r.data.ai_used+"/"+r.data.ai_limit+" · نشر مشمول: "+r.data.publish_used+"/"+r.data.publish_slots:"")+(roles[r.data.role]||"");
   });
 }
 sb.auth.getSession().then(function(r){setUser(r.data.session?r.data.session.user:null)});
@@ -353,7 +353,7 @@ function done(res,t,note){
 }
 go.onclick=function(){
   if(busy||!user)return;
-  if(planMax!==null&&planUsed>=planMax){msg($("saveMsg"),"وصلت إلى حد باقتك ("+planMax+" تطبيقات). رقِّ باقتك للمتابعة.","err");return}
+  if(planMax!==null&&planUsed>=planMax){msg($("saveMsg"),"وصلت إلى حد باقتك في عدد التطبيقات ("+planMax+"). رقِّ باقتك للمتابعة.","err");return}
   var t=desc.value.trim();
   if(!t){desc.focus();desc.placeholder="اكتب وصفًا قصيرًا لتطبيقك أولًا";return}
   busy=true;go.disabled=true;reset();
