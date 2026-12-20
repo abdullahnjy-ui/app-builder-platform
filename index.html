@@ -62,7 +62,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .mine{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .mine li{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:.92rem;display:flex;justify-content:space-between;gap:10px}
 .mine small{color:var(--muted)}
-.hidden{display:none}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.mine li{flex-wrap:wrap}.hidden{display:none}
 @media(prefers-reduced-motion:reduce){.steps li.run .dot{animation:none}}
 </style>
 </head>
@@ -185,7 +185,7 @@ function loadAccount(){
     if(r.error||!r.data)return;
     planUsed=r.data.used_apps;planMax=r.data.max_apps;
     var roles={super_admin:" · مدير عام",admin:" · أدمن"};
-    $("planInfo").textContent="الباقة: "+r.data.plan+" · "+planUsed+" من "+planMax+" تطبيقات"+(roles[r.data.role]||"");
+    $("planInfo").textContent="الباقة: "+r.data.plan+" · "+planUsed+" من "+planMax+" تطبيقات"+(r.data.ai_limit!==undefined?" · توليد AI: "+r.data.ai_used+"/"+r.data.ai_limit+" · نشر مشمول: "+r.data.publish_used+"/"+r.data.publish_slots:"")+(roles[r.data.role]||"");
   });
 }
 sb.auth.getSession().then(function(r){setUser(r.data.session?r.data.session.user:null)});
@@ -241,18 +241,66 @@ $("pf_save").onclick=function(){
 };
 
 function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
-var cache={};
+var cache={},apps={};
+var PUBST={draft:"مسودة",published:"منشور",suspended:"موقوف"};
+function siteLink(slug){return location.origin+location.pathname.replace(/[^\/]*$/,"")+"app.html?s="+slug}
 function loadMine(){
-  sb.from("apps").select("id,name,platform,html").then(function(r){
+  sb.from("apps").select("id,name,platform,html,status,slug,export_purchased").then(function(r){
     var ul=$("mine");
     if(r.error){ul.innerHTML='<li><small>تعذّر تحميل التطبيقات: '+esc(r.error.message)+'</small></li>';return}
     if(!r.data||!r.data.length){ul.innerHTML='<li><small>لا توجد تطبيقات محفوظة بعد.</small></li>';return}
     ul.innerHTML=r.data.slice().reverse().map(function(a){
-      cache[a.id]=a.html;
-      return '<li><span>'+esc(a.name||"تطبيق")+' <small>'+(a.platform==="ios"?"آيفون":"أندرويد")+'</small></span>'+(a.html?'<button class="link" type="button" data-id="'+a.id+'">فتح</button>':'')+'</li>'
+      var id=esc(String(a.id));cache[String(a.id)]=a.html;apps[String(a.id)]=a;
+      var b=(a.html?'<button class="link" type="button" data-a="open" data-id="'+id+'">فتح</button>':'')
+        +(a.status==="published"?'<button class="link" type="button" data-a="link" data-id="'+id+'">الرابط</button><button class="link" type="button" data-a="unpub" data-id="'+id+'">إلغاء النشر</button>':'<button class="link" type="button" data-a="pub" data-id="'+id+'">نشر</button>')
+        +'<button class="link" type="button" data-a="export" data-id="'+id+'">'+(a.export_purchased?"تنزيل":"نقل")+'</button>';
+      return '<li><span>'+esc(a.name||"تطبيق")+' <small>'+(a.platform==="ios"?"آيفون":"أندرويد")+' · '+(PUBST[a.status]||"")+'</small></span><span class="acts">'+b+'</span></li>';
     }).join("");
-    Array.prototype.forEach.call(ul.querySelectorAll("button[data-id]"),function(b){b.onclick=function(){showHtml(cache[b.getAttribute("data-id")])}});
+    ul.onclick=function(ev){var b=ev.target.closest("button[data-a]");if(b)appAction(b.getAttribute("data-a"),b.getAttribute("data-id"))};
   });
+}
+function downloadHtml(name,html){
+  var u=URL.createObjectURL(new Blob([html],{type:"text/html"})),a=document.createElement("a");
+  a.href=u;a.download=(name||"app")+".html";document.body.appendChild(a);a.click();a.remove();
+}
+function appAction(act,id){
+  var a=apps[id],m=$("saveMsg");
+  if(act==="open"){showHtml(cache[id]);return}
+  if(act==="link"){
+    var u=siteLink(a.slug);
+    (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){msg(m,"تم نسخ الرابط: "+u,"ok")},function(){msg(m,"رابط تطبيقك: "+u,"ok")});
+    return;
+  }
+  if(act==="unpub"){
+    sb.rpc("unpublish_app",{p_app:id}).then(function(r){if(r.error)msg(m,r.error.message,"err");else{msg(m,"تم إلغاء النشر. التطبيق محفوظ كمسودة.","ok");loadMine();loadAccount()}});
+    return;
+  }
+  if(act==="pub"){
+    sb.rpc("publish_app",{p_app:id}).then(function(r){
+      if(r.error){msg(m,r.error.message,"err");return}
+      if(r.data.need_payment){
+        if(!window.confirm("النشر على المنصة يحتاج رسوم "+r.data.fee+" شهريًا. إنشاء الفاتورة؟"))return;
+        sb.rpc("start_app_checkout",{p_app:id,p_kind:"publish"}).then(function(c){
+          if(c.error)msg(m,c.error.message,"err");
+          else msg(m,"أُنشئت الفاتورة "+c.data.number+" بمبلغ "+c.data.total+". ادفعها من «الباقات والفواتير» ثم اضغط نشر مرة أخرى.","ok");
+        });
+        return;
+      }
+      msg(m,"تم النشر. رابط تطبيقك: "+siteLink(r.data.slug),"ok");loadMine();loadAccount();
+    });
+    return;
+  }
+  if(act==="export"){
+    if(a.export_purchased){
+      sb.rpc("get_export",{p_app:id}).then(function(g){if(g.error)msg(m,g.error.message,"err");else downloadHtml(g.data.name,g.data.html)});
+      return;
+    }
+    if(!window.confirm("نقل التطبيق رسوم لمرة واحدة، وبعده لا التزام شهريًا عليه في المنصة. إنشاء الفاتورة؟"))return;
+    sb.rpc("start_app_checkout",{p_app:id,p_kind:"export"}).then(function(c){
+      if(c.error)msg(m,c.error.message,"err");
+      else msg(m,"أُنشئت الفاتورة "+c.data.number+" بمبلغ "+c.data.total+". ادفعها من «الباقات والفواتير» ثم اضغط تنزيل.","ok");
+    });
+  }
 }
 var desc=$("desc"),go=$("go"),screen=$("screen"),phone=$("phone"),steps=$("steps").children;
 var platform="android",busy=false;

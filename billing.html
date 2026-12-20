@@ -111,7 +111,7 @@ function renderPlans(){
     return '<div class="plan'+(window.__cur===p.code?" cur":"")+'"><b>'+esc(p.name)+'</b>'
       +'<div class="price">'+money(price)+' <small>'+esc(p.currency)+(interval==="yearly"?" / سنة":" / شهر")+'</small></div>'
       +(p.trial_days>0?'<span class="tag">تجربة مجانية '+p.trial_days+' يومًا</span>':'')
-      +'<ul class="f"><li>حتى '+p.max_apps+' تطبيقًا</li><li>مساحة '+p.storage_mb+' ميجابايت</li>'+feats+'</ul>'
+      +'<ul class="f"><li>'+p.max_apps+' تطبيقات محفوظة</li><li>'+(p.ai_generations_monthly>0?p.ai_generations_monthly+' توليد بالذكاء الاصطناعي شهريًا':'بناء بالقوالب')+'</li><li>نشر '+p.publish_slots+' تطبيقات ضمن الباقة</li><li>مساحة '+p.storage_mb+' ميجابايت</li>'+feats+'</ul>'
       +(isFree?'<span style="color:var(--muted)">الباقة الأساسية</span>':'<button class="go" type="button" data-plan="'+esc(p.code)+'">'+(window.__cur===p.code?"تجديد / إعادة الشراء":"اشترك")+'</button>')
       +'</div>';
   }).join("");
@@ -169,7 +169,7 @@ function openInvoice(i){
    +'<h1>فاتورة '+esc(i.number)+'</h1><p>التاريخ: '+fmt(i.issued_at)+' · الحالة: '+esc(ST[i.status]||i.status)+'</p>'
    +'<p>العميل: '+esc(prof.full_name||"")+' '+esc(prof.company||"")+' '+esc(me.email)+'</p>'
    +'<table><tr><th>البند</th><th>المبلغ</th></tr>'
-   +'<tr><td>باقة '+esc(d.plan_name)+' ('+(d.interval==="yearly"?"سنوي":"شهري")+')</td><td>'+money(d.list_price)+'</td></tr>'
+   +'<tr><td>'+(d.line?esc(d.line):'باقة '+esc(d.plan_name)+' ('+(d.interval==="yearly"?"سنوي":"شهري")+')')+'</td><td>'+money(d.list_price)+'</td></tr>'
    +(d.discount>0?'<tr><td>خصم '+esc(d.coupon||"")+'</td><td>-'+money(d.discount)+'</td></tr>':'')
    +'<tr><td>المجموع قبل الضريبة</td><td>'+money(i.amount)+'</td></tr><tr><td>الضريبة</td><td>'+money(i.tax)+'</td></tr>'
    +'<tr class="t"><td>الإجمالي</td><td>'+money(i.total)+' '+esc(i.currency)+'</td></tr></table>'

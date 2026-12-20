@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تطبيق</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+html,body{height:100%;margin:0;font-family:system-ui,sans-serif;background:#fff;color:#14213d}
+iframe{border:0;width:100%;height:100%;display:block}
+.m{display:flex;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;font-size:1.05rem;line-height:1.8}
+@media (prefers-color-scheme:dark){html,body{background:#0e1420;color:#e8eef8}}
+</style>
+</head>
+<body>
+<div class="m" id="m">جارٍ التحميل…</div>
+<script>
+(function(){
+var sb=supabase.createClient("https://tlcpbqdqngosrcxjmlff.supabase.co","sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg");
+var slug=new URLSearchParams(location.search).get("s");
+var m=document.getElementById("m");
+if(!slug){m.textContent="رابط غير صالح.";return}
+sb.rpc("get_public_app",{p_slug:slug}).then(function(r){
+  if(r.error||!r.data){m.textContent="هذا التطبيق غير موجود أو غير منشور.";return}
+  document.title=r.data.name||"تطبيق";
+  if(r.data.status==="suspended"){m.textContent="هذا التطبيق متوقف مؤقتًا. على صاحبه تجديد رسوم النشر.";return}
+  var f=document.createElement("iframe");
+  f.setAttribute("sandbox","allow-scripts allow-forms");
+  f.srcdoc=r.data.html;
+  document.body.replaceChild(f,m);
+});
+})();
+</script>
+</body>
+</html>
