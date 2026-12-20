@@ -70,7 +70,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <div class="wrap">
 <header>
 <span class="brand">منصة بناء التطبيقات</span>
-<span class="who hidden" id="who"><span id="email"></span><button class="link" id="out" type="button">خروج</button></span>
+<span class="who hidden" id="who"><span id="email"></span><a class="link" href="billing.html" style="text-decoration:none">الباقات والفواتير</a><a class="link hidden" id="adminLink" href="admin.html" style="text-decoration:none">لوحة الإدارة</a><button class="link" id="out" type="button">خروج</button></span>
 </header>
 
 <section id="authView" class="panel hidden" style="max-width:420px;margin:0 auto" aria-label="الدخول">
@@ -179,7 +179,7 @@ function loadAccount(){
     if(r.error||!r.data)return;
     if(r.data.status==="suspended"){sb.auth.signOut().then(function(){msg($("authMsg"),"حسابك موقوف. تواصل مع الدعم.","err")});return}
     $("pf_name").value=r.data.full_name||"";$("pf_company").value=r.data.company||"";$("pf_phone").value=r.data.phone||"";
-    window.__role=r.data.role;
+    window.__role=r.data.role;$("adminLink").classList.toggle("hidden",!(r.data.role==="admin"||r.data.role==="super_admin"));
   });
   sb.rpc("my_plan").then(function(r){
     if(r.error||!r.data)return;

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الباقات والفواتير</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#eef2f6;--surface:#fff;--ink:#14213d;--muted:#5b6b82;--line:#d3dbe6;--accent:#2a6fdb;--accent-ink:#fff;--ok:#0f8f7e;--err:#b42318;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1420;--surface:#161e2e;--ink:#e8eef8;--muted:#93a3bd;--line:#27324a;--accent:#5b9bff;--accent-ink:#0e1420;--ok:#3ccfb9;--err:#ff8a7a;--warn:#f5b042}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;line-height:1.7}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 18px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:18px;flex-wrap:wrap}
+h1{font-size:1.5rem;margin:0 0 14px}h2{font-size:1.05rem;margin:0 0 12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.link{font:inherit;font-size:.9rem;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+.go{font:inherit;font-weight:700;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);padding:8px 18px;cursor:pointer}
+.go.alt{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.go:disabled{opacity:.6}
+input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;border:0;background:transparent;color:var(--muted);padding:6px 16px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.plan{border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.plan.cur{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.price{font-size:1.6rem;font-weight:700}.price small{font-size:.8rem;color:var(--muted);font-weight:400}
+.tag{font-size:.75rem;color:var(--ok)}
+ul.f{margin:0;padding:0 18px 0 0;color:var(--muted);font-size:.9rem}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:right;padding:8px;border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}
+.msg{min-height:1.5em;font-size:.92rem;margin:8px 0 0}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="link" href="./">← العودة للمنصة</a><span id="who" style="color:var(--muted);font-size:.9rem"></span></header>
+<h1>الباقات والفواتير</h1>
+<p class="msg" id="gate"></p>
+<main id="main" class="hidden">
+<section class="panel" id="cur" aria-label="اشتراكي"></section>
+<section class="panel" aria-label="الباقات">
+<h2>اختر باقتك</h2>
+<div class="row">
+<div class="seg" role="group" aria-label="دورة الفوترة"><button type="button" id="bm" aria-pressed="true">شهري</button><button type="button" id="by" aria-pressed="false">سنوي</button></div>
+<input id="coupon" placeholder="كوبون خصم (اختياري)" dir="ltr">
+</div>
+<div class="plans" id="plans"></div>
+<p class="msg" id="msg" role="status"></p>
+</section>
+<section class="panel hidden" id="payBox" aria-label="الدفع"></section>
+<section class="panel" aria-label="فواتيري"><h2>فواتيري</h2><div class="scroll" id="inv"></div></section>
+</main>
+</div>
+<script>
+(function(){
+var SUPABASE_URL="https://tlcpbqdqngosrcxjmlff.supabase.co";
+var SUPABASE_KEY="sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg";
+var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var ST={open:"بانتظار الدفع",paid:"مدفوعة",failed:"فشل الدفع",refunded:"مستردة",void:"ملغاة",draft:"مسودة"};
+var SUBST={trialing:"فترة تجريبية",active:"نشط",past_due:"متعثر الدفع"};
+var interval="monthly",me=null,prof={},INV=[],PLANS=[];
+function money(n){return Number(n||0).toFixed(2)}
+function fmt(d){return d?new Date(d).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory"):"—"}
+function msg(t,k){var e=$("msg");e.textContent=t;e.className="msg "+(k||"")}
+
+async function init(){
+  var s=await sb.auth.getSession();
+  if(!s.data.session){$("gate").innerHTML='سجّل الدخول أولًا من <a href="./">صفحة المنصة</a>.';return}
+  me=s.data.session.user;$("who").textContent=me.email;
+  $("main").classList.remove("hidden");
+  var p=await sb.from("profiles").select("full_name,company,status").eq("id",me.id).single();
+  prof=p.data||{};
+  if(prof.status==="suspended"){$("main").classList.add("hidden");$("gate").textContent="حسابك موقوف. تواصل مع الدعم.";return}
+  await Promise.all([loadCur(),loadPlans(),loadInv()]);
+}
+
+async function loadCur(){
+  var r=await sb.rpc("my_plan");
+  if(r.error||!r.data){$("cur").textContent="تعذّر تحميل اشتراكك: "+(r.error?r.error.message:"");return}
+  var d=r.data,h='<h2>اشتراكي الحالي</h2><p style="margin:0"><b>'+esc(d.plan)+'</b>'+(d.status?' · '+esc(SUBST[d.status]||d.status):'')+' · '+d.used_apps+' من '+d.max_apps+' تطبيقات</p>';
+  if(d.plan_code!=="free"){
+    h+='<p style="margin:6px 0;color:var(--muted)">'+(d.status==="trialing"?"تنتهي التجربة في ":"ينتهي الدور الحالي في ")+fmt(d.period_end)+(d.cancel_at_period_end?" · التجديد التلقائي ملغى":" · يتجدد تلقائيًا")+'</p>';
+    h+='<button class="go alt" id="renew" type="button">'+(d.cancel_at_period_end?"استئناف التجديد التلقائي":"إلغاء التجديد التلقائي")+'</button>';
+  }
+  if(d.status==="past_due")h+='<p class="msg warn">تعثّر دفع اشتراكك. ادفع الفاتورة المعلّقة قبل '+fmt(d.grace_until)+' حتى لا يتوقف اشتراكك.</p>';
+  $("cur").innerHTML=h;
+  if($("renew"))$("renew").onclick=async function(){
+    var x=await sb.rpc("set_auto_renew",{p_on:d.cancel_at_period_end});
+    if(x.error)msg("تعذّر التحديث: "+x.error.message,"err");else loadCur();
+  };
+  window.__cur=d.plan_code;
+}
+
+async function loadPlans(){
+  var r=await sb.from("plans").select("*").eq("is_active",true).order("price_monthly");
+  if(r.error){$("plans").textContent="تعذّر تحميل الباقات";return}
+  PLANS=r.data;renderPlans();
+}
+function renderPlans(){
+  $("plans").innerHTML=PLANS.map(function(p){
+    var price=interval==="yearly"?p.price_yearly:p.price_monthly,feats=(p.features||[]).map(function(f){return "<li>"+esc(f)+"</li>"}).join("");
+    var isFree=p.code==="free";
+    return '<div class="plan'+(window.__cur===p.code?" cur":"")+'"><b>'+esc(p.name)+'</b>'
+      +'<div class="price">'+money(price)+' <small>'+esc(p.currency)+(interval==="yearly"?" / سنة":" / شهر")+'</small></div>'
+      +(p.trial_days>0?'<span class="tag">تجربة مجانية '+p.trial_days+' يومًا</span>':'')
+      +'<ul class="f"><li>حتى '+p.max_apps+' تطبيقًا</li><li>مساحة '+p.storage_mb+' ميجابايت</li>'+feats+'</ul>'
+      +(isFree?'<span style="color:var(--muted)">الباقة الأساسية</span>':'<button class="go" type="button" data-plan="'+esc(p.code)+'">'+(window.__cur===p.code?"تجديد / إعادة الشراء":"اشترك")+'</button>')
+      +'</div>';
+  }).join("");
+  Array.prototype.forEach.call($("plans").querySelectorAll("button[data-plan]"),function(b){b.onclick=function(){subscribe(b.getAttribute("data-plan"))}});
+}
+$("bm").onclick=function(){interval="monthly";$("bm").setAttribute("aria-pressed","true");$("by").setAttribute("aria-pressed","false");renderPlans()};
+$("by").onclick=function(){interval="yearly";$("by").setAttribute("aria-pressed","true");$("bm").setAttribute("aria-pressed","false");renderPlans()};
+
+async function subscribe(code){
+  msg("جارٍ إنشاء الطلب…");$("payBox").classList.add("hidden");
+  var c=$("coupon").value.trim();
+  var r=await sb.rpc("start_checkout",{p_plan:code,p_interval:interval,p_coupon:c||null});
+  if(r.error){msg(r.error.message,"err");return}
+  var d=r.data;
+  if(d.trial){msg("بدأت فترتك التجريبية ("+d.trial_days+" يومًا). استمتع بمزايا الباقة.","ok");loadCur();loadPlans();return}
+  msg("");showPay(d);loadInv();
+}
+function showPay(d){
+  var live=d.mode!=="test";
+  $("payBox").classList.remove("hidden");
+  $("payBox").innerHTML='<h2>إتمام الدفع</h2><p style="margin:0 0 10px">فاتورة <b>'+esc(d.number)+'</b> · الإجمالي <b>'+money(d.total)+'</b></p>'
+    +(live?'<p class="msg warn">بوابة الدفع الحقيقية غير مفعّلة بعد. سيُفعَّل الدفع عند ربط البوابة.</p>'
+          :'<p class="msg warn">وضع تجريبي: لا يوجد خصم حقيقي من أي بطاقة.</p><div class="row"><button class="go" id="payOk" type="button">ادفع الآن (تجريبي)</button><button class="go alt" id="payNo" type="button">محاكاة فشل الدفع</button></div>')
+    +'<p class="msg" id="payMsg"></p>';
+  if(!live){$("payOk").onclick=function(){pay(d.invoice_id,true)};$("payNo").onclick=function(){pay(d.invoice_id,false)}}
+  $("payBox").scrollIntoView({behavior:"smooth"});
+}
+async function pay(id,ok){
+  var r=await sb.rpc("simulate_payment",{p_invoice:id,p_ok:ok});
+  var m=$("payMsg")||$("msg");
+  if(r.error){m.textContent=r.error.message;m.className="msg err";return}
+  if(ok){m.textContent="تم الدفع وتفعيل اشتراكك.";m.className="msg ok"}else{m.textContent="فشل الدفع (محاكاة). يمكنك المحاولة من جديد من قائمة الفواتير.";m.className="msg err"}
+  loadCur();loadPlans();loadInv();
+}
+
+async function loadInv(){
+  var r=await sb.from("invoices").select("*").order("issued_at",{ascending:false}).limit(100);
+  if(r.error){$("inv").textContent="تعذّر تحميل الفواتير";return}
+  INV=r.data;
+  if(!INV.length){$("inv").innerHTML='<p class="msg">لا توجد فواتير بعد.</p>';return}
+  $("inv").innerHTML='<table><tr><th>الرقم</th><th>التاريخ</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>'
+    +INV.map(function(i,n){
+      return '<tr><td>'+esc(i.number)+'</td><td>'+fmt(i.issued_at)+'</td><td>'+money(i.total)+' '+esc(i.currency)+'</td><td>'+esc(ST[i.status]||i.status)+'</td><td>'
+        +'<button class="link" type="button" data-view="'+n+'">عرض</button> '
+        +((i.status==="open"||i.status==="failed")?'<button class="link" type="button" data-pay="'+n+'">ادفع</button>':'')+'</td></tr>';
+    }).join("")+'</table>';
+  Array.prototype.forEach.call($("inv").querySelectorAll("button[data-view]"),function(b){b.onclick=function(){openInvoice(INV[+b.getAttribute("data-view")])}});
+  Array.prototype.forEach.call($("inv").querySelectorAll("button[data-pay]"),function(b){b.onclick=function(){var i=INV[+b.getAttribute("data-pay")];showPay({number:i.number,total:i.total,invoice_id:i.id,mode:"test"})}});
+}
+
+function openInvoice(i){
+  var d=i.details||{};
+  var html='<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>'+esc(i.number)+'</title>'
+   +'<style>body{font-family:system-ui,sans-serif;max-width:680px;margin:30px auto;padding:0 16px;color:#14213d}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #ddd;text-align:right}.t td{font-weight:700}button{padding:8px 16px;margin-top:20px}@media print{button{display:none}}</style>'
+   +'<h1>فاتورة '+esc(i.number)+'</h1><p>التاريخ: '+fmt(i.issued_at)+' · الحالة: '+esc(ST[i.status]||i.status)+'</p>'
+   +'<p>العميل: '+esc(prof.full_name||"")+' '+esc(prof.company||"")+' '+esc(me.email)+'</p>'
+   +'<table><tr><th>البند</th><th>المبلغ</th></tr>'
+   +'<tr><td>باقة '+esc(d.plan_name)+' ('+(d.interval==="yearly"?"سنوي":"شهري")+')</td><td>'+money(d.list_price)+'</td></tr>'
+   +(d.discount>0?'<tr><td>خصم '+esc(d.coupon||"")+'</td><td>-'+money(d.discount)+'</td></tr>':'')
+   +'<tr><td>المجموع قبل الضريبة</td><td>'+money(i.amount)+'</td></tr><tr><td>الضريبة</td><td>'+money(i.tax)+'</td></tr>'
+   +'<tr class="t"><td>الإجمالي</td><td>'+money(i.total)+' '+esc(i.currency)+'</td></tr></table>'
+   +'<button onclick="print()">طباعة / حفظ PDF</button></html>';
+  window.open(URL.createObjectURL(new Blob([html],{type:"text/html"})),"_blank");
+}
+init();
+})();
+</script>
+</body>
+</html>

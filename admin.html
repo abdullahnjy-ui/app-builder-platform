@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>لوحة الإدارة</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#eef2f6;--surface:#fff;--ink:#14213d;--muted:#5b6b82;--line:#d3dbe6;--accent:#2a6fdb;--accent-ink:#fff;--ok:#0f8f7e;--err:#b42318;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1420;--surface:#161e2e;--ink:#e8eef8;--muted:#93a3bd;--line:#27324a;--accent:#5b9bff;--accent-ink:#0e1420;--ok:#3ccfb9;--err:#ff8a7a;--warn:#f5b042}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 18px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:14px;flex-wrap:wrap}
+h1{font-size:1.5rem;margin:0 0 12px}h2{font-size:1.05rem;margin:0 0 12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.link,.tab{font:inherit;font-size:.9rem;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+.tab[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.go{font:inherit;font-weight:700;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);padding:7px 16px;cursor:pointer}
+.sm{font:inherit;font-size:.82rem;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:7px;padding:2px 9px;cursor:pointer;margin:1px}
+.sm.red{color:var(--err)}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-width:100%}
+td input{width:90px}td input.w{width:140px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card b{display:block;font-size:1.5rem}.card span{color:var(--muted);font-size:.85rem}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.scroll{overflow-x:auto}
+.msg{min-height:1.5em;font-size:.92rem;margin:8px 0 0}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="link" href="./">← العودة للمنصة</a><span id="who" style="color:var(--muted);font-size:.9rem"></span></header>
+<h1>لوحة الإدارة</h1>
+<p class="msg" id="gate"></p>
+<div id="main" class="hidden">
+<nav class="tabs" id="tabs" aria-label="الأقسام"></nav>
+<p class="msg" id="note" role="status"></p>
+<section class="panel" id="view" aria-live="polite"></section>
+</div>
+</div>
+<script>
+(function(){
+var SUPABASE_URL="https://tlcpbqdqngosrcxjmlff.supabase.co";
+var SUPABASE_KEY="sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg";
+var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function money(n){return Number(n||0).toFixed(2)}
+function fmt(d){return d?new Date(d).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory"):"—"}
+function note(t,k){var e=$("note");e.textContent=t;e.className="msg "+(k||"")}
+var ROLE={user:"مشترك",admin:"أدمن",super_admin:"مدير عام"};
+var STAT={active:"فعّال",suspended:"موقوف"};
+var PST={pending:"قيد الانتظار",succeeded:"ناجحة",failed:"فاشلة",refunded:"مستردة",partially_refunded:"استرداد جزئي"};
+var me=null,myRole="user",USERS={},cur="metrics";
+
+function T(heads,rows){
+  if(!rows.length)return '<p class="msg">لا توجد بيانات.</p>';
+  return '<div class="scroll"><table><tr>'+heads.map(function(h){return "<th>"+h+"</th>"}).join("")+'</tr>'
+    +rows.map(function(r){return "<tr>"+r.map(function(c){return "<td>"+c+"</td>"}).join("")+"</tr>"}).join("")+'</table></div>';
+}
+function btn(act,id,label,arg,red){return '<button class="sm'+(red?' red':'')+'" type="button" data-act="'+act+'" data-id="'+esc(id)+'"'+(arg!==undefined?' data-arg="'+esc(arg)+'"':'')+'>'+label+'</button>'}
+
+async function init(){
+  var s=await sb.auth.getSession();
+  if(!s.data.session){$("gate").innerHTML='سجّل الدخول أولًا من <a href="./">صفحة المنصة</a>.';return}
+  me=s.data.session.user;$("who").textContent=me.email;
+  var p=await sb.from("profiles").select("role,status").eq("id",me.id).single();
+  if(p.error||!p.data||p.data.status!=="active"||(p.data.role!=="admin"&&p.data.role!=="super_admin")){
+    $("gate").textContent="هذه الصفحة للأدمن والمدير العام فقط.";return;
+  }
+  myRole=p.data.role;
+  $("main").classList.remove("hidden");
+  var tabs=[["metrics","المؤشرات"],["users","المشتركون"],["payments","المدفوعات"],["apps","التطبيقات"]];
+  if(myRole==="super_admin")tabs=tabs.concat([["plans","الباقات"],["coupons","الكوبونات"],["settings","الإعدادات"],["audit","سجل التدقيق"]]);
+  $("tabs").innerHTML=tabs.map(function(t){return '<button class="tab" type="button" data-tab="'+t[0]+'" aria-pressed="false">'+t[1]+'</button>'}).join("");
+  Array.prototype.forEach.call($("tabs").children,function(b){b.onclick=function(){show(b.getAttribute("data-tab"))}});
+  show("metrics");
+}
+async function loadUsers(){
+  var r=await sb.from("profiles").select("id,email,full_name,company,role,status,created_at").order("created_at",{ascending:false}).limit(500);
+  if(r.error){note("تعذّر تحميل المشتركين: "+r.error.message,"err");return []}
+  r.data.forEach(function(u){USERS[u.id]=u});return r.data;
+}
+async function show(name){
+  cur=name;note("");
+  Array.prototype.forEach.call($("tabs").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-tab")===name)});
+  $("view").innerHTML='<p class="msg">جارٍ التحميل…</p>';
+  try{await VIEWS[name]()}catch(e){$("view").innerHTML='<p class="msg err">'+esc(e.message)+'</p>'}
+}
+var VIEWS={};
+
+VIEWS.metrics=async function(){
+  var r=await sb.rpc("admin_metrics");
+  if(r.error)throw r.error;
+  var m=r.data,churnBase=Number(m.paid_active)+Number(m.canceled_30d),churn=churnBase?(100*m.canceled_30d/churnBase).toFixed(1)+"%":"0%";
+  var h='<div class="cards">'
+   +[["المشتركون",m.users_total],["جدد (30 يومًا)",m.users_30d],["اشتراكات مدفوعة",m.paid_active],["متعثرة الدفع",m.past_due],["الإيراد الشهري المتكرر",money(m.mrr)],["إيراد 30 يومًا",money(m.revenue_30d)],["معدل الإلغاء 30 يومًا",churn],["التطبيقات",m.apps_total],["تطبيقات مُبلَّغ عنها",m.flagged_apps]]
+     .map(function(c){return '<div class="card"><b>'+esc(c[1])+'</b><span>'+c[0]+'</span></div>'}).join("")+'</div>'
+   +'<button class="go" type="button" data-act="process" data-id="0">تشغيل معالجة الاشتراكات (تجديد/انتهاء)</button>';
+  if(myRole==="super_admin"){
+    var s=await sb.rpc("super_report");
+    if(!s.error)h+='<h2 style="margin-top:20px">الإيراد الشهري (آخر 6 أشهر)</h2>'+T(["الشهر","الإيراد","عدد الفواتير"],(s.data||[]).map(function(x){return [fmt(x.m),money(x.revenue),x.invoices]}));
+  }
+  $("view").innerHTML=h;
+};
+
+VIEWS.users=async function(){
+  var rows=await loadUsers();
+  var h='<div class="row"><input id="q" placeholder="بحث بالبريد أو الاسم" aria-label="بحث"></div>'
+   +T(["البريد","الاسم","الشركة","الدور","الحالة","التسجيل","إجراءات"],rows.map(function(u){
+     var a="";
+     if(u.id!==me.id&&u.role!=="super_admin"){
+       a+=btn("status",u.id,u.status==="active"?"إيقاف":"تفعيل",u.status==="active"?"suspended":"active",u.status==="active");
+       if(myRole==="super_admin")a+=btn("role",u.id,u.role==="admin"?"إزالة أدمن":"تعيين أدمن",u.role==="admin"?"user":"admin");
+     }
+     return [esc(u.email),esc(u.full_name||"—"),esc(u.company||"—"),esc(ROLE[u.role]||u.role),esc(STAT[u.status]||u.status),fmt(u.created_at),a];
+   }));
+  $("view").innerHTML=h;
+  $("q").oninput=function(){
+    var q=this.value.trim().toLowerCase();
+    Array.prototype.forEach.call($("view").querySelectorAll("table tr:not(:first-child)"),function(tr){tr.style.display=tr.textContent.toLowerCase().indexOf(q)>-1?"":"none"});
+  };
+};
+
+VIEWS.payments=async function(){
+  if(!Object.keys(USERS).length)await loadUsers();
+  var r=await sb.from("payments").select("id,user_id,amount,refunded_amount,status,gateway,created_at,invoices(number)").order("created_at",{ascending:false}).limit(150);
+  if(r.error)throw r.error;
+  $("view").innerHTML='<p class="msg warn">الاسترداد هنا يسجَّل في النظام. وفي الوضع الحقيقي يجب تنفيذ الاسترداد في بوابة الدفع نفسها أيضًا.</p>'
+   +T(["الفاتورة","المشترك","المبلغ","المسترد","الحالة","البوابة","التاريخ","إجراء"],r.data.map(function(p){
+     var rem=Number(p.amount)-Number(p.refunded_amount);
+     return [esc(p.invoices?p.invoices.number:"—"),esc((USERS[p.user_id]||{}).email||p.user_id),money(p.amount),money(p.refunded_amount),esc(PST[p.status]||p.status),esc(p.gateway),fmt(p.created_at),
+       (p.status==="succeeded"||p.status==="partially_refunded")?btn("refund",p.id,"استرداد",rem.toFixed(2),true):""];
+   }));
+};
+
+VIEWS.apps=async function(){
+  if(!Object.keys(USERS).length)await loadUsers();
+  var r=await sb.from("apps").select("id,name,platform,user_id,review_status,created_at").order("created_at",{ascending:false}).limit(200);
+  if(r.error)throw r.error;
+  var RS={ok:"سليم",flagged:"مُبلَّغ عنه",removed:"مُزال"};
+  $("view").innerHTML=T(["التطبيق","المنصة","المالك","الحالة","التاريخ","مراجعة"],r.data.map(function(a){
+    return [esc(a.name),a.platform==="ios"?"آيفون":"أندرويد",esc((USERS[a.user_id]||{}).email||""),esc(RS[a.review_status]||a.review_status),fmt(a.created_at),
+      btn("review",a.id,"اعتماد","ok")+btn("review",a.id,"بلاغ","flagged")+btn("review",a.id,"إزالة","removed",true)];
+  }));
+};
+
+VIEWS.plans=async function(){
+  var r=await sb.from("plans").select("*").order("price_monthly");
+  if(r.error)throw r.error;
+  $("view").innerHTML=T(["الرمز","الاسم","شهري","سنوي","التطبيقات","تجربة (أيام)","فعّالة",""],r.data.map(function(p){
+    return [esc(p.code),'<input class="w" data-f="name" value="'+esc(p.name)+'">','<input data-f="price_monthly" type="number" step="0.01" value="'+p.price_monthly+'">','<input data-f="price_yearly" type="number" step="0.01" value="'+p.price_yearly+'">','<input data-f="max_apps" type="number" value="'+p.max_apps+'">','<input data-f="trial_days" type="number" value="'+p.trial_days+'">','<input data-f="is_active" type="checkbox"'+(p.is_active?" checked":"")+'>',btn("plansave",p.id,"حفظ")];
+  }))
+  +'<h2 style="margin-top:20px">إضافة باقة</h2><div class="row"><input id="np_code" placeholder="الرمز (إنجليزي)" dir="ltr"><input id="np_name" placeholder="الاسم"><input id="np_pm" type="number" placeholder="سعر شهري"><input id="np_py" type="number" placeholder="سعر سنوي"><input id="np_apps" type="number" placeholder="عدد التطبيقات"><button class="go" type="button" data-act="plannew" data-id="0">إضافة</button></div>';
+};
+
+VIEWS.coupons=async function(){
+  var r=await sb.from("coupons").select("*").order("created_at",{ascending:false});
+  if(r.error)throw r.error;
+  $("view").innerHTML=T(["الكود","خصم %","خصم مبلغ","الاستخدام","ينتهي","فعّال",""],r.data.map(function(c){
+    return [esc(c.code),c.percent_off||"—",c.amount_off||"—",c.redeemed_count+(c.max_redemptions?" / "+c.max_redemptions:""),fmt(c.valid_until),c.is_active?"نعم":"لا",btn("coupontoggle",c.id,c.is_active?"تعطيل":"تفعيل",c.is_active?"0":"1")];
+  }))
+  +'<h2 style="margin-top:20px">كوبون جديد</h2><div class="row"><input id="nc_code" placeholder="الكود" dir="ltr"><input id="nc_pct" type="number" placeholder="خصم %"><input id="nc_amt" type="number" placeholder="أو مبلغ ثابت"><input id="nc_max" type="number" placeholder="أقصى استخدام"><input id="nc_until" type="date"><button class="go" type="button" data-act="couponnew" data-id="0">إضافة</button></div>';
+};
+
+VIEWS.settings=async function(){
+  var r=await sb.from("platform_settings").select("key,value");
+  if(r.error)throw r.error;
+  var s={};r.data.forEach(function(x){s[x.key]=x.value});
+  $("view").innerHTML='<div class="row"><label>وضع الدفع <select id="st_mode"><option value="test"'+(s.payment_mode==="test"?" selected":"")+'>تجريبي</option><option value="live"'+(s.payment_mode==="live"?" selected":"")+'>حقيقي</option></select></label></div>'
+   +'<p class="msg warn">الوضع التجريبي يسمح لأي مشترك بتفعيل أي باقة دون دفع. حوّله إلى «حقيقي» قبل استقبال عملاء فعليين.</p>'
+   +'<div class="row"><label>نسبة الضريبة (0.15 = 15%) <input id="st_tax" type="number" step="0.01" value="'+esc(s.tax_rate)+'"></label>'
+   +'<label>أيام مهلة السماح <input id="st_grace" type="number" value="'+esc(s.grace_days)+'"></label>'
+   +'<label>حد استرداد الأدمن <input id="st_ref" type="number" value="'+esc(s.admin_refund_max)+'"></label></div>'
+   +'<button class="go" type="button" data-act="settingssave" data-id="0">حفظ الإعدادات</button>';
+};
+
+VIEWS.audit=async function(){
+  if(!Object.keys(USERS).length)await loadUsers();
+  var r=await sb.from("audit_log").select("*").order("id",{ascending:false}).limit(150);
+  if(r.error)throw r.error;
+  $("view").innerHTML=T(["#","التاريخ","المنفّذ","الإجراء","الكيان","التفاصيل"],r.data.map(function(a){
+    return [a.id,new Date(a.created_at).toLocaleString("ar-SA-u-nu-latn-ca-gregory"),esc((USERS[a.actor_id]||{}).email||a.actor_id||"النظام"),esc(a.action),esc(a.entity||"")+" "+esc(a.entity_id||""),'<small>'+esc(JSON.stringify(a.details||{}))+'</small>'];
+  }));
+};
+
+async function rpc(name,args,okMsg,refresh){
+  var r=await sb.rpc(name,args);
+  if(r.error){note(r.error.message,"err");return}
+  note(okMsg,"ok");if(refresh!==false)show(cur);
+  return r.data;
+}
+$("view").addEventListener("click",async function(ev){
+  var b=ev.target.closest("button[data-act]");if(!b)return;
+  var act=b.getAttribute("data-act"),id=b.getAttribute("data-id"),arg=b.getAttribute("data-arg");
+  if(act==="status")await rpc("admin_set_status",{target:id,new_status:arg},"تم تحديث حالة الحساب.");
+  else if(act==="role")await rpc("super_set_role",{target:id,new_role:arg},"تم تحديث الدور.");
+  else if(act==="review")await rpc("admin_set_review",{p_app:id,p_status:arg},"تم تحديث حالة التطبيق.");
+  else if(act==="process"){var d=await rpc("process_subscriptions",{},"",false);if(d)note("تمت المعالجة: انتهى "+d.expired+" اشتراك، وصدرت "+d.renewals_due+" فاتورة تجديد.","ok")}
+  else if(act==="refund"){
+    var v=window.prompt("مبلغ الاسترداد (الحد الأقصى "+arg+")",arg);
+    if(v===null)return;
+    await rpc("admin_refund",{p_payment:Number(id),p_amount:Number(v),p_reason:null},"تم تسجيل الاسترداد.");
+  }
+  else if(act==="plansave"){
+    var tr=b.closest("tr"),o={};
+    Array.prototype.forEach.call(tr.querySelectorAll("input[data-f]"),function(i){var f=i.getAttribute("data-f");o[f]=i.type==="checkbox"?i.checked:(i.type==="number"?Number(i.value):i.value)});
+    var r=await sb.from("plans").update(o).eq("id",Number(id));
+    if(r.error)note(r.error.message,"err");else note("تم حفظ الباقة.","ok");
+  }
+  else if(act==="plannew"){
+    var code=$("np_code").value.trim(),name=$("np_name").value.trim();
+    if(!code||!name){note("اكتب الرمز والاسم.","err");return}
+    var r2=await sb.from("plans").insert({code:code,name:name,price_monthly:Number($("np_pm").value||0),price_yearly:Number($("np_py").value||0),max_apps:Number($("np_apps").value||3)});
+    if(r2.error)note(r2.error.message,"err");else{note("تمت إضافة الباقة.","ok");show("plans")}
+  }
+  else if(act==="coupontoggle"){
+    var r3=await sb.from("coupons").update({is_active:arg==="1"}).eq("id",Number(id));
+    if(r3.error)note(r3.error.message,"err");else show("coupons");
+  }
+  else if(act==="couponnew"){
+    var c=$("nc_code").value.trim(),p=$("nc_pct").value,a=$("nc_amt").value;
+    if(!c||(!p&&!a)){note("اكتب الكود ونسبة الخصم أو المبلغ.","err");return}
+    var r4=await sb.from("coupons").insert({code:c,percent_off:p?Number(p):null,amount_off:a?Number(a):null,max_redemptions:$("nc_max").value?Number($("nc_max").value):null,valid_until:$("nc_until").value||null});
+    if(r4.error)note(r4.error.message,"err");else{note("تمت إضافة الكوبون.","ok");show("coupons")}
+  }
+  else if(act==="settingssave"){
+    var mode=$("st_mode").value;
+    if(mode==="live"&&!window.confirm("سيُعطَّل الدفع التجريبي. تأكد أن بوابة الدفع الحقيقية مربوطة. متابعة؟"))return;
+    var rows=[{key:"payment_mode",value:mode},{key:"tax_rate",value:Number($("st_tax").value)},{key:"grace_days",value:Number($("st_grace").value)},{key:"admin_refund_max",value:Number($("st_ref").value)}];
+    var r5=await sb.from("platform_settings").upsert(rows,{onConflict:"key"});
+    if(r5.error)note(r5.error.message,"err");else note("تم حفظ الإعدادات.","ok")
+  }
+});
+init();
+})();
+</script>
+</body>
+</html>
