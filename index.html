@@ -62,12 +62,17 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .mine{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .mine li{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:.92rem;display:flex;justify-content:space-between;gap:10px}
 .mine small{color:var(--muted)}
-.acts{display:flex;gap:6px;flex-wrap:wrap}.mine li{flex-wrap:wrap}.hidden{display:none}
+.gate{position:fixed;inset:0;background:rgba(10,15,25,.75);z-index:50;align-items:center;justify-content:center;padding:16px}.gate:not(.hidden){display:flex}.gate .box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:560px;width:100%}.gate pre{white-space:pre-wrap;font:inherit;max-height:46vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}.acts{display:flex;gap:6px;flex-wrap:wrap}.mine li{flex-wrap:wrap}.hidden{display:none}
 @media(prefers-reduced-motion:reduce){.steps li.run .dot{animation:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
+<div class="gate hidden" id="termsGate" role="dialog" aria-modal="true" aria-label="شروط الاستخدام">
+<div class="box"><h2 id="tgTitle"></h2><pre id="tgBody"></pre>
+<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="tgAgree" style="width:auto;margin:0"> قرأت شروط الاستخدام وأوافق عليها</label>
+<div class="row" style="margin-top:12px"><button class="go" id="tgOk" type="button">أوافق وأتابع</button><button class="go alt" id="tgOut" type="button">تسجيل الخروج</button></div>
+<p class="msg" id="tgMsg" role="status"></p></div></div>
 <header>
 <span class="brand">منصة بناء التطبيقات</span>
 <span class="who hidden" id="who"><span id="email"></span><a class="link" href="billing.html" style="text-decoration:none">الباقات والفواتير</a><a class="link hidden" id="adminLink" href="admin.html" style="text-decoration:none">لوحة الإدارة</a><button class="link" id="out" type="button">خروج</button></span>
@@ -79,6 +84,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <input id="em" type="email" autocomplete="email" dir="ltr">
 <label for="pw">كلمة المرور (6 أحرف على الأقل)</label>
 <input id="pw" type="password" autocomplete="current-password" dir="ltr">
+<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="agree" style="width:auto;margin:0"> عند إنشاء حساب: أوافق على شروط الاستخدام (تظهر كاملة بعد الدخول)</label>
 <div class="row">
 <button class="go" id="login" type="button">تسجيل الدخول</button>
 <button class="go alt" id="signup" type="button">إنشاء حساب</button>
@@ -173,12 +179,24 @@ function setUser(u){
   if(recovering)return;
   if(u){$("email").textContent=u.email;show(true);loadMine();loadAccount()}else{show(false)}
 }
+function showTerms(t){
+  $("tgTitle").textContent=t.title;$("tgBody").textContent=t.body;$("tgAgree").checked=false;msg($("tgMsg"),"");
+  $("termsGate").classList.remove("hidden");
+  $("tgOk").onclick=function(){
+    if(!$("tgAgree").checked){msg($("tgMsg"),"ضع علامة الموافقة أولًا.","err");return}
+    sb.rpc("accept_terms",{p_version:t.version}).then(function(r){
+      if(r.error)msg($("tgMsg"),r.error.message,"err");else $("termsGate").classList.add("hidden");
+    });
+  };
+  $("tgOut").onclick=function(){$("termsGate").classList.add("hidden");sb.auth.signOut()};
+}
 function loadAccount(){
   if(!user)return;
-  sb.from("profiles").select("full_name,company,phone,status,role").eq("id",user.id).single().then(function(r){
+  sb.from("profiles").select("full_name,company,phone,status,role,terms_version").eq("id",user.id).single().then(function(r){
     if(r.error||!r.data)return;
     if(r.data.status==="suspended"){sb.auth.signOut().then(function(){msg($("authMsg"),"حسابك موقوف. تواصل مع الدعم.","err")});return}
     $("pf_name").value=r.data.full_name||"";$("pf_company").value=r.data.company||"";$("pf_phone").value=r.data.phone||"";
+    sb.rpc("current_terms").then(function(t){if(!t.error&&t.data&&r.data.terms_version!==t.data.version)showTerms(t.data)});
     window.__role=r.data.role;$("adminLink").classList.toggle("hidden",!(r.data.role==="admin"||r.data.role==="super_admin"));
   });
   sb.rpc("my_plan").then(function(r){
@@ -186,7 +204,7 @@ function loadAccount(){
     planUsed=r.data.used_apps;planMax=r.data.max_apps;
     var roles={super_admin:" · مدير عام",admin:" · أدمن"};
     sb.rpc("claim_credits").then(function(){return sb.rpc("my_credits")}).then(function(c){if(c&&c.data)$("planInfo").textContent+=" · رصيد التوليد: "+c.data.balance});
-    $("planInfo").textContent="الباقة: "+r.data.plan+" · التطبيقات: "+planUsed+"/"+planMax+(r.data.ai_limit!==undefined?" · نشر مشمول: "+r.data.publish_used+"/"+r.data.publish_slots:"")+(roles[r.data.role]||"");
+    $("planInfo").textContent="الباقة: "+r.data.plan+" · التطبيقات: "+planUsed+"/"+planMax+(r.data.ai_limit!==undefined?" · نشر مشمول: "+r.data.publish_used+"/"+r.data.publish_slots:"")+(r.data.status==="trialing"&&r.data.period_end?" · تنتهي التجربة بعد "+Math.max(0,Math.ceil((new Date(r.data.period_end)-new Date())/864e5))+" يوم":"")+(roles[r.data.role]||"");
   });
 }
 sb.auth.getSession().then(function(r){setUser(r.data.session?r.data.session.user:null)});
@@ -211,6 +229,7 @@ $("login").onclick=function(){
 $("signup").onclick=function(){
   var c=creds();
   if(!c.email||!c.password){msg($("authMsg"),"اكتب البريد وكلمة المرور.","err");return}
+  if(!$("agree").checked){msg($("authMsg"),"وافق على شروط الاستخدام لإنشاء حساب.","err");return}
   msg($("authMsg"),"جارٍ إنشاء الحساب…");
   sb.auth.signUp(c).then(function(r){
     if(r.error){msg($("authMsg"),arErr(r.error),"err");return}
@@ -243,7 +262,7 @@ $("pf_save").onclick=function(){
 
 function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
 var cache={},apps={};
-var PUBST={draft:"مسودة",published:"منشور",suspended:"موقوف"};
+var PUBST={draft:"مسودة",published:"منشور",suspended:"موقوف",transferred:"منقول"};
 function siteLink(slug){return location.origin+location.pathname.replace(/[^\/]*$/,"")+"app.html?s="+slug}
 function loadMine(){
   sb.from("apps").select("id,name,platform,html,status,slug,export_purchased").then(function(r){
@@ -253,8 +272,8 @@ function loadMine(){
     ul.innerHTML=r.data.slice().reverse().map(function(a){
       var id=esc(String(a.id));cache[String(a.id)]=a.html;apps[String(a.id)]=a;
       var b=(a.html?'<button class="link" type="button" data-a="open" data-id="'+id+'">فتح</button>':'')
-        +(a.status==="published"?'<button class="link" type="button" data-a="link" data-id="'+id+'">الرابط</button><button class="link" type="button" data-a="unpub" data-id="'+id+'">إلغاء النشر</button>':'<button class="link" type="button" data-a="pub" data-id="'+id+'">نشر</button>')
-        +'<button class="link" type="button" data-a="export" data-id="'+id+'">'+(a.export_purchased?"تنزيل":"نقل")+'</button>';
+        +(a.status==="transferred"?'':a.status==="published"?'<button class="link" type="button" data-a="link" data-id="'+id+'">الرابط</button><button class="link" type="button" data-a="unpub" data-id="'+id+'">إلغاء النشر</button>':'<button class="link" type="button" data-a="pub" data-id="'+id+'">نشر</button>')
+        +'<button class="link" type="button" data-a="export" data-id="'+id+'">'+(a.export_purchased?"تنزيل":"نقل")+'</button>'+(a.export_purchased?'<button class="link" type="button" data-a="receipt" data-id="'+id+'">الإيصال</button>':'');
       return '<li><span>'+esc(a.name||"تطبيق")+' <small>'+(a.platform==="ios"?"آيفون":"أندرويد")+' · '+(PUBST[a.status]||"")+'</small></span><span class="acts">'+b+'</span></li>';
     }).join("");
     ul.onclick=function(ev){var b=ev.target.closest("button[data-a]");if(b)appAction(b.getAttribute("data-a"),b.getAttribute("data-id"))};
@@ -296,12 +315,27 @@ function appAction(act,id){
       sb.rpc("get_export",{p_app:id}).then(function(g){if(g.error)msg(m,g.error.message,"err");else downloadHtml(g.data.name,g.data.html)});
       return;
     }
-    if(!window.confirm("نقل التطبيق رسوم لمرة واحدة، وبعده لا التزام شهريًا عليه في المنصة. إنشاء الفاتورة؟"))return;
-    sb.rpc("start_app_checkout",{p_app:id,p_kind:"export"}).then(function(c){
-      if(c.error)msg(m,c.error.message,"err");
-      else msg(m,"أُنشئت الفاتورة "+c.data.number+" بمبلغ "+c.data.total+". ادفعها من «الباقات والفواتير» ثم اضغط تنزيل.","ok");
+    if(!window.confirm("نقل التطبيق ينهي نشره على المنصة ويسلّمك ملفاته، ولا التزام شهريًا عليه بعد ذلك. متابعة؟"))return;
+    sb.rpc("request_transfer",{p_app:id}).then(function(c){
+      if(c.error){msg(m,c.error.message,"err");return}
+      if(c.data.granted){msg(m,"تم نقل التطبيق ضمن حصة باقتك. اضغط تنزيل أو الإيصال.","ok");loadMine();loadAccount();return}
+      msg(m,"أُنشئت الفاتورة "+c.data.number+" بمبلغ "+c.data.total+". ادفعها من «الباقات والفواتير» ثم اضغط تنزيل.","ok");
     });
+    return;
   }
+  if(act==="receipt"){
+    sb.rpc("get_transfer_receipt",{p_app:id}).then(function(g){if(g.error)msg(m,g.error.message,"err");else openReceipt(g.data)});
+  }
+}
+function trow(a,b){return "<tr><th>"+esc(a)+"</th><td>"+esc(b)+"</td></tr>"}
+function openReceipt(d){
+  var html='<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>'+esc(d.receipt_no)+'</title><style>body{font-family:system-ui,sans-serif;max-width:680px;margin:30px auto;padding:0 16px;color:#14213d}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #ddd;text-align:right}button{padding:8px 16px;margin-top:20px}@media print{button{display:none}}</style>'
+   +'<h1>إيصال نقل تطبيق</h1><p>رقم الإيصال: '+esc(d.receipt_no)+'</p><table>'
+   +trow("التطبيق",d.app)+trow("المشترك",[d.owner_name,d.company,d.email].filter(Boolean).join(" · "))
+   +trow("تاريخ النقل",new Date(d.date).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory"))
+   +trow("نوع النقل",d.kind==="free"?"ضمن حصة الباقة (مجاني)":"برسوم")+(d.invoice?trow("الفاتورة",d.invoice):"")
+   +trow("نسخة شروط الاستخدام",d.terms_version||"—")+'</table><p>'+esc(d.note||"")+'</p><button onclick="print()">طباعة / حفظ PDF</button></html>';
+  window.open(URL.createObjectURL(new Blob([html],{type:"text/html"})),"_blank");
 }
 var desc=$("desc"),go=$("go"),screen=$("screen"),phone=$("phone"),steps=$("steps").children;
 var platform="android",busy=false;

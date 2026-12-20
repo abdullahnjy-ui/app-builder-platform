@@ -91,6 +91,7 @@ async function loadCur(){
     h+='<p style="margin:6px 0;color:var(--muted)">'+(d.status==="trialing"?"تنتهي التجربة في ":"ينتهي الدور الحالي في ")+fmt(d.period_end)+(d.cancel_at_period_end?" · التجديد التلقائي ملغى":" · يتجدد تلقائيًا")+'</p>';
     h+='<button class="go alt" id="renew" type="button">'+(d.cancel_at_period_end?"استئناف التجديد التلقائي":"إلغاء التجديد التلقائي")+'</button>';
   }
+  if(d.status==="trialing"&&d.period_end){var dl=Math.max(0,Math.ceil((new Date(d.period_end)-new Date())/864e5));h+='<p class="msg '+(dl<=3?'warn':'')+'">تنتهي تجربتك بعد '+dl+' يومًا. اشترك قبل ذلك حتى لا تتوقف مزايا الباقة وروابط النشر.</p>'}
   if(d.status==="past_due")h+='<p class="msg warn">تعثّر دفع اشتراكك. ادفع الفاتورة المعلّقة قبل '+fmt(d.grace_until)+' حتى لا يتوقف اشتراكك.</p>';
   $("cur").innerHTML=h;
   if($("renew"))$("renew").onclick=async function(){
