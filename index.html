@@ -83,7 +83,16 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <button class="go" id="login" type="button">تسجيل الدخول</button>
 <button class="go alt" id="signup" type="button">إنشاء حساب</button>
 </div>
+<button class="link" id="forgot" type="button" style="margin-top:10px">نسيت كلمة المرور؟</button>
 <p class="msg" id="authMsg" role="status"></p>
+</section>
+
+<section id="recView" class="panel hidden" style="max-width:420px;margin:0 auto" aria-label="كلمة مرور جديدة">
+<h2>اختر كلمة مرور جديدة</h2>
+<label for="np">كلمة المرور الجديدة (6 أحرف على الأقل)</label>
+<input id="np" type="password" autocomplete="new-password" dir="ltr">
+<button class="go" id="savePw" type="button">حفظ كلمة المرور</button>
+<p class="msg" id="recMsg" role="status"></p>
 </section>
 
 <main id="appView" class="hidden">
@@ -118,6 +127,15 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <h2>تطبيقاتي</h2>
 <ul class="mine" id="mine"><li><small>لا توجد تطبيقات محفوظة بعد.</small></li></ul>
 </section>
+<section class="panel" aria-label="حسابي">
+<h2>حسابي</h2>
+<p class="msg" id="planInfo" style="margin:0 0 12px"></p>
+<label for="pf_name">الاسم</label><input id="pf_name" autocomplete="name">
+<label for="pf_company">الشركة أو المشروع</label><input id="pf_company" autocomplete="organization">
+<label for="pf_phone">الجوال</label><input id="pf_phone" type="tel" autocomplete="tel" dir="ltr">
+<div class="row"><button class="go" id="pf_save" type="button">حفظ بياناتي</button><button class="go alt" id="outAll" type="button">خروج من كل الأجهزة</button></div>
+<p class="msg" id="pfMsg" role="status"></p>
+</section>
 </div>
 <section class="stage" aria-live="polite">
 <div class="phone" id="phone"><div class="screen" id="screen"><div class="empty">ستظهر معاينة تطبيقك هنا بعد البناء</div></div></div>
@@ -149,12 +167,36 @@ function arErr(e){
   if(/Email not confirmed/i.test(m))return "أكّد بريدك من الرسالة التي وصلتك ثم سجّل الدخول.";
   return "حدث خطأ: "+m;
 }
+var recovering=false,planUsed=0,planMax=null;
 function setUser(u){
   user=u;
-  if(u){$("email").textContent=u.email;show(true);loadMine()}else{show(false)}
+  if(recovering)return;
+  if(u){$("email").textContent=u.email;show(true);loadMine();loadAccount()}else{show(false)}
+}
+function loadAccount(){
+  if(!user)return;
+  sb.from("profiles").select("full_name,company,phone,status,role").eq("id",user.id).single().then(function(r){
+    if(r.error||!r.data)return;
+    if(r.data.status==="suspended"){sb.auth.signOut().then(function(){msg($("authMsg"),"حسابك موقوف. تواصل مع الدعم.","err")});return}
+    $("pf_name").value=r.data.full_name||"";$("pf_company").value=r.data.company||"";$("pf_phone").value=r.data.phone||"";
+    window.__role=r.data.role;
+  });
+  sb.rpc("my_plan").then(function(r){
+    if(r.error||!r.data)return;
+    planUsed=r.data.used_apps;planMax=r.data.max_apps;
+    var roles={super_admin:" · مدير عام",admin:" · أدمن"};
+    $("planInfo").textContent="الباقة: "+r.data.plan+" · "+planUsed+" من "+planMax+" تطبيقات"+(roles[r.data.role]||"");
+  });
 }
 sb.auth.getSession().then(function(r){setUser(r.data.session?r.data.session.user:null)});
-sb.auth.onAuthStateChange(function(_e,s){setUser(s?s.user:null)});
+sb.auth.onAuthStateChange(function(_e,s){
+  if(_e==="PASSWORD_RECOVERY"){
+    recovering=true;
+    $("authView").classList.add("hidden");$("appView").classList.add("hidden");$("who").classList.add("hidden");
+    $("recView").classList.remove("hidden");return;
+  }
+  setUser(s?s.user:null);
+});
 
 function creds(){return {email:$("em").value.trim(),password:$("pw").value}}
 $("login").onclick=function(){
@@ -175,6 +217,28 @@ $("signup").onclick=function(){
   });
 };
 $("out").onclick=function(){sb.auth.signOut()};
+$("outAll").onclick=function(){sb.auth.signOut({scope:"global"})};
+$("forgot").onclick=function(){
+  var e=$("em").value.trim();
+  if(!e){msg($("authMsg"),"اكتب بريدك أولًا ثم اضغط نسيت كلمة المرور.","err");return}
+  sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname}).then(function(r){
+    if(r.error)msg($("authMsg"),arErr(r.error),"err");else msg($("authMsg"),"أرسلنا رابط الاستعادة إلى بريدك. افتحه واتبع الخطوات.","ok");
+  });
+};
+$("savePw").onclick=function(){
+  var p=$("np").value;
+  if(p.length<6){msg($("recMsg"),"كلمة المرور قصيرة. استخدم 6 أحرف على الأقل.","err");return}
+  sb.auth.updateUser({password:p}).then(function(r){
+    if(r.error){msg($("recMsg"),arErr(r.error),"err");return}
+    recovering=false;$("recView").classList.add("hidden");$("np").value="";
+    sb.auth.getSession().then(function(x){setUser(x.data.session?x.data.session.user:null)});
+  });
+};
+$("pf_save").onclick=function(){
+  sb.from("profiles").update({full_name:$("pf_name").value.trim(),company:$("pf_company").value.trim(),phone:$("pf_phone").value.trim()}).eq("id",user.id).then(function(r){
+    if(r.error)msg($("pfMsg"),"تعذّر الحفظ: "+r.error.message,"err");else msg($("pfMsg"),"تم حفظ بياناتك.","ok");
+  });
+};
 
 function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
 var cache={};
@@ -235,12 +299,13 @@ function done(res,t,note){
   showHtml(res.html);steps[3].className="run";
   sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).then(function(x){
     if(x.error){steps[3].className="";msg($("saveMsg"),"ظهر التطبيق لكن تعذّر الحفظ: "+x.error.message,"err")}
-    else{steps[3].className="done";msg($("saveMsg"),note+"تم حفظه في حسابك.","ok");loadMine()}
+    else{steps[3].className="done";msg($("saveMsg"),note+"تم حفظه في حسابك.","ok");loadMine();loadAccount()}
     busy=false;go.disabled=false;
   });
 }
 go.onclick=function(){
   if(busy||!user)return;
+  if(planMax!==null&&planUsed>=planMax){msg($("saveMsg"),"وصلت إلى حد باقتك ("+planMax+" تطبيقات). رقِّ باقتك للمتابعة.","err");return}
   var t=desc.value.trim();
   if(!t){desc.focus();desc.placeholder="اكتب وصفًا قصيرًا لتطبيقك أولًا";return}
   busy=true;go.disabled=true;reset();
