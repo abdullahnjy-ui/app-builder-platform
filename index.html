@@ -185,7 +185,8 @@ function loadAccount(){
     if(r.error||!r.data)return;
     planUsed=r.data.used_apps;planMax=r.data.max_apps;
     var roles={super_admin:" · مدير عام",admin:" · أدمن"};
-    $("planInfo").textContent="الباقة: "+r.data.plan+" · التطبيقات: "+planUsed+"/"+planMax+(r.data.ai_limit!==undefined?" · توليد AI: "+r.data.ai_used+"/"+r.data.ai_limit+" · نشر مشمول: "+r.data.publish_used+"/"+r.data.publish_slots:"")+(roles[r.data.role]||"");
+    sb.rpc("claim_credits").then(function(){return sb.rpc("my_credits")}).then(function(c){if(c&&c.data)$("planInfo").textContent+=" · رصيد التوليد: "+c.data.balance});
+    $("planInfo").textContent="الباقة: "+r.data.plan+" · التطبيقات: "+planUsed+"/"+planMax+(r.data.ai_limit!==undefined?" · نشر مشمول: "+r.data.publish_used+"/"+r.data.publish_slots:"")+(roles[r.data.role]||"");
   });
 }
 sb.auth.getSession().then(function(r){setUser(r.data.session?r.data.session.user:null)});

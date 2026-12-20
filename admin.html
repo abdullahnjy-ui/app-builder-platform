@@ -120,6 +120,7 @@ VIEWS.users=async function(){
        a+=btn("status",u.id,u.status==="active"?"إيقاف":"تفعيل",u.status==="active"?"suspended":"active",u.status==="active");
        if(myRole==="super_admin")a+=btn("role",u.id,u.role==="admin"?"إزالة أدمن":"تعيين أدمن",u.role==="admin"?"user":"admin");
      }
+     if(myRole==="super_admin")a+=btn("credit",u.id,"منح رصيد");
      return [esc(u.email),esc(u.full_name||"—"),esc(u.company||"—"),esc(ROLE[u.role]||u.role),esc(STAT[u.status]||u.status),fmt(u.created_at),a];
    }));
   $("view").innerHTML=h;
@@ -192,7 +193,9 @@ VIEWS.settings=async function(){
    +'<label>حد استرداد الأدمن <input id="st_ref" type="number" value="'+esc(s.admin_refund_max)+'"></label>'
    +'<label>رسوم النشر الشهرية <input id="st_pub" type="number" step="0.01" value="'+esc(s.publish_fee_monthly)+'"></label>'
    +'<label>رسوم النقل (مرة واحدة) <input id="st_exp" type="number" step="0.01" value="'+esc(s.export_fee)+'"></label>'
-   +'<label>مدة الاحتفاظ بالمسودات الموقوفة (أيام) <input id="st_ret" type="number" value="'+esc(s.retention_days)+'"></label></div>'
+   +'<label>مدة الاحتفاظ بالمسودات الموقوفة (أيام) <input id="st_ret" type="number" value="'+esc(s.retention_days)+'"></label>'
+   +'<label>سقف ترحيل الرصيد (وحدات) <input id="st_roll" type="number" value="'+esc(s.rollover_cap)+'"></label>'
+   +'<label>رصيد تجريبي بعد تفعيل البريد <input id="st_trial" type="number" value="'+esc(s.free_trial_credits)+'"></label></div>'
    +'<button class="go" type="button" data-act="settingssave" data-id="0">حفظ الإعدادات</button>';
 };
 
@@ -215,9 +218,14 @@ $("view").addEventListener("click",async function(ev){
   var b=ev.target.closest("button[data-act]");if(!b)return;
   var act=b.getAttribute("data-act"),id=b.getAttribute("data-id"),arg=b.getAttribute("data-arg");
   if(act==="status")await rpc("admin_set_status",{target:id,new_status:arg},"تم تحديث حالة الحساب.");
+  else if(act==="credit"){
+    var cv=window.prompt("عدد وحدات رصيد التوليد المراد منحها (صالحة 90 يومًا)","10");
+    if(cv===null)return;
+    await rpc("admin_grant_credits",{target:id,amount:Number(cv),note:null},"تم منح الرصيد.",false);
+  }
   else if(act==="role")await rpc("super_set_role",{target:id,new_role:arg},"تم تحديث الدور.");
   else if(act==="review")await rpc("admin_set_review",{p_app:id,p_status:arg},"تم تحديث حالة التطبيق.");
-  else if(act==="process"){var d=await rpc("process_subscriptions",{},"",false),d2=await rpc("process_apps",{},"",false);if(d&&d2)note("تمت المعالجة: انتهى "+d.expired+" اشتراك، وصدرت "+(d.renewals_due+d2.renewals)+" فاتورة تجديد، وأُوقف "+d2.suspended+" تطبيق منشور.","ok")}
+  else if(act==="process"){var d=await rpc("process_subscriptions",{},"",false),d2=await rpc("process_apps",{},"",false),d3=await rpc("process_credits",{},"",false);if(d&&d2&&d3)note("تمت المعالجة: انتهى "+d.expired+" اشتراك، وصدرت "+(d.renewals_due+d2.renewals)+" فاتورة تجديد، وأُوقف "+d2.suspended+" تطبيق منشور، ورُحِّل رصيد "+d3.rolled_users+" مشترك.","ok")}
   else if(act==="refund"){
     var v=window.prompt("مبلغ الاسترداد (الحد الأقصى "+arg+")",arg);
     if(v===null)return;
@@ -248,7 +256,7 @@ $("view").addEventListener("click",async function(ev){
   else if(act==="settingssave"){
     var mode=$("st_mode").value;
     if(mode==="live"&&!window.confirm("سيُعطَّل الدفع التجريبي. تأكد أن بوابة الدفع الحقيقية مربوطة. متابعة؟"))return;
-    var rows=[{key:"payment_mode",value:mode},{key:"tax_rate",value:Number($("st_tax").value)},{key:"grace_days",value:Number($("st_grace").value)},{key:"admin_refund_max",value:Number($("st_ref").value)},{key:"publish_fee_monthly",value:Number($("st_pub").value)},{key:"export_fee",value:Number($("st_exp").value)},{key:"retention_days",value:Number($("st_ret").value)}];
+    var rows=[{key:"payment_mode",value:mode},{key:"tax_rate",value:Number($("st_tax").value)},{key:"grace_days",value:Number($("st_grace").value)},{key:"admin_refund_max",value:Number($("st_ref").value)},{key:"publish_fee_monthly",value:Number($("st_pub").value)},{key:"export_fee",value:Number($("st_exp").value)},{key:"retention_days",value:Number($("st_ret").value)},{key:"rollover_cap",value:Number($("st_roll").value)},{key:"free_trial_credits",value:Number($("st_trial").value)}];
     var r5=await sb.from("platform_settings").upsert(rows,{onConflict:"key"});
     if(r5.error)note(r5.error.message,"err");else note("تم حفظ الإعدادات.","ok")
   }
