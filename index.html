@@ -33,6 +33,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .clr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}.clr .lbl{font-size:.9rem;color:var(--muted)}.sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);padding:0;cursor:pointer}.sw[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}.sw.auto{background:conic-gradient(#2a6fdb,#0f8f7e,#c2410c,#7c3aed,#be185d,#2a6fdb)}.clr input[type=color]{width:34px;height:30px;padding:0;margin:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
 .mic{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:.9rem;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 14px;cursor:pointer;margin:0 0 12px}.mic svg{width:16px;height:16px;fill:var(--accent)}.mic.on{border-color:var(--err);color:var(--err)}.mic.on svg{fill:var(--err);animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.35}}
 .tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}.tools .mic{margin:0}.snd{width:42px;height:42px;border-radius:50%;border:0;background:var(--accent);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}.snd svg{width:20px;height:20px;fill:var(--accent-ink);transform:scaleX(-1)}.snd:disabled{opacity:.5;cursor:progress}
+.link.del svg{width:14px;height:14px;fill:var(--err);vertical-align:middle}.link.del:hover{border-color:var(--err)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{font:inherit;border:0;background:transparent;color:var(--muted);padding:6px 16px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -278,6 +279,7 @@ function esc(s){var d=document.createElement("div");d.textContent=s;return d.inn
 var cache={},apps={};
 var PUBST={draft:"مسودة",published:"منشور",suspended:"موقوف",transferred:"منقول"};
 function siteLink(slug){return location.origin+location.pathname.replace(/[^\/]*$/,"")+"app.html?s="+slug}
+var firstShown=false;
 function loadMine(){
   sb.from("apps").select("id,name,platform,html,status,slug,export_purchased").then(function(r){
     var ul=$("mine");
@@ -287,10 +289,11 @@ function loadMine(){
       var id=esc(String(a.id));cache[String(a.id)]=a.html;apps[String(a.id)]=a;
       var b=(a.html?'<button class="link" type="button" data-a="open" data-id="'+id+'">فتح</button>':'')
         +(a.status==="transferred"?'':a.status==="published"?'<button class="link" type="button" data-a="link" data-id="'+id+'">الرابط</button><button class="link" type="button" data-a="unpub" data-id="'+id+'">إلغاء النشر</button>':'<button class="link" type="button" data-a="pub" data-id="'+id+'">نشر</button>')
-        +'<button class="link" type="button" data-a="export" data-id="'+id+'">'+(a.export_purchased?"تنزيل":"نقل")+'</button>'+(a.export_purchased?'<button class="link" type="button" data-a="receipt" data-id="'+id+'">الإيصال</button>':'');
+        +'<button class="link" type="button" data-a="export" data-id="'+id+'">'+(a.export_purchased?"تنزيل":"نقل")+'</button>'+(a.export_purchased?'<button class="link" type="button" data-a="receipt" data-id="'+id+'">الإيصال</button>':'')+((a.status==="draft"||a.status==="suspended")?'<button class="link del" type="button" data-a="del" data-id="'+id+'" aria-label="حذف التطبيق" title="حذف التطبيق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg></button>':'');
       return '<li><span>'+esc(a.name||"تطبيق")+' <small>'+(a.platform==="ios"?"آيفون":"أندرويد")+' · '+(PUBST[a.status]||"")+'</small></span><span class="acts">'+b+'</span></li>';
     }).join("");
     ul.onclick=function(ev){var b=ev.target.closest("button[data-a]");if(b)appAction(b.getAttribute("data-a"),b.getAttribute("data-id"))};
+    if(!firstShown){firstShown=true;var last=r.data[r.data.length-1];if(last&&last.html&&!screen.querySelector("iframe"))showHtml(last.html)}
   });
 }
 function downloadHtml(name,html){
@@ -299,7 +302,17 @@ function downloadHtml(name,html){
 }
 function appAction(act,id){
   var a=apps[id],m=$("saveMsg");
-  if(act==="open"){showHtml(cache[id]);return}
+  if(act==="open"){showHtml(cache[id]);try{phone.scrollIntoView({behavior:"smooth",block:"center"})}catch(x){}return}
+  if(act==="del"){
+    if(!a||!confirm("حذف التطبيق «"+(a.name||"تطبيق")+"» نهائيًا؟ لا يمكن التراجع عن الحذف."))return;
+    sb.rpc("delete_app",{p_app:String(id)}).then(function(r){
+      if(r.error){msg(m,r.error.message.indexOf("function")>=0?"ميزة الحذف تحتاج تشغيل ملف delete-app.sql أولاً.":r.error.message,"err");return}
+      msg(m,"تم حذف التطبيق.","ok");
+      var ifr=screen.querySelector("iframe");if(ifr&&cache[id]&&ifr.srcdoc&&ifr.srcdoc.indexOf(cache[id].slice(0,200))>=0){screen.innerHTML=""}
+      delete cache[id];delete apps[id];loadMine();loadAccount();
+    });
+    return;
+  }
   if(act==="link"){
     var u=siteLink(a.slug);
     (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){msg(m,"تم نسخ الرابط: "+u,"ok")},function(){msg(m,"رابط تطبيقك: "+u,"ok")});
