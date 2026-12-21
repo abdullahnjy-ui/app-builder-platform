@@ -27,7 +27,7 @@ table{width:100%;border-collapse:collapse;font-size:.88rem}
 th,td{text-align:right;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 .scroll{overflow-x:auto}
 .msg{min-height:1.5em;font-size:.92rem;margin:8px 0 0}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}
-.hidden{display:none}
+.hint{font-size:.8rem;color:var(--muted);margin:-6px 0 10px}.hidden{display:none}
 </style>
 </head>
 <body>
@@ -44,13 +44,13 @@ th,td{text-align:right;padding:8px;border-bottom:1px solid var(--line);vertical-
 <div class="g2">
 <div><label for="f_app">التطبيق</label><select id="f_app"></select></div>
 <div><label for="f_store">المتجر</label><select id="f_store"><option value="google_play">Google Play</option><option value="app_store">App Store</option></select></div>
-<div><label for="f_fmt">نوع الحزمة</label><select id="f_fmt"></select></div>
-<div><label for="f_ver">رقم الإصدار</label><input id="f_ver" placeholder="1.0.0" dir="ltr"></div>
+<div><label for="f_fmt">نوع الحزمة</label><select id="f_fmt"></select><div class="hint">يتحدد من المتجر: AAB أو APK لـ Google Play، وIPA لـ App Store.</div></div>
+<div><label for="f_ver">رقم الإصدار</label><input id="f_ver" placeholder="1.0.0" dir="ltr"><div class="hint">ابدأ بـ 1.0.0، وارفعه مع كل تحديث (1.0.1 ثم 1.1.0).</div></div>
 <div><label for="f_name">اسم التطبيق في المتجر (2 إلى 30 حرفًا)</label><input id="f_name"></div>
-<div><label for="f_pkg">معرّف الحزمة</label><input id="f_pkg" placeholder="com.company.app" dir="ltr"></div>
+<div><label for="f_pkg">معرّف الحزمة</label><input id="f_pkg" placeholder="com.company.app" dir="ltr"><div class="hint">معرّف فريد <b>لا يتغير بعد أول نشر</b>. هذا اقتراح تلقائي، فعدّله إن كان لديك نطاق (مثل com.شركتك.اسم).</div></div>
 </div>
 <label for="f_priv">رابط سياسة الخصوصية (https)</label>
-<input id="f_priv" placeholder="https://example.com/privacy" dir="ltr">
+<input id="f_priv" placeholder="https://example.com/privacy" dir="ltr"><div class="hint">المتجر يطلب صفحة سياسة خصوصية. وإن لم تكن لديك فسنوفر صفحة جاهزة في تحديث لاحق.</div>
 <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" id="f_ack" style="width:auto;margin:6px 0 0"> أقرّ بأن حساب المطوّر في المتجر جاهز وباسمي، وأتحمل مسؤوليته وسياسات المتجر، ولن أشارك كلمة مرور حسابي مع أحد.</label>
 <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="go" id="send" type="button">إرسال للمراجعة</button><button class="go alt hidden" id="cancelEdit" type="button">إلغاء التعديل</button></div>
 <p class="msg" id="msg" role="status"></p>
@@ -74,22 +74,39 @@ function fmtOptions(){
   $("f_fmt").innerHTML=s==="app_store"?'<option value="ipa">IPA</option>':'<option value="aab">AAB (الموصى به)</option><option value="apk">APK (للتجربة)</option>';
 }
 $("f_store").onchange=fmtOptions;
+var ME="";
+function pkgSuggest(a){
+  var acc=(ME.split("@")[0]||"").toLowerCase().replace(/[^a-z0-9]/g,"")||"user";
+  if(!/^[a-z]/.test(acc))acc="u"+acc;
+  return "com."+acc+".app"+(String(a.id).toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,6)||"1");
+}
+function suggest(force){
+  if(editing)return;
+  var a=APPS.find(function(x){return String(x.id)===$("f_app").value});
+  if(!a)return;
+  $("f_store").value=a.platform==="ios"?"app_store":"google_play";fmtOptions();
+  if(force||!$("f_name").value)$("f_name").value=(a.name||"").slice(0,30);
+  if(!$("f_ver").value)$("f_ver").value="1.0.0";
+  if(force||!$("f_pkg").value)$("f_pkg").value=pkgSuggest(a);
+}
+$("f_app").onchange=function(){suggest(true)};
 
 async function init(){
   var s=await sb.auth.getSession();
   if(!s.data.session){$("gate").innerHTML='سجّل الدخول أولًا من <a href="./">صفحة المنصة</a>.';return}
-  $("who").textContent=s.data.session.user.email;
+  ME=s.data.session.user.email;$("who").textContent=ME;
   $("main").classList.remove("hidden");
   fmtOptions();
   await load();
 }
 async function load(){
-  var a=await sb.from("apps").select("id,name,status,export_purchased").order("created_at",{ascending:false});
+  var a=await sb.from("apps").select("id,name,status,export_purchased,platform").order("created_at",{ascending:false});
   APPS=a.data||[];
   var r=await sb.from("store_submissions").select("*").order("id",{ascending:false});
   SUBS=r.data||[];
   $("f_app").innerHTML=APPS.length?APPS.map(function(x){return '<option value="'+esc(String(x.id))+'">'+esc(x.name)+(x.export_purchased?' (منقول)':' (غير منقول بعد)')+'</option>'}).join(""):'<option value="">لا توجد تطبيقات</option>';
   render();
+  suggest(false);
 }
 function appName(id){var a=APPS.find(function(x){return String(x.id)===String(id)});return a?a.name:id}
 function render(){
