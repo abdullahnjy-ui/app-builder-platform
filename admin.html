@@ -77,7 +77,7 @@ async function init(){
   }
   myRole=p.data.role;
   $("main").classList.remove("hidden");
-  var tabs=[["metrics","المؤشرات"],["users","المشتركون"],["payments","المدفوعات"],["apps","التطبيقات"],["usage","الاستهلاك"]];
+  var tabs=[["metrics","المؤشرات"],["users","المشتركون"],["payments","المدفوعات"],["apps","التطبيقات"],["stores","المتاجر"],["usage","الاستهلاك"]];
   if(myRole==="super_admin")tabs=tabs.concat([["plans","الباقات"],["coupons","الكوبونات"],["settings","الإعدادات"],["terms","الشروط"],["audit","سجل التدقيق"]]);
   $("tabs").innerHTML=tabs.map(function(t){return '<button class="tab" type="button" data-tab="'+t[0]+'" aria-pressed="false">'+t[1]+'</button>'}).join("");
   Array.prototype.forEach.call($("tabs").children,function(b){b.onclick=function(){show(b.getAttribute("data-tab"))}});
@@ -151,6 +151,25 @@ VIEWS.apps=async function(){
     return [esc(a.name),a.platform==="ios"?"آيفون":"أندرويد",esc((USERS[a.user_id]||{}).email||""),esc(RS[a.review_status]||a.review_status),esc({draft:"مسودة",published:"منشور",suspended:"موقوف",transferred:"منقول"}[a.status]||a.status),fmt(a.created_at),
       btn("review",a.id,"اعتماد","ok")+btn("review",a.id,"بلاغ","flagged")+btn("review",a.id,"إزالة","removed",true)];
   }));
+};
+
+VIEWS.stores=async function(){
+  if(!Object.keys(USERS).length)await loadUsers();
+  var r=await sb.from("store_submissions").select("*").order("id",{ascending:false}).limit(200);
+  if(r.error)throw r.error;
+  var a=await sb.from("apps").select("id,name").limit(1000),names={};
+  (a.data||[]).forEach(function(x){names[String(x.id)]=x.name});
+  var SS={submitted:"بانتظار المراجعة",changes_requested:"مطلوب تعديل",approved:"معتمد",pending_store_approval:"قيد موافقة المتجر",store_rejected:"رفضه المتجر",published_external:"منشور خارجيًا",cancelled:"ملغى"};
+  $("view").innerHTML='<p class="msg warn">الحزمة تُجهَّز يدويًا، والرفع يكون من حساب المشترك نفسه أو بصلاحية محدودة يمنحها هو. لا تطلب كلمة مرور حسابه.</p>'
+   +T(["#","المشترك","التطبيق","المتجر","الحالة","المحاولة","تفاصيل","إجراءات"],r.data.map(function(s){
+     var b="";
+     if(s.status==="submitted")b+=btn("srev",s.id,"اعتماد","approve")+btn("srev",s.id,"طلب تعديل","changes_requested",true);
+     if(s.status==="approved")b+=btn("ssent",s.id,"تسجيل الإرسال للمتجر");
+     if(s.status==="pending_store_approval")b+=btn("sres",s.id,"موافقة المتجر","approved")+btn("sres",s.id,"رفض المتجر","rejected",true);
+     if(myRole==="super_admin")b+=btn("sover",s.id,"تجاوز");
+     var det='<details><summary>عرض</summary><small>'+esc(JSON.stringify(s.spec||{}))+(s.review_note?'<br>ملاحظة: '+esc(s.review_note):'')+(s.package_ref?'<br>الحزمة: '+esc(s.package_ref):'')+(s.rejection_reason?'<br>سبب الرفض: '+esc(s.rejection_reason):'')+(s.store_review_ref?'<br>مرجع المتجر: '+esc(s.store_review_ref):'')+'</small></details>';
+     return [s.id,esc((USERS[s.user_id]||{}).email||""),esc(names[s.app_id]||s.app_id),esc(s.store==="app_store"?"App Store":"Google Play")+" · "+esc(String(s.package_format).toUpperCase()),esc(SS[s.status]||s.status),s.attempt,det,b];
+   }));
 };
 
 VIEWS.usage=async function(){
@@ -265,6 +284,27 @@ $("view").addEventListener("click",async function(ev){
     if(!c||(!p&&!a)){note("اكتب الكود ونسبة الخصم أو المبلغ.","err");return}
     var r4=await sb.from("coupons").insert({code:c,percent_off:p?Number(p):null,amount_off:a?Number(a):null,max_redemptions:$("nc_max").value?Number($("nc_max").value):null,valid_until:$("nc_until").value||null});
     if(r4.error)note(r4.error.message,"err");else{note("تمت إضافة الكوبون.","ok");show("coupons")}
+  }
+  else if(act==="srev"){
+    var nt=null;
+    if(arg==="changes_requested"){nt=window.prompt("ما التعديل المطلوب من المشترك؟");if(!nt||!nt.trim())return}
+    await rpc("admin_review_store_request",{p_id:Number(id),p_decision:arg,p_note:nt},"تم تسجيل قرار المراجعة.");
+  }
+  else if(act==="ssent"){
+    var pk=window.prompt("مرجع الحزمة (رابط أو اسم الملف الذي جهّزته)");if(!pk||!pk.trim())return;
+    var sr=window.prompt("الرقم المرجعي لدى المتجر إن وُجد (اختياري)");
+    await rpc("admin_mark_store_sent",{p_id:Number(id),p_package_ref:pk,p_store_review_ref:sr||null},"سُجّل الإرسال، والحالة الآن قيد موافقة المتجر.");
+  }
+  else if(act==="sres"){
+    var why=null,ref=window.prompt("رقم/مرجع قرار المتجر (اختياري)");
+    if(arg==="rejected"){why=window.prompt("سبب رفض المتجر");if(!why||!why.trim())return}
+    await rpc("admin_record_store_result",{p_id:Number(id),p_result:arg,p_reason:why,p_ref:ref||null},"تم تسجيل نتيجة المتجر.");
+  }
+  else if(act==="sover"){
+    var ns=window.prompt("الحالة الجديدة: submitted أو changes_requested أو approved أو pending_store_approval أو store_rejected أو published_external أو cancelled");
+    if(!ns)return;
+    var on=window.prompt("سبب التجاوز (يُسجَّل في سجل التدقيق)");if(!on||!on.trim())return;
+    await rpc("admin_override_store_status",{p_id:Number(id),p_status:ns.trim(),p_note:on},"تم التجاوز وسُجّل في التدقيق.");
   }
   else if(act==="termspub"){
     var tv=$("tv_ver").value.trim(),tt=$("tv_title").value.trim(),tb=$("tv_body").value.trim();
