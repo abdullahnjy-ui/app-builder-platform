@@ -7,8 +7,8 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
-:root{--bg:#eef2f6;--surface:#fff;--ink:#14213d;--muted:#5b6b82;--line:#d3dbe6;--accent:#2a6fdb;--accent-ink:#fff;--ok:#0f8f7e;--err:#b42318;--warn:#b45309}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1420;--surface:#161e2e;--ink:#e8eef8;--muted:#93a3bd;--line:#27324a;--accent:#5b9bff;--accent-ink:#0e1420;--ok:#3ccfb9;--err:#ff8a7a;--warn:#f5b042}}
+:root{color-scheme:dark;--bg:#0b0f14;--surface:#131921;--ink:#eef1f5;--muted:#9aa5b4;--line:#242d3a;--accent:#f5b83d;--accent-ink:#1a1305;--ok:#4cc38a;--err:#ff7a7a;--warn:#f5a524;--phone:#0f141b}
+
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;line-height:1.7}
 .wrap{max-width:1180px;margin:0 auto;padding:20px 18px 48px}
@@ -16,7 +16,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;pa
 h1{font-size:1.5rem;margin:0 0 12px}h2{font-size:1.05rem;margin:0 0 12px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
 .link,.tab{font:inherit;font-size:.9rem;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 12px;cursor:pointer;text-decoration:none;display:inline-block}
-.tab[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 .go{font:inherit;font-weight:700;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);padding:7px 16px;cursor:pointer}
 .sm{font:inherit;font-size:.82rem;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:7px;padding:2px 9px;cursor:pointer;margin:1px}
@@ -31,7 +31,7 @@ table{width:100%;border-collapse:collapse;font-size:.88rem}
 th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .scroll{overflow-x:auto}
 .msg{min-height:1.5em;font-size:.92rem;margin:8px 0 0}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}
-.hidden{display:none}
+a{color:var(--accent)}.hidden{display:none}
 </style>
 </head>
 <body>

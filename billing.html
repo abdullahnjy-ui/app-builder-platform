@@ -7,8 +7,8 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
-:root{--bg:#eef2f6;--surface:#fff;--ink:#14213d;--muted:#5b6b82;--line:#d3dbe6;--accent:#2a6fdb;--accent-ink:#fff;--ok:#0f8f7e;--err:#b42318;--warn:#b45309}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1420;--surface:#161e2e;--ink:#e8eef8;--muted:#93a3bd;--line:#27324a;--accent:#5b9bff;--accent-ink:#0e1420;--ok:#3ccfb9;--err:#ff8a7a;--warn:#f5b042}}
+:root{color-scheme:dark;--bg:#0b0f14;--surface:#131921;--ink:#eef1f5;--muted:#9aa5b4;--line:#242d3a;--accent:#f5b83d;--accent-ink:#1a1305;--ok:#4cc38a;--err:#ff7a7a;--warn:#f5a524;--phone:#0f141b}
+
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;line-height:1.7}
 .wrap{max-width:1000px;margin:0 auto;padding:20px 18px 48px}
@@ -23,7 +23,7 @@ input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{font:inherit;border:0;background:transparent;color:var(--muted);padding:6px 16px;cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .plan{border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .plan.cur{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse;font-size:.9rem}
 th,td{text-align:right;padding:8px;border-bottom:1px solid var(--line)}
 .scroll{overflow-x:auto}
 .msg{min-height:1.5em;font-size:.92rem;margin:8px 0 0}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}
-.hidden{display:none}
+a{color:var(--accent)}.hidden{display:none}
 </style>
 </head>
 <body>
