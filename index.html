@@ -30,6 +30,8 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
 .chip{font:inherit;font-size:.85rem;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:3px 12px;cursor:pointer}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.clr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}.clr .lbl{font-size:.9rem;color:var(--muted)}.sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);padding:0;cursor:pointer}.sw[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}.sw.auto{background:conic-gradient(#2a6fdb,#0f8f7e,#c2410c,#7c3aed,#be185d,#2a6fdb)}.clr input[type=color]{width:34px;height:30px;padding:0;margin:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+.mic{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:.9rem;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 14px;cursor:pointer;margin:0 0 12px}.mic svg{width:16px;height:16px;fill:var(--accent)}.mic.on{border-color:var(--err);color:var(--err)}.mic.on svg{fill:var(--err);animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.35}}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{font:inherit;border:0;background:transparent;color:var(--muted);padding:6px 16px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -109,10 +111,21 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <section class="panel" aria-label="وصف التطبيق">
 <label for="desc">ماذا تريد أن يفعل تطبيقك؟</label>
 <textarea id="desc" placeholder="مثال: إدارة المهام: مهام اليوم، تذكيرات، تصنيفات، إحصائيات"></textarea>
+<button type="button" class="mic" id="mic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg><span id="micT">تحدّث بدل الكتابة</span></button>
 <div class="chips" id="chips">
 <button class="chip" type="button">متجر إلكتروني: منتجات، سلة، دفع، طلباتي</button>
 <button class="chip" type="button">إدارة المهام: مهام اليوم، تذكيرات، تصنيفات، إحصائيات</button>
 <button class="chip" type="button">حجز مواعيد: الخدمات، اختيار الوقت، مواعيدي، الملف الشخصي</button>
+</div>
+<div class="clr" id="clr" role="group" aria-label="لون التطبيق (اختياري)"><span class="lbl">لون التطبيق (اختياري):</span>
+<button type="button" class="sw auto" data-c="" aria-pressed="true" title="تلقائي"></button>
+<button type="button" class="sw" data-c="#2a6fdb" style="background:#2a6fdb" aria-pressed="false" title="أزرق"></button>
+<button type="button" class="sw" data-c="#0f8f7e" style="background:#0f8f7e" aria-pressed="false" title="أخضر"></button>
+<button type="button" class="sw" data-c="#c2410c" style="background:#c2410c" aria-pressed="false" title="برتقالي"></button>
+<button type="button" class="sw" data-c="#7c3aed" style="background:#7c3aed" aria-pressed="false" title="بنفسجي"></button>
+<button type="button" class="sw" data-c="#be185d" style="background:#be185d" aria-pressed="false" title="وردي"></button>
+<button type="button" class="sw" data-c="#14213d" style="background:#14213d" aria-pressed="false" title="كحلي"></button>
+<input type="color" id="cpick" value="#2a6fdb" aria-label="لون مخصص">
 </div>
 <div class="row">
 <div class="seg" role="group" aria-label="المنصة المستهدفة">
@@ -339,6 +352,10 @@ function openReceipt(d){
 }
 var desc=$("desc"),go=$("go"),screen=$("screen"),phone=$("phone"),steps=$("steps").children;
 var platform="android",busy=false;
+var appColor="";
+function setColor(c){appColor=c;var b=document.querySelectorAll("#clr .sw");for(var i=0;i<b.length;i++)b[i].setAttribute("aria-pressed",b[i].getAttribute("data-c")===c?"true":"false");if(c)phone.style.setProperty("--app",c);else phone.style.removeProperty("--app")}
+Array.prototype.forEach.call(document.querySelectorAll("#clr .sw"),function(b){b.onclick=function(){setColor(b.getAttribute("data-c"))}});
+$("cpick").oninput=function(){setColor(this.value)};
 function setPlat(p){platform=p;$("pa").setAttribute("aria-pressed",p==="android");$("pi").setAttribute("aria-pressed",p==="ios");phone.className="phone"+(p==="ios"?" ios":"")}
 $("pa").onclick=function(){setPlat("android")};
 $("pi").onclick=function(){setPlat("ios")};
@@ -363,7 +380,7 @@ function kindOf(t){
 function localBuild(t){
   var p=t.split(":"),name=(p.length>1?p[0]:t.split(/\s+/).slice(0,3).join(" ")).trim().slice(0,28)||"تطبيقي";
   var feats=(p.length>1?p.slice(1).join(":"):t).split(/[،,]/).map(function(x){return x.trim()}).filter(Boolean).slice(0,6);
-  var color=["#2a6fdb","#0f8f7e","#c2410c","#7c3aed","#be185d"][name.length%5],k=kindOf(t),html;
+  var color=/^#[0-9a-f]{6}$/i.test(appColor)?appColor:["#2a6fdb","#0f8f7e","#c2410c","#7c3aed","#be185d"][name.length%5],k=kindOf(t),html;
   if(k==="todo"){
     html=shell(name,color,'<div class="row"><input id="i" placeholder="مهمة جديدة"><button id="a">إضافة</button></div><ul id="l"></ul><p><small id="c"></small></p>',
     'var d=[];function r(){var l=document.getElementById("l");l.innerHTML="";d.forEach(function(x,n){var li=document.createElement("li");if(x.d)li.className="done";var s=document.createElement("span");s.textContent=x.t;s.onclick=function(){x.d=!x.d;r()};var b=document.createElement("button");b.className="x";b.textContent="حذف";b.onclick=function(){d.splice(n,1);r()};li.appendChild(s);li.appendChild(b);l.appendChild(li)});document.getElementById("c").textContent="المتبقي: "+d.filter(function(x){return !x.d}).length+" من "+d.length}document.getElementById("a").onclick=function(){var i=document.getElementById("i");if(i.value.trim()){d.push({t:i.value.trim(),d:false});i.value="";r()}};r();');
@@ -386,6 +403,20 @@ function done(res,t,note){
     busy=false;go.disabled=false;
   });
 }
+(function(){
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$("mic"),mt=$("micT"),rec=null,on=false,base="";
+if(!SR){mic.disabled=true;mic.style.opacity=.5;mt.textContent="المتصفح لا يدعم الإدخال الصوتي";return}
+function stop(){on=false;mic.classList.remove("on");mic.setAttribute("aria-pressed","false");mt.textContent="تحدّث بدل الكتابة";try{rec&&rec.stop()}catch(e){}}
+mic.onclick=function(){
+  if(on){stop();return}
+  rec=new SR();rec.lang="ar-SA";rec.interimResults=true;rec.continuous=true;
+  base=desc.value?desc.value.replace(/\s+$/,"")+" ":"";
+  rec.onresult=function(e){var t="";for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;desc.value=base+t};
+  rec.onerror=function(e){stop();if(e.error==="not-allowed"||e.error==="service-not-allowed")mt.textContent="اسمح للمتصفح باستخدام المايك ثم أعد المحاولة"};
+  rec.onend=function(){if(on)stop()};
+  try{rec.start();on=true;mic.classList.add("on");mic.setAttribute("aria-pressed","true");mt.textContent="جارٍ الاستماع… اضغط للإيقاف"}catch(e){stop()}
+};
+})();
 go.onclick=function(){
   if(busy||!user)return;
   if(planMax!==null&&planUsed>=planMax){msg($("saveMsg"),"وصلت إلى حد باقتك في عدد التطبيقات ("+planMax+"). رقِّ باقتك للمتابعة.","err");return}
@@ -396,7 +427,7 @@ go.onclick=function(){
   steps[0].className="run";
   var t1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
   var t2=setTimeout(function(){steps[1].className="done";steps[2].className="run"},6000);
-  sb.functions.invoke("generate-app",{body:{description:t,platform:platform}}).then(function(r){
+  sb.functions.invoke("generate-app",{body:{description:t,platform:platform,color:appColor||undefined}}).then(function(r){
     clearTimeout(t1);clearTimeout(t2);
     if(r.error||!r.data||!r.data.html){done(localBuild(t),t,"تم البناء بالنمط المبسّط (الذكاء الاصطناعي غير مفعّل بعد). ");return}
     done({name:r.data.name,html:r.data.html},t,"تم البناء بالذكاء الاصطناعي. ");
