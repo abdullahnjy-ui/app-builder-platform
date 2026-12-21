@@ -24,12 +24,25 @@ sb.rpc("get_public_app",{p_slug:slug}).then(function(r){
   if(r.error||!r.data){m.textContent="هذا التطبيق غير موجود أو غير منشور.";return}
   document.title=r.data.name||"تطبيق";
   if(r.data.status==="suspended"){m.textContent="هذا التطبيق متوقف مؤقتًا. على صاحبه تجديد رسوم النشر.";return}
-  var AIJS='<script>window.askAI=function(q,m){return new Promise(function(res,rej){var id=Math.random().toString(36).slice(2);function h(e){var d=e.data;if(!d||d.id!==id||d.type!=="askAI:result")return;window.removeEventListener("message",h);d.error?rej(new Error(d.error)):res(d.text)}window.addEventListener("message",h);parent.postMessage({type:"askAI",id:id,q:String(q).slice(0,1500),mode:m||"general"},"*");setTimeout(function(){window.removeEventListener("message",h);rej(new Error("انتهت المهلة"))},60000)})};<\/script>';
+  var AIJS='<script>window.askAI=function(q,m){return new Promise(function(res,rej){var id=Math.random().toString(36).slice(2);function h(e){var d=e.data;if(!d||d.id!==id||d.type!=="askAI:result")return;window.removeEventListener("message",h);d.error?rej(new Error(d.error)):res(d.text)}window.addEventListener("message",h);parent.postMessage({type:"askAI",id:id,q:String(q).slice(0,1500),mode:m||"general"},"*");setTimeout(function(){window.removeEventListener("message",h);rej(new Error("انتهت المهلة"))},60000)})};window.askMic=function(on,done){var id=Math.random().toString(36).slice(2);function h(e){var d=e.data;if(!d||d.id!==id||d.type!=="mic:result")return;if(d.text!=null)on(d.text);if(d.done){window.removeEventListener("message",h);done&&done(d.error)}}window.addEventListener("message",h);parent.postMessage({type:"mic",id:id,action:"start"},"*");return function(){parent.postMessage({type:"mic",id:id,action:"stop"},"*")}};<\/script>';
 function withAI(h){h=String(h||"");return /<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,function(m){return m+AIJS}):AIJS+h}
 var f=document.createElement("iframe");
   f.setAttribute("sandbox","allow-scripts allow-forms");
   f.srcdoc=withAI(r.data.html);
   document.body.replaceChild(f,m);
+  var micRec=null;
+  window.addEventListener("message",function(e){var d=e.data;if(!d||d.type!=="mic"||e.source!==f.contentWindow)return;
+    function reply(o){o.type="mic:result";o.id=d.id;f.contentWindow.postMessage(o,"*")}
+    if(d.action==="stop"){try{micRec&&micRec.stop()}catch(x){}return}
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){reply({error:"المتصفح لا يدعم الإدخال الصوتي",done:true});return}
+    try{micRec&&micRec.abort()}catch(x){}
+    var r=micRec=new SR();r.lang="ar-SA";r.interimResults=true;r.continuous=true;
+    r.onresult=function(ev){var t="";for(var i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;reply({text:t})};
+    r.onerror=function(ev){reply({error:(ev.error==="not-allowed"||ev.error==="service-not-allowed")?"اسمح للمتصفح باستخدام المايك ثم أعد المحاولة":"تعذّر الإدخال الصوتي",done:true})};
+    r.onend=function(){reply({done:true})};
+    try{r.start()}catch(x){reply({error:"تعذّر تشغيل المايك",done:true})}
+  });
   window.addEventListener("message",function(e){var d=e.data;if(!d||d.type!=="askAI"||e.source!==f.contentWindow)return;f.contentWindow.postMessage({type:"askAI:result",id:d.id,error:"الإجابات بالذكاء الاصطناعي متاحة حالياً لصاحب التطبيق داخل حسابه فقط."},"*")});
 });
 })();
