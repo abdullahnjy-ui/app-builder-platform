@@ -61,6 +61,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .tab{display:flex;justify-content:space-around;padding:10px;border-top:1px solid #dde4ee;background:#fff;font-size:.75rem;color:#5b6b82}
 .empty{margin:auto;text-align:center;color:#5b6b82;padding:20px;font-size:.9rem}
 .zoom{display:inline-flex;align-items:center;gap:6px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;font:inherit;font-size:.85rem}.zoom svg{width:16px;height:16px;fill:currentColor}body.zoomed{overflow:hidden}body.zoomed .phone{position:fixed;inset:0;width:auto;height:auto;border-radius:0;padding:0;z-index:70;background:#000;box-shadow:none}body.zoomed .screen{border-radius:0}body.zoomed .zoom{position:fixed;top:12px;left:12px;z-index:80;background:rgba(0,0,0,.7);color:#fff;border-color:rgba(255,255,255,.45)}
+.editbox{width:100%;max-width:340px;display:flex;flex-direction:column;gap:8px}.editbox label{font-size:.9rem;color:var(--muted)}.editbox input{margin-bottom:0}
 .out{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .out button{font:inherit;font-size:.9rem;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:10px;padding:6px 14px}
 .note{font-size:.82rem;color:var(--muted);text-align:center;max-width:34ch;margin:0}
@@ -162,6 +163,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <section class="stage" aria-live="polite">
 <button class="zoom" id="zoom" type="button" aria-label="تكبير المعاينة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z"/></svg><span id="zoomT">تكبير</span></button>
 <div class="phone" id="phone"><div class="screen" id="screen"><div class="empty">ستظهر معاينة تطبيقك هنا بعد البناء</div></div></div>
+<div class="editbox"><label for="editIn">عدّل التطبيق المعروض</label><input id="editIn" type="text" maxlength="500" placeholder="مثل: احذف كلمة كذا، أو غيّر العنوان إلى كذا"><button class="go" id="editGo" type="button">عدّل</button><p class="msg" id="editMsg" role="status"></p></div>
 <div class="out"><button type="button" disabled>تنزيل APK</button><button type="button" disabled>نشر على المتجر</button></div>
 <p class="note">هذا تطبيق ويب يعمل داخل الجوال. ملفات APK والنشر على المتاجر مرحلة لاحقة.</p>
 </section>
@@ -304,7 +306,7 @@ function downloadHtml(name,html){
 }
 function appAction(act,id){
   var a=apps[id],m=$("saveMsg");
-  if(act==="open"){showHtml(cache[id]);try{phone.scrollIntoView({behavior:"smooth",block:"center"})}catch(x){}return}
+  if(act==="open"){curId=id;showHtml(cache[id]);try{phone.scrollIntoView({behavior:"smooth",block:"center"})}catch(x){}return}
   if(act==="del"){
     if(!a||!confirm("حذف التطبيق «"+(a.name||"تطبيق")+"» نهائيًا؟ لا يمكن التراجع عن الحذف."))return;
     sb.rpc("delete_app",{p_app:String(id)}).then(function(r){
@@ -371,6 +373,33 @@ var platform="android",busy=false;
 var zoomBtn=$("zoom");function setZoom(on){document.body.classList.toggle("zoomed",on);$("zoomT").textContent=on?"إغلاق":"تكبير";zoomBtn.setAttribute("aria-label",on?"إغلاق التكبير":"تكبير المعاينة")}
 zoomBtn.onclick=function(){setZoom(!document.body.classList.contains("zoomed"))};
 document.addEventListener("keydown",function(e){if(e.key==="Escape")setZoom(false)});
+var curId=null,editBusy=false;
+(function(){
+  var inp=$("editIn"),eg=$("editGo"),em=$("editMsg");
+  function endEdit(text,kind){msg(em,text,kind);editBusy=false;eg.disabled=false}
+  eg.onclick=function(){
+    if(editBusy)return;
+    var t=inp.value.trim();
+    if(!curId||!cache[curId]){msg(em,"افتح تطبيقاً من قائمتك أولاً (زر «فتح»)، ثم اكتب التعديل.","err");return}
+    if(!t){inp.focus();return}
+    var html=cache[curId];
+    if(html.length>80000){msg(em,"التطبيق كبير جداً للتعديل بالذكاء الاصطناعي.","err");return}
+    var id=curId,a=apps[id]||{};
+    editBusy=true;eg.disabled=true;msg(em,"جارٍ التعديل… (يُخصم رصيد توليد واحد)");
+    sb.functions.invoke("dynamic-task",{body:{description:t,html:html,platform:a.platform||"android"}}).then(function(r){
+      if(r.error&&r.error.context&&r.error.context.status){
+        r.error.context.json().then(function(j){endEdit((j&&j.error)||"تعذّر التعديل الآن.","err")}).catch(function(){endEdit("تعذّر التعديل الآن.","err")});return}
+      if(r.error||!r.data||!r.data.html){endEdit("تعذّر التعديل الآن.","err");return}
+      sb.rpc("edit_app_html",{p_app:String(id),p_html:r.data.html}).then(function(x){
+        if(x.error){endEdit("تعذّر حفظ التعديل: "+x.error.message,"err");return}
+        cache[id]=r.data.html;if(apps[id])apps[id].html=r.data.html;
+        if(curId===id)showHtml(r.data.html);
+        inp.value="";endEdit("تم التعديل وحفظه.","ok");
+      });
+    });
+  };
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();eg.click()}});
+})();
 
 var appColor="";
 function setColor(c){appColor=c;var b=document.querySelectorAll("#clr .sw");for(var i=0;i<b.length;i++)b[i].setAttribute("aria-pressed",b[i].getAttribute("data-c")===c?"true":"false");if(c)phone.style.setProperty("--app",c);else phone.style.removeProperty("--app")}
@@ -469,9 +498,9 @@ function done(res,t,note){
   if(/مايك|ميكروفون|صوت|تحدث|تحدّث|إملاء|املاء|املا|mic|voice/i.test(t)&&res.html&&!/name=["']?mic/i.test(res.html))res.html=res.html.replace(/<head[^>]*>/i,function(m){return m+'<meta name="mic" content="1">'});
   for(var i=0;i<3;i++)steps[i].className="done";
   showHtml(res.html);steps[3].className="run";
-  sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).then(function(x){
+  sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).select("id").then(function(x){
     if(x.error){steps[3].className="";msg($("saveMsg"),"ظهر التطبيق لكن تعذّر الحفظ: "+x.error.message,"err")}
-    else{steps[3].className="done";msg($("saveMsg"),note+"تم حفظه في حسابك.","ok");loadMine();loadAccount()}
+    else{if(x.data&&x.data[0]){curId=String(x.data[0].id);cache[curId]=res.html;apps[curId]={platform:platform,html:res.html}}steps[3].className="done";msg($("saveMsg"),note+"تم حفظه في حسابك.","ok");loadMine();loadAccount()}
     busy=false;go.disabled=false;$("snd").disabled=false;
   });
 }
