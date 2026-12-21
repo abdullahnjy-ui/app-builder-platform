@@ -495,7 +495,7 @@ go.onclick=function(){
   steps[0].className="run";
   var t1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
   var t2=setTimeout(function(){steps[1].className="done";steps[2].className="run"},6000);
-  sb.functions.invoke("generate-app",{body:{description:t,platform:platform,color:appColor||undefined}}).then(function(r){
+  sb.functions.invoke("dynamic-task",{body:{description:t,platform:platform,color:appColor||undefined}}).then(function(r){
     clearTimeout(t1);clearTimeout(t2);
     if(r.error&&r.error.context&&(r.error.context.status===402||r.error.context.status===502||r.error.context.status===429)){
       r.error.context.json().then(function(j){fail((j&&j.error)||"تعذّر البناء الآن.")}).catch(function(){fail("تعذّر البناء الآن.")});return}
