@@ -62,6 +62,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .empty{margin:auto;text-align:center;color:#5b6b82;padding:20px;font-size:.9rem}
 .zoom{display:inline-flex;align-items:center;gap:6px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;font:inherit;font-size:.85rem}.zoom svg{width:16px;height:16px;fill:currentColor}body.zoomed{overflow:hidden}body.zoomed .phone{position:fixed;inset:0;width:auto;height:auto;border-radius:0;padding:0;z-index:70;background:#000;box-shadow:none}body.zoomed .screen{border-radius:0}body.zoomed .zoom{position:fixed;top:12px;left:12px;z-index:80;background:rgba(0,0,0,.7);color:#fff;border-color:rgba(255,255,255,.45)}
 .editbox{width:100%;max-width:340px;display:flex;flex-direction:column;gap:8px}.editbox label{font-size:.9rem;color:var(--muted)}.editbox input{margin-bottom:0}
+.tl{display:flex;gap:8px;flex-wrap:wrap}.attlist{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.attlist:empty{display:none}.achip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.8rem}.achip button{background:transparent;border:0;color:var(--muted);cursor:pointer;font-size:1rem;padding:0 2px}
 .out{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .out button{font:inherit;font-size:.9rem;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:10px;padding:6px 14px}
 .note{font-size:.82rem;color:var(--muted);text-align:center;max-width:34ch;margin:0}
@@ -115,7 +116,8 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <section class="panel" aria-label="وصف التطبيق">
 <label for="desc">ماذا تريد أن يفعل تطبيقك؟</label>
 <textarea id="desc" placeholder="مثال: إدارة المهام: مهام اليوم، تذكيرات، تصنيفات، إحصائيات"></textarea>
-<div class="tools"><button type="button" class="mic" id="mic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg><span id="micT">تحدّث بدل الكتابة</span></button><button type="button" class="snd" id="snd" aria-label="إرسال" title="إرسال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div>
+<div class="tools"><span class="tl"><button type="button" class="mic" id="mic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg><span id="micT">تحدّث بدل الكتابة</span></button><button type="button" class="mic" id="att" aria-label="إرفاق ملف" title="إرفاق ملف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg><span>إرفاق ملف</span></button><input type="file" id="attIn" multiple hidden accept=".txt,.md,.csv,.json,image/png,image/jpeg,image/webp,image/gif,application/pdf"></span><button type="button" class="snd" id="snd" aria-label="إرسال" title="إرسال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div>
+<div class="attlist" id="attList"></div><p class="msg" id="attMsg" role="status"></p>
 <div class="chips" id="chips">
 <button class="chip" type="button">متجر إلكتروني: منتجات، سلة، دفع، طلباتي</button>
 <button class="chip" type="button">إدارة المهام: مهام اليوم، تذكيرات، تصنيفات، إحصائيات</button>
@@ -497,6 +499,7 @@ function localBuild(t){
 function done(res,t,note){
   if(/مايك|ميكروفون|صوت|تحدث|تحدّث|إملاء|املاء|املا|mic|voice/i.test(t)&&res.html&&!/name=["']?mic/i.test(res.html))res.html=res.html.replace(/<head[^>]*>/i,function(m){return m+'<meta name="mic" content="1">'});
   for(var i=0;i<3;i++)steps[i].className="done";
+  try{window.attReset()}catch(x){}
   showHtml(res.html);steps[3].className="run";
   sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).select("id").then(function(x){
     if(x.error){steps[3].className="";msg($("saveMsg"),"ظهر التطبيق لكن تعذّر الحفظ: "+x.error.message,"err")}
@@ -518,6 +521,32 @@ mic.onclick=function(){
   try{rec.start();on=true;mic.classList.add("on");mic.setAttribute("aria-pressed","true");mt.textContent="جارٍ الاستماع… اضغط للإيقاف"}catch(e){stop()}
 };
 })();
+var ATT=[];
+(function(){
+  var inp=$("attIn"),list=$("attList"),am=$("attMsg");
+  $("att").onclick=function(){inp.click()};
+  function draw(){list.innerHTML="";ATT.forEach(function(f,i){var s=document.createElement("span");s.className="achip";s.textContent=f.name+" ";var x=document.createElement("button");x.type="button";x.textContent="×";x.setAttribute("aria-label","إزالة الملف");x.onclick=function(){ATT.splice(i,1);draw()};s.appendChild(x);list.appendChild(s)})}
+  function b64(buf){var b="",u=new Uint8Array(buf),n=8192;for(var i=0;i<u.length;i+=n)b+=String.fromCharCode.apply(null,u.subarray(i,i+n));return btoa(b)}
+  inp.onchange=function(){
+    var files=Array.prototype.slice.call(inp.files);inp.value="";msg(am,"");
+    files.forEach(function(f){
+      var n=f.name;
+      if(ATT.length>=4){msg(am,"الحد الأقصى 4 ملفات.","err");return}
+      var ext=(n.split(".").pop()||"").toLowerCase(),mime=f.type||"";
+      var isText=/^(txt|md|csv|json)$/.test(ext),isImg=/^image\/(png|jpeg|webp|gif)$/.test(mime),isPdf=mime==="application/pdf"||ext==="pdf";
+      if(!isText&&!isImg&&!isPdf){msg(am,"نوع غير مدعوم: "+n,"err");return}
+      if(f.size>(isText?100000:3000000)){msg(am,"الملف كبير: "+n+" (الحد "+(isText?"100 ك.ب":"3 م.ب")+")","err");return}
+      var tot=ATT.reduce(function(s,a){return s+(a.size||0)},0)+f.size;
+      if(tot>3300000){msg(am,"حجم الملفات المرفقة كبير جداً.","err");return}
+      var r=new FileReader();
+      r.onerror=function(){msg(am,"تعذّرت قراءة "+n,"err")};
+      if(isText){r.onload=function(){ATT.push({name:n,kind:"text",text:String(r.result).slice(0,30000),size:f.size});draw()};r.readAsText(f)}
+      else{r.onload=function(){ATT.push({name:n,kind:isPdf?"pdf":"image",mime:isPdf?"application/pdf":mime,data:b64(r.result),size:f.size});draw()};r.readAsArrayBuffer(f)}
+    })
+  };
+  window.attFiles=function(){return ATT.map(function(a){return {name:a.name,kind:a.kind,mime:a.mime,data:a.data,text:a.text}})};
+  window.attReset=function(){ATT=[];draw()};
+})();
 $("snd").onclick=function(){var m=$("mic");if(m.classList.contains("on"))m.click();go.click()};
 desc.addEventListener("keydown",function(e){if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();go.click()}});
 go.onclick=function(){
@@ -530,7 +559,7 @@ go.onclick=function(){
   steps[0].className="run";
   var t1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
   var t2=setTimeout(function(){steps[1].className="done";steps[2].className="run"},6000);
-  sb.functions.invoke("dynamic-task",{body:{description:t,platform:platform,color:appColor||undefined}}).then(function(r){
+  sb.functions.invoke("dynamic-task",{body:{description:t,platform:platform,color:appColor||undefined,files:window.attFiles()}}).then(function(r){
     clearTimeout(t1);clearTimeout(t2);
     if(r.error&&r.error.context&&(r.error.context.status===402||r.error.context.status===502||r.error.context.status===429)){
       r.error.context.json().then(function(j){fail((j&&j.error)||"تعذّر البناء الآن.")}).catch(function(){fail("تعذّر البناء الآن.")});return}
