@@ -24,10 +24,13 @@ sb.rpc("get_public_app",{p_slug:slug}).then(function(r){
   if(r.error||!r.data){m.textContent="هذا التطبيق غير موجود أو غير منشور.";return}
   document.title=r.data.name||"تطبيق";
   if(r.data.status==="suspended"){m.textContent="هذا التطبيق متوقف مؤقتًا. على صاحبه تجديد رسوم النشر.";return}
-  var f=document.createElement("iframe");
+  var AIJS='<script>window.askAI=function(q,m){return new Promise(function(res,rej){var id=Math.random().toString(36).slice(2);function h(e){var d=e.data;if(!d||d.id!==id||d.type!=="askAI:result")return;window.removeEventListener("message",h);d.error?rej(new Error(d.error)):res(d.text)}window.addEventListener("message",h);parent.postMessage({type:"askAI",id:id,q:String(q).slice(0,1500),mode:m||"general"},"*");setTimeout(function(){window.removeEventListener("message",h);rej(new Error("انتهت المهلة"))},60000)})};<\/script>';
+function withAI(h){h=String(h||"");return /<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,function(m){return m+AIJS}):AIJS+h}
+var f=document.createElement("iframe");
   f.setAttribute("sandbox","allow-scripts allow-forms");
-  f.srcdoc=r.data.html;
+  f.srcdoc=withAI(r.data.html);
   document.body.replaceChild(f,m);
+  window.addEventListener("message",function(e){var d=e.data;if(!d||d.type!=="askAI"||e.source!==f.contentWindow)return;f.contentWindow.postMessage({type:"askAI:result",id:d.id,error:"الإجابات بالذكاء الاصطناعي متاحة حالياً لصاحب التطبيق داخل حسابه فقط."},"*")});
 });
 })();
 </script>
