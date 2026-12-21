@@ -198,7 +198,7 @@ window.addEventListener("message",function(e){
   var f=screen.querySelector("iframe");if(!f||e.source!==f.contentWindow)return;
   function reply(o){o.type="askAI:result";o.id=d.id;f.contentWindow.postMessage(o,"*")}
   if(!user){reply({error:"سجّل الدخول أولاً"});return}
-  sb.functions.invoke("app-ai",{body:{q:d.q,mode:d.mode}}).then(function(r){
+  sb.functions.invoke("quick-worker",{body:{q:d.q,mode:d.mode}}).then(function(r){
     if(!r.error){reply({text:(r.data&&r.data.text)||""});return}
     var c=r.error.context;
     if(c&&typeof c.json==="function"&&c.status!==404){c.json().then(function(j){reply({error:(j&&j.error)||"تعذّر الحصول على إجابة"})}).catch(function(){reply({error:"تعذّر الحصول على إجابة"})})}
