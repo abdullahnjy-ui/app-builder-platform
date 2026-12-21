@@ -388,7 +388,7 @@ function shell(name,color,body,js){
   return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+name+'</title><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f4f6fa;color:#14213d}h1{margin:0;padding:22px 14px 12px;background:'+color+';color:#fff;font-size:1.05rem}main{padding:12px}input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #cdd6e3}button{background:'+color+';color:#fff;border:0;cursor:pointer}.row{display:flex;gap:6px;margin-bottom:10px}.row input{flex:1;min-width:0}ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}li{background:#fff;border:1px solid #dde4ee;border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.9rem}li.done span{text-decoration:line-through;opacity:.55}.x{background:#fff;color:#b42318;border:1px solid #e6c3bf;padding:2px 8px}small{color:#5b6b82}</style></head><body><h1>'+name+'</h1><main>'+body+'</main><script>'+js+'<\/script></body></html>';
 }
 function kindOf(t){
-  if(/حقوق|ملكية|copyright|rights|ملكية عامة/i.test(t))return "rights";
+  if(/حقوق|ملكي[ةه]|محمي[ةه]|حماية|copyright|rights|[أاإ]غاني|[أاإ]غنية|فنان|مطرب/i.test(t))return "rights";
   if(/مهام|مهمة|task|todo|تذكير/i.test(t))return "todo";
   if(/ألبوم|البوم|صور|معرض|album|photo|gallery/i.test(t))return "gallery";
   if(/متجر|منتج|سلة|shop|store|بيع/i.test(t))return "store";
