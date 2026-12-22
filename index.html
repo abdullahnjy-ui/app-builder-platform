@@ -123,7 +123,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <div class="talkBox hidden" id="talkBox">
 <div class="tlog" id="talkLog" role="log" aria-live="polite"></div>
 <div class="use hidden" id="talkUse"><b>الوصف المقترح</b><p id="talkDesc"></p><button type="button" class="go" id="talkUseBtn">استخدم هذا الوصف</button></div>
-<div class="trow"><input id="talkIn" type="text" maxlength="500" placeholder="اكتب فكرتك أو سؤالك…"><button type="button" class="mic" id="talkMic" aria-label="تحدّث بدل الكتابة" title="تحدّث بدل الكتابة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg></button><button type="button" class="snd" id="talkSend" aria-label="إرسال" title="إرسال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div>
+<div class="trow"><button type="button" class="mic" id="talkAtt" aria-label="إرفاق ملف" title="إرفاق ملف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6.5v9a4.5 4.5 0 0 1-9 0v-10a3 3 0 0 1 6 0v9a1.5 1.5 0 0 1-3 0v-8h-1.5v8a3 3 0 0 0 6 0v-9a4.5 4.5 0 0 0-9 0v10a6 6 0 0 0 12 0v-9z"/></svg></button><input id="talkIn" type="text" maxlength="500" placeholder="اكتب فكرتك أو سؤالك…"><button type="button" class="mic" id="talkMic" aria-label="تحدّث بدل الكتابة" title="تحدّث بدل الكتابة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg></button><button type="button" class="snd" id="talkSend" aria-label="إرسال" title="إرسال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div>
 <p class="msg" id="talkMsg" role="status"></p>
 </div></section>
 <label for="desc">ماذا تريد أن يفعل تطبيقك؟</label>
@@ -537,6 +537,7 @@ var ATT=[];
 (function(){
   var inp=$("attIn"),list=$("attList"),am=$("attMsg");
   $("att").onclick=function(){inp.click()};
+  var ta=$("talkAtt");if(ta)ta.onclick=function(){window.attFromTalk=true;inp.click()};
   function draw(){list.innerHTML="";ATT.forEach(function(f,i){var s=document.createElement("span");s.className="achip";s.textContent=f.name+" ";var x=document.createElement("button");x.type="button";x.textContent="×";x.setAttribute("aria-label","إزالة الملف");x.onclick=function(){ATT.splice(i,1);draw()};s.appendChild(x);list.appendChild(s)})}
   function b64(buf){var b="",u=new Uint8Array(buf),n=8192;for(var i=0;i<u.length;i+=n)b+=String.fromCharCode.apply(null,u.subarray(i,i+n));return btoa(b)}
   inp.onchange=function(){
@@ -552,7 +553,7 @@ var ATT=[];
       if(tot>3300000){msg(am,"حجم الملفات المرفقة كبير جداً.","err");return}
       var r=new FileReader();
       r.onerror=function(){msg(am,"تعذّرت قراءة "+n,"err")};
-      if(isText||isHtml){r.onload=function(){ATT.push({name:n,kind:isHtml?"html":"text",text:String(r.result).slice(0,isHtml?80000:30000),size:f.size});draw()};r.readAsText(f)}
+      if(isText||isHtml){r.onload=function(){ATT.push({name:n,kind:isHtml?"html":"text",text:String(r.result).slice(0,isHtml?80000:30000),size:f.size});draw();if(window.attFromTalk){window.attFromTalk=false;msg($("talkMsg"),"تم إرفاق «"+n+"». اكتب ما تريد منه في مربع الوصف (أو اتركه فارغاً ليُصلَح ويُحسَّن) ثم اضغط زر البناء.")}};r.readAsText(f)}
       else{r.onload=function(){ATT.push({name:n,kind:isPdf?"pdf":"image",mime:isPdf?"application/pdf":mime,data:b64(r.result),size:f.size});draw()};r.readAsArrayBuffer(f)}
     })
   };
@@ -606,13 +607,16 @@ go.onclick=function(){
   if(busy||!user)return;
   if(planMax!==null&&planUsed>=planMax){msg($("saveMsg"),"وصلت إلى حد باقتك في عدد التطبيقات ("+planMax+"). رقِّ باقتك للمتابعة.","err");return}
   var t=desc.value.trim();
+  var fl=window.attFiles(),hf=null;
+  for(var q=0;q<fl.length;q++){if(fl[q].kind==="html"){hf=fl[q];fl.splice(q,1);break}}
+  if(!t&&hf)t="اطّلع على هذا التطبيق، وأصلح أي أخطاء فيه، وحسّنه، واجعله يعمل بشكل كامل على الجوال.";
   if(!t){desc.focus();desc.placeholder="اكتب وصفًا قصيرًا لتطبيقك أولًا";return}
   busy=true;go.disabled=true;$("snd").disabled=true;reset();
   msg($("saveMsg"),"جارٍ البناء…");
   steps[0].className="run";
   var t1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
   var t2=setTimeout(function(){steps[1].className="done";steps[2].className="run"},6000);
-  sb.functions.invoke("dynamic-task",{body:{description:t,platform:platform,color:appColor||undefined,files:window.attFiles()}}).then(function(r){
+  sb.functions.invoke("dynamic-task",{body:{description:t,platform:platform,color:appColor||undefined,files:fl,html:hf?hf.text:undefined}}).then(function(r){
     clearTimeout(t1);clearTimeout(t2);
     if(r.error&&r.error.context&&(r.error.context.status===402||r.error.context.status===502||r.error.context.status===429)){
       r.error.context.json().then(function(j){fail((j&&j.error)||"تعذّر البناء الآن.")}).catch(function(){fail("تعذّر البناء الآن.")});return}
