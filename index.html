@@ -147,6 +147,7 @@ body.zoomed .stage{background:transparent;border:0;padding:0}body.zoomed .stHead
 @media(prefers-reduced-motion:reduce){.steps li.run .dot{animation:none}}
 .selbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px}.selbar label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;font-size:.9rem}.selbar input,.mine .sel{width:auto;margin:0}.mine .sel{margin-inline-end:8px;flex:none}.selbar.hidden{display:none}
 .out button.curb{color:var(--text,inherit);cursor:pointer;border-color:var(--primary,#2a6fdb)}
+.erow{display:flex;align-items:center;gap:6px}.erow input{flex:1;min-width:0;margin:0}.emic{margin:0!important;padding:8px!important;flex:none}.esnd{width:38px;height:38px;flex:none}.esnd svg{width:18px;height:18px}
 </style>
 </head>
 <body>
@@ -244,7 +245,7 @@ body.zoomed .stage{background:transparent;border:0;padding:0}body.zoomed .stHead
 </ol>
 <p class="msg" id="saveMsg" role="status"></p>
 </section>
-<div class="editbox off" id="editBox"><label for="editIn">عدّل التطبيق المعروض</label><input id="editIn" type="text" maxlength="500" placeholder="مثل: احذف كلمة كذا، أو غيّر العنوان إلى كذا"><button class="go" id="editGo" type="button">عدّل</button><p class="msg" id="editMsg" role="status"></p></div>
+<div class="editbox off" id="editBox"><label for="editIn">عدّل التطبيق المعروض</label><div class="erow"><input id="editIn" type="text" maxlength="500" placeholder="مثل: احذف كلمة كذا، أو غيّر العنوان إلى كذا"><button class="mic emic" id="editMic" type="button" aria-pressed="false" aria-label="تحدّث بدل الكتابة" title="تحدّث بدل الكتابة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg></button><button class="snd esnd" id="editGo" type="button" aria-label="أرسل التعديل" title="أرسل التعديل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l18-9-6 18-3-7-9-2z" fill="#fff"/></svg></button></div><p class="msg" id="editMsg" role="status"></p></div>
 <div class="drawer hidden" id="drawer" role="dialog" aria-label="تطبيقاتي وحسابي"><button class="link" id="drawerX" type="button">إغلاق ✕</button>
 <section class="panel" aria-label="تطبيقاتي">
 <h2>تطبيقاتي</h2>
@@ -526,6 +527,22 @@ var curId=null,editBusy=false;
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();eg.click()}});
 })();
 
+(function(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$("editMic"),inp=$("editIn"),em=$("editMsg"),rec=null,on=false,base="";
+  if(!mic)return;
+  if(!SR){mic.disabled=true;mic.style.opacity=.5;return}
+  function stop(){on=false;mic.classList.remove("on");mic.setAttribute("aria-pressed","false");try{rec&&rec.stop()}catch(e){}}
+  mic.onclick=function(){
+    if(on){stop();msg(em,"");return}
+    rec=new SR();rec.lang="ar-SA";rec.interimResults=true;rec.continuous=true;
+    base=inp.value?inp.value.replace(/\s+$/,"")+" ":"";
+    rec.onresult=function(e){var t="";for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;inp.value=base+t};
+    rec.onerror=function(e){stop();if(e.error==="not-allowed"||e.error==="service-not-allowed")msg(em,"اسمح للمتصفح باستخدام المايك ثم أعد المحاولة","err")};
+    rec.onend=function(){if(on)stop()};
+    try{rec.start();on=true;mic.classList.add("on");mic.setAttribute("aria-pressed","true");msg(em,"جارٍ الاستماع… اضغط المايك للإيقاف")}catch(e){stop()}
+  };
+  $("editGo").addEventListener("click",function(){if(on)stop()});
+})();
 var appColor="";
 function setColor(c){appColor=c;var b=document.querySelectorAll("#clr .sw");for(var i=0;i<b.length;i++)b[i].setAttribute("aria-pressed",b[i].getAttribute("data-c")===c?"true":"false");if(c)phone.style.setProperty("--app",c);else phone.style.removeProperty("--app")}
 Array.prototype.forEach.call(document.querySelectorAll("#clr .sw"),function(b){b.onclick=function(){setColor(b.getAttribute("data-c"))}});
