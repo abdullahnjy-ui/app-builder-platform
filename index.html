@@ -100,6 +100,7 @@ body.zoomed #appView .cw,body.zoomed #appView .ws{overflow:visible}
  #appView .cw{height:72vh;border-left:0}
  #appView .side{overflow:visible}
 }
+.editbox.off{display:none!important}
 /* layout D */
 .topbar{margin:0 0 14px}.topbar .link{padding:7px 16px;font-size:.95rem}
 .talkBox .tlog{max-height:48vh;min-height:300px}
@@ -167,7 +168,7 @@ body.zoomed .stage{background:transparent;border:0;padding:0}body.zoomed .stHead
 <section class="cw" aria-live="polite" aria-label="المعاينة">
 <div class="pc">
 <div class="cg"><button type="button" class="cb" id="pwMinus" aria-label="تصغير العرض">-</button><input type="range" class="pwr" id="pwSlider" min="320" max="1280" step="10" value="390" aria-label="عرض المعاينة"><button type="button" class="cb" id="pwPlus" aria-label="توسيع العرض">+</button><span class="rd" id="pwRead">390px</span></div>
-<div class="cg"><button type="button" class="cb on" data-w="390">جوال</button><button type="button" class="cb" data-w="768">لوحي</button><button type="button" class="cb" data-w="1100">سطح مكتب</button><button type="button" class="cb" data-w="100%">اتساع كامل</button><button class="zoom" id="zoom" type="button" aria-label="تكبير المعاينة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z"/></svg><span id="zoomT">تكبير</span></button></div>
+<div class="cg"><button type="button" class="cb on" data-w="390">جوال</button><button type="button" class="cb" data-w="768">لوحي</button><button type="button" class="cb" data-w="1100">سطح مكتب</button><button type="button" class="cb" data-w="100%">اتساع كامل</button><button type="button" class="cb" id="edBtn" aria-expanded="false" aria-controls="editBox">✎ تعديل</button><button class="zoom" id="zoom" type="button" aria-label="تكبير المعاينة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z"/></svg><span id="zoomT">تكبير</span></button></div>
 </div>
 <div class="cs"><div class="phone" id="phone"><div class="screen" id="screen"><div class="empty">ستظهر معاينة تطبيقك هنا بعد البناء</div></div></div></div>
 </section>
@@ -220,7 +221,7 @@ body.zoomed .stage{background:transparent;border:0;padding:0}body.zoomed .stHead
 </ol>
 <p class="msg" id="saveMsg" role="status"></p>
 </section>
-<div class="editbox"><label for="editIn">عدّل التطبيق المعروض</label><input id="editIn" type="text" maxlength="500" placeholder="مثل: احذف كلمة كذا، أو غيّر العنوان إلى كذا"><button class="go" id="editGo" type="button">عدّل</button><p class="msg" id="editMsg" role="status"></p></div>
+<div class="editbox off" id="editBox"><label for="editIn">عدّل التطبيق المعروض</label><input id="editIn" type="text" maxlength="500" placeholder="مثل: احذف كلمة كذا، أو غيّر العنوان إلى كذا"><button class="go" id="editGo" type="button">عدّل</button><p class="msg" id="editMsg" role="status"></p></div>
 <div class="out"><button type="button" disabled>تنزيل APK</button><button type="button" disabled>نشر على المتجر</button></div>
 <p class="note">هذا تطبيق ويب يعمل داخل الجوال. ملفات APK والنشر على المتاجر مرحلة لاحقة.</p>
 <div class="drawer hidden" id="drawer" role="dialog" aria-label="تطبيقاتي وحسابي"><button class="link" id="drawerX" type="button">إغلاق ✕</button>
@@ -706,6 +707,12 @@ go.onclick=function(){
   sl.oninput=function(){px(sl.value,null)};
   document.getElementById("pwMinus").onclick=function(){px((parseInt(sl.value,10)||390)-60,null)};
   document.getElementById("pwPlus").onclick=function(){px((parseInt(sl.value,10)||390)+60,null)};
+})();
+
+(function(){
+  var b=document.getElementById("edBtn"),bx=document.getElementById("editBox"),i=document.getElementById("editIn");
+  if(!b||!bx)return;
+  b.onclick=function(){var o=bx.classList.toggle("off");b.setAttribute("aria-expanded",String(!o));if(!o){bx.scrollIntoView({block:"nearest"});if(i)i.focus()}};
 })();
 </script>
 </body>
