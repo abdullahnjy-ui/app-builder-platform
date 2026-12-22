@@ -386,7 +386,7 @@ var PUBST={draft:"مسودة",published:"منشور",suspended:"موقوف",tran
 function siteLink(slug){return location.origin+location.pathname.replace(/[^\/]*$/,"")+"app.html?s="+slug}
 var firstShown=false;
 function loadMine(){
-  sb.from("apps").select("id,name,platform,html,status,slug,export_purchased").then(function(r){
+  sb.from("apps").select("id,name,platform,html,status,slug,export_purchased").eq("user_id",user.id).then(function(r){
     var ul=$("mine");$("selBar").classList.add("hidden");
     if(r.error){ul.innerHTML='<li><small>تعذّر تحميل التطبيقات: '+esc(r.error.message)+'</small></li>';return}
     if(!r.data||!r.data.length){ul.innerHTML='<li><small>لا توجد تطبيقات محفوظة بعد.</small></li>';return}
