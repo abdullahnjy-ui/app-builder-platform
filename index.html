@@ -150,6 +150,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <button type="button" id="pa" aria-pressed="true">أندرويد</button>
 <button type="button" id="pi" aria-pressed="false">آيفون</button>
 </div>
+<label for="mdl" style="display:block;margin:10px 0 4px;font-weight:700">نموذج الذكاء الاصطناعي</label><select id="mdl" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;margin-bottom:10px"><option value="auto">تلقائي (Claude ثم Gemini احتياطياً)</option><option value="claude">Claude فقط</option><option value="gemini">Gemini فقط</option></select>
 <button class="go" id="go" type="button">ابنِ التطبيق</button>
 </div>
 <ol class="steps" id="steps">
@@ -616,12 +617,12 @@ go.onclick=function(){
   steps[0].className="run";
   var t1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
   var t2=setTimeout(function(){steps[1].className="done";steps[2].className="run"},6000);
-  sb.functions.invoke("dynamic-task",{body:{description:t,platform:platform,color:appColor||undefined,files:fl,html:hf?hf.text:undefined}}).then(function(r){
+  sb.functions.invoke("dynamic-task",{body:{description:t,platform:platform,color:appColor||undefined,files:fl,html:hf?hf.text:undefined,model:($("mdl")||{}).value||"auto"}}).then(function(r){
     clearTimeout(t1);clearTimeout(t2);
     if(r.error&&r.error.context&&(r.error.context.status===402||r.error.context.status===502||r.error.context.status===429)){
       r.error.context.json().then(function(j){fail((j&&j.error)||"تعذّر البناء الآن.")}).catch(function(){fail("تعذّر البناء الآن.")});return}
     if(r.error||!r.data||!r.data.html){done(localBuild(t),t,"تم البناء بالنمط المبسّط (الذكاء الاصطناعي غير مفعّل بعد). ");return}
-    done({name:r.data.name,html:r.data.html},t,"تم البناء بالذكاء الاصطناعي. ");
+    done({name:r.data.name,html:r.data.html},t,"تم البناء بواسطة "+(r.data.model==="gemini"?"Gemini":"Claude")+". ");
   });
 };
 })();
