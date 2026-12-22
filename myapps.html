@@ -73,6 +73,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .mine small{color:var(--muted)}
 .gate{position:fixed;inset:0;background:rgba(10,15,25,.75);z-index:50;align-items:center;justify-content:center;padding:16px}.gate:not(.hidden){display:flex}.gate .box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:560px;width:100%}.gate pre{white-space:pre-wrap;font:inherit;max-height:46vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}.acts{display:flex;gap:6px;flex-wrap:wrap}.mine li{flex-wrap:wrap}a{color:var(--accent)}.hidden{display:none!important}
 @media(prefers-reduced-motion:reduce){.steps li.run .dot{animation:none}}
+.selbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px}.selbar label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;font-size:.9rem}.selbar input,.mine .sel{width:auto;margin:0}.mine .sel{margin-inline-end:8px;flex:none}.selbar.hidden{display:none}
 </style>
 </head>
 <body>
@@ -85,6 +86,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <p class="msg" id="gate" role="status">جارٍ التحميل…</p>
 <div class="grid hidden" id="main">
 <section class="panel" aria-label="تطبيقاتي">
+<div class="selbar hidden" id="selBar"><label><input type="checkbox" id="selAll"> تحديد الكل</label><button class="link del" id="selDel" type="button" disabled>حذف المحدد (0)</button></div>
 <ul class="mine" id="mine"><li><small>لا توجد تطبيقات محفوظة بعد.</small></li></ul>
 <p class="msg" id="saveMsg" role="status"></p>
 </section>
@@ -140,7 +142,7 @@ function siteLink(slug){return location.origin+location.pathname.replace(/[^\/]*
 var firstShown=false;
 function loadMine(){
   sb.from("apps").select("id,name,platform,html,status,slug,export_purchased").then(function(r){
-    var ul=$("mine");
+    var ul=$("mine");$("selBar").classList.add("hidden");
     if(r.error){ul.innerHTML='<li><small>تعذّر تحميل التطبيقات: '+esc(r.error.message)+'</small></li>';return}
     if(!r.data||!r.data.length){ul.innerHTML='<li><small>لا توجد تطبيقات محفوظة بعد.</small></li>';return}
     ul.innerHTML=r.data.slice().reverse().map(function(a){
@@ -148,12 +150,32 @@ function loadMine(){
       var b=(a.html?'<button class="link" type="button" data-a="open" data-id="'+id+'">فتح</button>':'')
         +(a.status==="transferred"?'':a.status==="published"?'<button class="link" type="button" data-a="link" data-id="'+id+'">الرابط</button><button class="link" type="button" data-a="unpub" data-id="'+id+'">إلغاء النشر</button>':'<button class="link" type="button" data-a="pub" data-id="'+id+'">نشر</button>')
         +'<button class="link" type="button" data-a="export" data-id="'+id+'">'+(a.export_purchased?"تنزيل":"نقل")+'</button>'+(a.export_purchased?'<button class="link" type="button" data-a="receipt" data-id="'+id+'">الإيصال</button>':'')+((a.status==="draft"||a.status==="suspended")?'<button class="link del" type="button" data-a="del" data-id="'+id+'" aria-label="حذف التطبيق" title="حذف التطبيق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg></button>':'');
-      return '<li><span>'+esc(a.name||"تطبيق")+' <small>'+(a.platform==="ios"?"آيفون":"أندرويد")+' · '+(PUBST[a.status]||"")+'</small></span><span class="acts">'+b+'</span></li>';
+      return '<li>'+((a.status==="draft"||a.status==="suspended")?'<input type="checkbox" class="sel" data-id="'+id+'" aria-label="تحديد التطبيق">':'')+'<span>'+esc(a.name||"تطبيق")+' <small>'+(a.platform==="ios"?"آيفون":"أندرويد")+' · '+(PUBST[a.status]||"")+'</small></span><span class="acts">'+b+'</span></li>';
     }).join("");
     ul.onclick=function(ev){var b=ev.target.closest("button[data-a]");if(b)appAction(b.getAttribute("data-a"),b.getAttribute("data-id"))};
+    $("selBar").classList.toggle("hidden",!ul.querySelector(".sel"));selUpdate();
     if(!firstShown){firstShown=true;var last=r.data[r.data.length-1];if(last&&last.html&&!screen.querySelector("iframe"))showHtml(last.html)}
   });
 }
+function selIds(){return Array.prototype.map.call(document.querySelectorAll("#mine .sel:checked"),function(x){return x.getAttribute("data-id")})}
+function selUpdate(){var all=document.querySelectorAll("#mine .sel"),n=selIds().length;$("selDel").disabled=!n;$("selDel").textContent="حذف المحدد ("+n+")";$("selAll").checked=all.length>0&&n===all.length;$("selAll").indeterminate=n>0&&n<all.length}
+function bulkDelete(){
+  var ids=selIds();if(!ids.length)return;
+  if(!confirm("حذف "+ids.length+" تطبيق نهائيًا؟ لا يمكن التراجع عن الحذف."))return;
+  var m=$("saveMsg"),ok=0,bad=0,last="";$("selDel").disabled=true;msg(m,"جارٍ الحذف…");
+  (function next(i){
+    if(i>=ids.length){msg(m,"تم حذف "+ok+" تطبيق"+(bad?(" وتعذّر حذف "+bad+(last?": "+last:"")):"")+".",bad?"err":"ok");loadMine();try{loadAccount()}catch(e){}return}
+    var id=ids[i];
+    sb.rpc("delete_app",{p_app:String(id)}).then(function(r){
+      if(r.error){bad++;last=r.error.message}
+      else{ok++;var ifr=screen.querySelector("iframe");if(ifr&&cache[id]&&ifr.srcdoc&&ifr.srcdoc.indexOf(cache[id].slice(0,200))>=0)screen.innerHTML="";delete cache[id];delete apps[id]}
+      next(i+1);
+    });
+  })(0);
+}
+$("selAll").onchange=function(){var c=this.checked;Array.prototype.forEach.call(document.querySelectorAll("#mine .sel"),function(x){x.checked=c});selUpdate()};
+$("selDel").onclick=bulkDelete;
+$("mine").addEventListener("change",function(e){if(e.target.classList&&e.target.classList.contains("sel"))selUpdate()});
 function downloadHtml(name,html){
   var u=URL.createObjectURL(new Blob([html],{type:"text/html"})),a=document.createElement("a");
   a.href=u;a.download=(name||"app")+".html";document.body.appendChild(a);a.click();a.remove();
