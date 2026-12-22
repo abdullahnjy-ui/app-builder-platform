@@ -87,6 +87,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <div class="grid hidden" id="main">
 <section class="panel" aria-label="تطبيقاتي">
 <div class="selbar hidden" id="selBar"><label><input type="checkbox" id="selAll"> تحديد الكل</label><button class="link del" id="selDel" type="button" disabled>حذف المحدد (0)</button></div>
+<p class="msg" id="selMsg" role="status" style="margin:0 0 8px"></p>
 <ul class="mine" id="mine"><li><small>لا توجد تطبيقات محفوظة بعد.</small></li></ul>
 <p class="msg" id="saveMsg" role="status"></p>
 </section>
@@ -162,7 +163,7 @@ function selUpdate(){var all=document.querySelectorAll("#mine .sel"),n=selIds().
 function bulkDelete(){
   var ids=selIds();if(!ids.length)return;
   if(!confirm("حذف "+ids.length+" تطبيق نهائيًا؟ لا يمكن التراجع عن الحذف."))return;
-  var m=$("saveMsg"),ok=0,bad=0,last="";$("selDel").disabled=true;msg(m,"جارٍ الحذف…");
+  var m=$("selMsg"),ok=0,bad=0,last="";$("selDel").disabled=true;msg(m,"جارٍ الحذف…");
   (function next(i){
     if(i>=ids.length){msg(m,"تم حذف "+ok+" تطبيق"+(bad?(" وتعذّر حذف "+bad+(last?": "+last:"")):"")+".",bad?"err":"ok");loadMine();try{loadAccount()}catch(e){}return}
     var id=ids[i];
