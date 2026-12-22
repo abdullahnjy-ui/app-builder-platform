@@ -106,6 +106,7 @@ body.zoomed #appView .cw,body.zoomed #appView .ws{overflow:visible}
 body.chatOn #talkBox{border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}
 body.chatOn #desc{border-top-left-radius:0;border-top-right-radius:0;margin-top:-1px}
 #micT,#att span{display:none}
+.snd.stop{background:var(--err)}
 .tl #mdl{width:auto;padding:5px 10px;font-size:.85rem;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit}
 #appView .side .opts3{grid-template-columns:1fr}
 .cbox{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:10px;margin:0 0 12px}
@@ -537,7 +538,7 @@ window.addEventListener("message",function(e){
   try{r.start()}catch(x){reply({error:"تعذّر تشغيل المايك",done:true})}
 });
 function reset(){for(var i=0;i<steps.length;i++)steps[i].className="";msg($("saveMsg"),"")}
-function fail(text){reset();msg($("saveMsg"),text,"err");busy=false;go.disabled=false;$("snd").disabled=false}
+function fail(text){reset();msg($("saveMsg"),text,"err");busy=false;go.disabled=false;setSnd(false)}
 function shell(name,color,body,js){
   return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+name+'</title><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f4f6fa;color:#14213d}h1{margin:0;padding:22px 14px 12px;background:'+color+';color:#fff;font-size:1.05rem}main{padding:12px}input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #cdd6e3}button{background:'+color+';color:#fff;border:0;cursor:pointer}.row{display:flex;gap:6px;margin-bottom:10px}.row input{flex:1;min-width:0}ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}li{background:#fff;border:1px solid #dde4ee;border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.9rem}li.done span{text-decoration:line-through;opacity:.55}.x{background:#fff;color:#b42318;border:1px solid #e6c3bf;padding:2px 8px}small{color:#5b6b82}</style></head><body><h1>'+name+'</h1><main>'+body+'</main><script>'+js+'<\/script></body></html>';
 }
@@ -593,7 +594,7 @@ function done(res,t,note){
   sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).select("id").then(function(x){
     if(x.error){steps[3].className="";msg($("saveMsg"),"ظهر التطبيق لكن تعذّر الحفظ: "+x.error.message,"err")}
     else{if(x.data&&x.data[0]){curId=String(x.data[0].id);cache[curId]=res.html;apps[curId]={platform:platform,html:res.html}}steps[3].className="done";msg($("saveMsg"),note+"تم حفظه في حسابك.","ok");loadMine();loadAccount()}
-    busy=false;go.disabled=false;$("snd").disabled=false;
+    busy=false;go.disabled=false;setSnd(false);
   });
 }
 (function(){
@@ -639,20 +640,21 @@ var ATT=[];
 })();
 (function(){
   var open=$("talkOpen"),box=$("talkBox"),log=$("talkLog"),inp=$("desc"),send=$("askBtn"),tm=$("talkMic"),tmsg=$("talkMsg"),use=$("talkUse"),ud=$("talkDesc"),ub=$("talkUseBtn");
-  var H=[],tbusy=false,pending="";
+  var H=[],tbusy=false,pending="",ctok=0;
   function add(r,t){var d=document.createElement("div");d.className="tm "+(r==="u"?"me":"bot");d.textContent=t;box.classList.remove("off");document.body.classList.add("chatOn");log.appendChild(d);log.scrollTop=log.scrollHeight}
   open.onclick=function(){
     var hid=box.classList.toggle("hidden");open.setAttribute("aria-expanded",String(!hid));
     if(!hid){if(!log.children.length)add("a","أهلاً! أخبرني بفكرة تطبيقك بكلمات بسيطة، أو اسألني عن المنصة، وأساعدك في كتابة وصف يبني لك أفضل نتيجة.");inp.focus()}
   };
   open.style.display="none";open.setAttribute("aria-expanded","true");
-  function end(text,kind){msg(tmsg,text||"",kind);tbusy=false;send.disabled=false}
+  function end(text,kind){msg(tmsg,text||"",kind);tbusy=false;send.disabled=false;send.textContent="اسأل المنصة"}
   function say(){
-    if(tbusy)return;var t=inp.value.trim();if(!t)return;
+    if(tbusy){ctok++;H.pop();end("تم إيقاف الرد.");return}var t=inp.value.trim();if(!t)return;
     add("u",t);inp.value="";
     var hist=H.slice(-10);H.push({r:"u",t:t});
-    tbusy=true;send.disabled=true;msg(tmsg,"جارٍ التفكير…");
+    tbusy=true;send.textContent="إيقاف";var my=++ctok;msg(tmsg,"جارٍ التفكير…");
     sb.functions.invoke("quick-worker",{body:{q:t,mode:"platform",history:hist}}).then(function(r){
+      if(my!==ctok)return;
       if(r.error&&r.error.context&&r.error.context.status){
         r.error.context.json().then(function(j){H.pop();end((j&&j.error)||"تعذّر الرد الآن.","err")}).catch(function(){H.pop();end("تعذّر الرد الآن.","err")});return}
       if(r.error||!r.data||!r.data.text){H.pop();end("تعذّر الرد الآن.","err");return}
@@ -678,7 +680,10 @@ var ATT=[];
     try{rec.start();tm.classList.add("on")}catch(x){rec=null}
   };
 })();
-$("snd").onclick=function(){var m=$("mic");if(m.classList.contains("on"))m.click();go.click()};
+var bTok=0,bT1,bT2,SENDSVG=$("snd").innerHTML,STOPSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+function setSnd(b){var e=$("snd");e.classList.toggle("stop",b);e.innerHTML=b?STOPSVG:SENDSVG;e.title=b?"إيقاف البناء":"ابنِ التطبيق";e.setAttribute("aria-label",e.title)}
+function stopBuild(){bTok++;clearTimeout(bT1);clearTimeout(bT2);reset();busy=false;go.disabled=false;setSnd(false);msg($("saveMsg"),"تم إيقاف البناء. إن كانت الخدمة قد بدأت العمل فقد يُخصم رصيد التوليد.")}
+$("snd").onclick=function(){if(busy){stopBuild();return}var m=$("mic");if(m.classList.contains("on"))m.click();go.click()};
 desc.addEventListener("keydown",function(e){if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();go.click()}});
 go.onclick=function(){
   if(busy||!user)return;
@@ -688,13 +693,13 @@ go.onclick=function(){
   for(var q=0;q<fl.length;q++){if(fl[q].kind==="html"){hf=fl[q];fl.splice(q,1);break}}
   if(!t&&hf)t="اطّلع على هذا التطبيق، وأصلح أي أخطاء فيه، وحسّنه، واجعله يعمل بشكل كامل على الجوال.";
   if(!t){desc.focus();desc.placeholder="اكتب وصفًا قصيرًا لتطبيقك أولًا";return}
-  busy=true;go.disabled=true;$("snd").disabled=true;reset();
+  busy=true;go.disabled=true;setSnd(true);var my=++bTok;reset();
   msg($("saveMsg"),"جارٍ البناء…");
   steps[0].className="run";
-  var t1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
-  var t2=setTimeout(function(){steps[1].className="done";steps[2].className="run"},6000);
+  bT1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
+  bT2=setTimeout(function(){steps[1].className="done";steps[2].className="run"},6000);
   sb.functions.invoke("dynamic-task",{body:{description:t,platform:platform,color:appColor||undefined,files:fl,html:hf?hf.text:undefined,model:($("mdl")||{}).value||"auto"}}).then(function(r){
-    clearTimeout(t1);clearTimeout(t2);
+    if(my!==bTok)return;clearTimeout(bT1);clearTimeout(bT2);
     if(r.error&&r.error.context&&(r.error.context.status===402||r.error.context.status===502||r.error.context.status===429)){
       r.error.context.json().then(function(j){fail((j&&j.error)||"تعذّر البناء الآن.")}).catch(function(){fail("تعذّر البناء الآن.")});return}
     if(r.error||!r.data||!r.data.html){done(localBuild(t),t,"تم البناء بالنمط المبسّط (الذكاء الاصطناعي غير مفعّل بعد). ");return}
