@@ -185,6 +185,7 @@ function appAction(act,id){
   var a=apps[id],m=$("saveMsg");
   if(act==="open"){curId=id;showHtml(cache[id]);try{phone.scrollIntoView({behavior:"smooth",block:"center"})}catch(x){}return}
   if(act==="del"){
+    m=$("selMsg");
     if(!a||!confirm("حذف التطبيق «"+(a.name||"تطبيق")+"» نهائيًا؟ لا يمكن التراجع عن الحذف."))return;
     sb.rpc("delete_app",{p_app:String(id)}).then(function(r){
       if(r.error){msg(m,r.error.message.indexOf("function")>=0?"ميزة الحذف تحتاج تشغيل ملف delete-app.sql أولاً.":r.error.message,"err");return}
