@@ -90,7 +90,7 @@ body.zoomed #appView .cw,body.zoomed #appView .ws{overflow:visible}
 #appView .side .panel{padding:14px;margin:0}
 #appView .side .panel h1{font-size:1.15rem}
 #appView .side .panel .lead{font-size:.88rem;margin-bottom:12px}
-#appView .side .opts3{grid-template-columns:1fr}
+#appView .side .opts3{grid-template-columns:1fr 1fr}
 #appView .side .editbox{max-width:none}
 #appView .side .out{display:flex;gap:8px;flex-wrap:wrap}
 #appView .side .talkBox .tlog{max-height:30vh;min-height:140px}
@@ -194,14 +194,14 @@ body.zoomed .stage{background:transparent;border:0;padding:0}body.zoomed .stHead
 <textarea id="desc" placeholder="اكتب هنا، ثم اضغط «اسأل المنصة» للحوار، أو «ابنِ» لبناء التطبيق"></textarea>
 <div class="tools"><span class="tl"><button type="button" class="mic" id="mic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg><span id="micT">تحدّث بدل الكتابة</span></button><button type="button" class="mic" id="att" aria-label="إرفاق ملف" title="إرفاق ملف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg><span>إرفاق ملف</span></button><input type="file" id="attIn" multiple hidden accept=".txt,.md,.csv,.json,.html,.htm,image/png,image/jpeg,image/webp,image/gif,application/pdf"></span><button type="button" class="go alt" id="askBtn" title="اسأل المنصة أو ناقش فكرتك">اسأل المنصة</button><button type="button" class="snd" id="snd" aria-label="ابنِ التطبيق" title="ابنِ التطبيق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div>
 <div class="attlist" id="attList"></div><p class="msg" id="attMsg" role="status"></p>
+<button type="button" class="mic" id="platBtn" title="المنصة المستهدفة: اضغط للتبديل بين أندرويد وآيفون"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm5 18.2a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM7 5v11h10V5z"/></svg><span id="platT">أندرويد</span></button>
 <button type="button" class="mic" id="exBtn" aria-expanded="false" aria-controls="chips" title="أمثلة جاهزة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21h6v-1H9zm3-19a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z"/></svg><span>أمثلة</span></button>
 <div class="chips off" id="chips">
 <button class="chip" type="button">متجر إلكتروني: منتجات، سلة، دفع، طلباتي</button>
 <button class="chip" type="button">إدارة المهام: مهام اليوم، تذكيرات، تصنيفات، إحصائيات</button>
 <button class="chip" type="button">حجز مواعيد: الخدمات، اختيار الوقت، مواعيدي، الملف الشخصي</button>
 </div>
-<div class="opts3"><div><span class="ol">المنصة</span>
-<div class="seg" role="group" aria-label="المنصة المستهدفة">
+<div class="opts3"><div hidden><div class="seg" role="group" aria-label="المنصة المستهدفة">
 <button type="button" id="pa" aria-pressed="true">أندرويد</button>
 <button type="button" id="pi" aria-pressed="false">آيفون</button>
 </div>
@@ -717,6 +717,15 @@ go.onclick=function(){
   var b=document.getElementById("edBtn"),bx=document.getElementById("editBox"),i=document.getElementById("editIn");
   if(!b||!bx)return;
   b.onclick=function(){var o=bx.classList.toggle("off");b.setAttribute("aria-expanded",String(!o));if(!o){bx.scrollIntoView({block:"nearest"});if(i)i.focus()}};
+})();
+
+(function(){
+  var b=document.getElementById("platBtn"),t=document.getElementById("platT"),pa=document.getElementById("pa"),pi=document.getElementById("pi");
+  if(!b||!pa||!pi)return;
+  function sync(){t.textContent=pi.getAttribute("aria-pressed")==="true"?"آيفون":"أندرويد"}
+  b.onclick=function(){(pi.getAttribute("aria-pressed")==="true"?pa:pi).click()};
+  var o=new MutationObserver(sync);o.observe(pi,{attributes:true,attributeFilter:["aria-pressed"]});o.observe(pa,{attributes:true,attributeFilter:["aria-pressed"]});
+  sync();
 })();
 </script>
 </body>
