@@ -768,7 +768,7 @@ go.onclick=function(){
   b.onclick=function(){set(d.classList.contains("hidden"))};
   x.onclick=function(){set(false)};
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!d.classList.contains("hidden"))set(false)});
-  if(m)m.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("button"))setTimeout(function(){d.classList.add("hidden");b.setAttribute("aria-expanded","false")},150)});
+  if(m)m.addEventListener("click",function(e){var bt=e.target.closest&&e.target.closest("button");if(bt&&bt.getAttribute("data-a")!=="del")setTimeout(function(){d.classList.add("hidden");b.setAttribute("aria-expanded","false")},150)});
 })();
 
 (function(){
