@@ -264,8 +264,9 @@ body.zoomed .stage{background:transparent;border:0;padding:0}body.zoomed .stHead
 </section>
 <section class="panel" aria-label="النشر">
 <h2>النشر والتنزيل</h2>
-<div class="out"><button type="button" id="curDl" class="curb">تنزيل التطبيق المعروض</button><button type="button" id="curPub" class="curb">نشر برابط</button></div>
-<p class="note">يعمل على الجوال كتطبيق ويب. ملف APK والنشر على المتاجر مرحلة لاحقة.</p>
+<div class="out"><button type="button" id="curDl" class="curb">تنزيل التطبيق المعروض</button><button type="button" id="curPub" class="curb">نشر برابط</button><button type="button" id="curApk" class="curb">ملف أندرويد APK (تجريبي)</button></div>
+<p class="msg" id="apkMsg" role="status"></p>
+<p class="note">يعمل على الجوال كتطبيق ويب. ملف الأندرويد تجريبي للتثبيت المباشر، والنشر على المتاجر مرحلة لاحقة.</p>
 </section>
 </div>
 </aside>
@@ -803,6 +804,40 @@ go.onclick=function(){
   b.onclick=function(){var o=w.classList.toggle("off");b.setAttribute("aria-expanded",String(!o))};
   function upd(){setTimeout(function(){var on=c.querySelector('.sw[aria-pressed="true"]'),v=on?on.getAttribute("data-c"):(pk?pk.value:"");dot.style.background=v||"var(--muted)"},0)}
   c.addEventListener("click",upd);if(pk)pk.addEventListener("input",upd);
+})();
+
+(function(){
+  var btn=document.getElementById("curApk"),m=document.getElementById("apkMsg"),busyA=false;
+  if(!btn)return;
+  function say(t,k){msg(m,t,k)}
+  function fnErr(r){try{if(r.error&&r.error.context&&r.error.context.json)return r.error.context.json().then(function(j){return j&&j.error||"حدث خطأ"})}catch(e){}return Promise.resolve((r.error&&r.error.message)||"حدث خطأ")}
+  btn.onclick=function(){
+    if(busyA)return;
+    if(!curId||!apps[curId]){say("افتح تطبيقاً من «تطبيقاتي» أولاً.","err");return}
+    busyA=true;btn.disabled=true;say("جارٍ إرسال طلب البناء…");
+    sb.functions.invoke("package-job",{body:{action:"request",platform:"android",app:String(curId)}}).then(function(r){
+      if(r.error||!r.data||!r.data.job){return fnErr(r).then(function(t){say(t,"err");busyA=false;btn.disabled=false})}
+      var job=r.data.job,tries=0;
+      say("بدأ البناء. يستغرق عادةً من 5 إلى 10 دقائق، ابقَ في هذه الصفحة.");
+      (function poll(){
+        tries++;
+        if(tries>120){say("تأخر البناء. افتح القائمة لاحقاً وحاول مجدداً.","err");busyA=false;btn.disabled=false;return}
+        setTimeout(function(){
+          sb.from("package_jobs").select("status,error").eq("id",job).single().then(function(q){
+            var st=q.data&&q.data.status;
+            if(st==="ready"){
+              sb.functions.invoke("package-job",{body:{action:"url",job:job}}).then(function(u){
+                busyA=false;btn.disabled=false;
+                if(u.error||!u.data||!u.data.url){say("البناء اكتمل لكن تعذّر إنشاء رابط التنزيل.","err");return}
+                say("جاهز. بدأ التنزيل.","ok");location.href=u.data.url;
+              });
+            }else if(st==="failed"){say("فشل البناء: "+((q.data&&q.data.error)||""),"err");busyA=false;btn.disabled=false}
+            else poll();
+          });
+        },tries===1?15000:8000);
+      })();
+    });
+  };
 })();
 </script>
 </body>
