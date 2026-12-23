@@ -400,7 +400,6 @@ function loadMine(){
     }).join("");
     ul.onclick=function(ev){var b=ev.target.closest("button[data-a]");if(b)appAction(b.getAttribute("data-a"),b.getAttribute("data-id"))};
     $("selBar").classList.toggle("hidden",!ul.querySelector(".sel"));selUpdate();
-    if(!firstShown){firstShown=true;var last=r.data[r.data.length-1];if(last&&last.html&&!screen.querySelector("iframe"))showHtml(last.html)}
   });
 }
 function selIds(){return Array.prototype.map.call(document.querySelectorAll("#mine .sel:checked"),function(x){return x.getAttribute("data-id")})}
