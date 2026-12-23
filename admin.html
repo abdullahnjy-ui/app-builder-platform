@@ -39,6 +39,7 @@ a{color:var(--accent)}.hidden{display:none}
 <header><a class="link" href="./">← العودة للمنصة</a><a class="link" href="myapps.html" style="text-decoration:none">تطبيقاتي</a><span id="who" style="color:var(--muted);font-size:.9rem"></span></header>
 <h1>لوحة الإدارة</h1>
 <p class="msg" id="gate"></p>
+<div id="mfaBox" class="hidden" style="max-width:360px;margin:12px auto;text-align:center"></div>
 <div id="main" class="hidden">
 <nav class="tabs" id="tabs" aria-label="الأقسام"></nav>
 <p class="msg" id="note" role="status"></p>
@@ -67,6 +68,46 @@ function T(heads,rows){
 }
 function btn(act,id,label,arg,red){return '<button class="sm'+(red?' red':'')+'" type="button" data-act="'+act+'" data-id="'+esc(id)+'"'+(arg!==undefined?' data-arg="'+esc(arg)+'"':'')+'>'+label+'</button>'}
 
+function mfaMsg(t,k){var e=$("mfaMsg");if(e){e.textContent=t||"";e.className="msg "+(k||"")}}
+async function mfaGate(){
+  var a=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(a.error){$("gate").textContent="تعذّر التحقق من الأمان: "+a.error.message;return false}
+  if(a.data.currentLevel==="aal2")return true;
+  var fl=await sb.auth.mfa.listFactors();
+  var all=(fl.data&&fl.data.all)||[];
+  var ok=all.filter(function(f){return f.factor_type==="totp"&&f.status==="verified"})[0];
+  var box=$("mfaBox");box.classList.remove("hidden");
+  $("gate").textContent="";
+  var factorId,html;
+  if(ok){
+    factorId=ok.id;
+    html='<h2>التحقق بخطوتين</h2><p>أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.</p>';
+  }else{
+    for(var i=0;i<all.length;i++){if(all[i].factor_type==="totp"&&all[i].status!=="verified"){await sb.auth.mfa.unenroll({factorId:all[i].id})}}
+    var en=await sb.auth.mfa.enroll({factorType:"totp",friendlyName:"admin-"+Date.now()});
+    if(en.error){$("gate").textContent="تعذّر تفعيل التحقق بخطوتين: "+en.error.message;box.classList.add("hidden");return false}
+    factorId=en.data.id;
+    html='<h2>تفعيل التحقق بخطوتين</h2><p>امسح الرمز بتطبيق مثل Google Authenticator، ثم أدخل الرمز الظاهر فيه.</p>'
+      +'<img alt="QR" src="'+en.data.totp.qr_code+'" style="width:200px;height:200px;background:#fff;padding:8px;border-radius:10px">'
+      +'<p style="font-size:.8rem;word-break:break-all">أو أدخل المفتاح يدوياً:<br><code dir="ltr">'+esc(en.data.totp.secret)+'</code></p>';
+  }
+  html+='<input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="000000" style="text-align:center;font-size:1.3rem;letter-spacing:.3em">'
+    +'<button class="go" id="mfaGo" type="button" style="margin-top:8px">تأكيد</button><p class="msg" id="mfaMsg" role="status"></p>';
+  box.innerHTML=html;
+  return await new Promise(function(resolve){
+    async function go(){
+      var code=$("mfaCode").value.replace(/\D/g,"");
+      if(code.length!==6){mfaMsg("أدخل 6 أرقام.","err");return}
+      $("mfaGo").disabled=true;mfaMsg("جارٍ التحقق…");
+      var v=await sb.auth.mfa.challengeAndVerify({factorId:factorId,code:code});
+      if(v.error){mfaMsg("الرمز غير صحيح أو انتهت مدته. حاول مرة أخرى.","err");$("mfaGo").disabled=false;$("mfaCode").value="";$("mfaCode").focus();return}
+      box.classList.add("hidden");box.innerHTML="";resolve(true);
+    }
+    $("mfaGo").onclick=go;
+    $("mfaCode").addEventListener("keydown",function(e){if(e.key==="Enter")go()});
+    $("mfaCode").focus();
+  });
+}
 async function init(){
   var s=await sb.auth.getSession();
   if(!s.data.session){$("gate").innerHTML='سجّل الدخول أولًا من <a href="./">صفحة المنصة</a>.';return}
@@ -76,6 +117,7 @@ async function init(){
     $("gate").textContent="هذه الصفحة للأدمن والمدير العام فقط.";return;
   }
   myRole=p.data.role;
+  if(!(await mfaGate()))return;
   $("main").classList.remove("hidden");
   var tabs=[["metrics","المؤشرات"],["users","المشتركون"],["payments","المدفوعات"],["apps","التطبيقات"],["stores","المتاجر"],["usage","الاستهلاك"]];
   if(myRole==="super_admin")tabs=tabs.concat([["plans","الباقات"],["coupons","الكوبونات"],["settings","الإعدادات"],["terms","الشروط"],["audit","سجل التدقيق"]]);
