@@ -499,7 +499,7 @@ var platform="android",busy=false;
 var zoomBtn=$("zoom");function setZoom(on){document.body.classList.toggle("zoomed",on);$("zoomT").textContent=on?"إغلاق":"تكبير";zoomBtn.setAttribute("aria-label",on?"إغلاق التكبير":"تكبير المعاينة")}
 zoomBtn.onclick=function(){setZoom(!document.body.classList.contains("zoomed"))};
 document.addEventListener("keydown",function(e){if(e.key==="Escape")setZoom(false)});
-var curId=null,editBusy=false;
+var curId=null,editBusy=false;window.getCurId=function(){return curId};
 (function(){
   var inp=$("editIn"),eg=$("editGo"),em=$("editMsg");
   function endEdit(text,kind){msg(em,text,kind);editBusy=false;eg.disabled=false}
@@ -759,6 +759,39 @@ go.onclick=function(){
     done({name:r.data.name,html:r.data.html},t,"تم البناء بواسطة "+(r.data.model==="gemini"?"Gemini":r.data.model==="gpt"?"GPT":"Claude")+". ");
   });
 };
+(function(){
+  var btn=document.getElementById("curApk"),m=document.getElementById("apkMsg"),busyA=false;
+  if(!btn)return;
+  function say(t,k){msg(m,t,k)}
+  function fnErr(r){try{if(r.error&&r.error.context&&r.error.context.json)return r.error.context.json().then(function(j){return j&&j.error||"حدث خطأ"})}catch(e){}return Promise.resolve((r.error&&r.error.message)||"حدث خطأ")}
+  btn.onclick=function(){
+    if(busyA)return;
+    var cid=window.getCurId?window.getCurId():null;if(!cid||!apps[cid]){say("افتح تطبيقاً من «تطبيقاتي» أولاً.","err");return}
+    busyA=true;btn.disabled=true;say("جارٍ إرسال طلب البناء…");
+    sb.functions.invoke("package-job",{body:{action:"request",platform:"android",app:String(cid)}}).then(function(r){
+      if(r.error||!r.data||!r.data.job){return fnErr(r).then(function(t){say(t,"err");busyA=false;btn.disabled=false})}
+      var job=r.data.job,tries=0;
+      say("بدأ البناء. يستغرق عادةً من 5 إلى 10 دقائق، ابقَ في هذه الصفحة.");
+      (function poll(){
+        tries++;
+        if(tries>120){say("تأخر البناء. افتح القائمة لاحقاً وحاول مجدداً.","err");busyA=false;btn.disabled=false;return}
+        setTimeout(function(){
+          sb.from("package_jobs").select("status,error").eq("id",job).single().then(function(q){
+            var st=q.data&&q.data.status;
+            if(st==="ready"){
+              sb.functions.invoke("package-job",{body:{action:"url",job:job}}).then(function(u){
+                busyA=false;btn.disabled=false;
+                if(u.error||!u.data||!u.data.url){say("البناء اكتمل لكن تعذّر إنشاء رابط التنزيل.","err");return}
+                say("جاهز. بدأ التنزيل.","ok");location.href=u.data.url;
+              });
+            }else if(st==="failed"){say("فشل البناء: "+((q.data&&q.data.error)||""),"err");busyA=false;btn.disabled=false}
+            else poll();
+          });
+        },tries===1?15000:8000);
+      })();
+    });
+  };
+})();
 })();
 
 (function(){
@@ -806,39 +839,6 @@ go.onclick=function(){
   c.addEventListener("click",upd);if(pk)pk.addEventListener("input",upd);
 })();
 
-(function(){
-  var btn=document.getElementById("curApk"),m=document.getElementById("apkMsg"),busyA=false;
-  if(!btn)return;
-  function say(t,k){msg(m,t,k)}
-  function fnErr(r){try{if(r.error&&r.error.context&&r.error.context.json)return r.error.context.json().then(function(j){return j&&j.error||"حدث خطأ"})}catch(e){}return Promise.resolve((r.error&&r.error.message)||"حدث خطأ")}
-  btn.onclick=function(){
-    if(busyA)return;
-    if(!curId||!apps[curId]){say("افتح تطبيقاً من «تطبيقاتي» أولاً.","err");return}
-    busyA=true;btn.disabled=true;say("جارٍ إرسال طلب البناء…");
-    sb.functions.invoke("package-job",{body:{action:"request",platform:"android",app:String(curId)}}).then(function(r){
-      if(r.error||!r.data||!r.data.job){return fnErr(r).then(function(t){say(t,"err");busyA=false;btn.disabled=false})}
-      var job=r.data.job,tries=0;
-      say("بدأ البناء. يستغرق عادةً من 5 إلى 10 دقائق، ابقَ في هذه الصفحة.");
-      (function poll(){
-        tries++;
-        if(tries>120){say("تأخر البناء. افتح القائمة لاحقاً وحاول مجدداً.","err");busyA=false;btn.disabled=false;return}
-        setTimeout(function(){
-          sb.from("package_jobs").select("status,error").eq("id",job).single().then(function(q){
-            var st=q.data&&q.data.status;
-            if(st==="ready"){
-              sb.functions.invoke("package-job",{body:{action:"url",job:job}}).then(function(u){
-                busyA=false;btn.disabled=false;
-                if(u.error||!u.data||!u.data.url){say("البناء اكتمل لكن تعذّر إنشاء رابط التنزيل.","err");return}
-                say("جاهز. بدأ التنزيل.","ok");location.href=u.data.url;
-              });
-            }else if(st==="failed"){say("فشل البناء: "+((q.data&&q.data.error)||""),"err");busyA=false;btn.disabled=false}
-            else poll();
-          });
-        },tries===1?15000:8000);
-      })();
-    });
-  };
-})();
 </script>
 </body>
 </html>
