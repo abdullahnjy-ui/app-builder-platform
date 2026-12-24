@@ -208,8 +208,8 @@ body.zoomed .stage{background:transparent;border:0;padding:0}body.zoomed .stHead
 <div class="trow"><button type="button" class="mic" id="talkAtt" aria-label="إرفاق ملف" title="إرفاق ملف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6.5v9a4.5 4.5 0 0 1-9 0v-10a3 3 0 0 1 6 0v9a1.5 1.5 0 0 1-3 0v-8h-1.5v8a3 3 0 0 0 6 0v-9a4.5 4.5 0 0 0-9 0v10a6 6 0 0 0 12 0v-9z"/></svg></button><input id="talkIn" type="text" maxlength="500" placeholder="اكتب فكرتك أو سؤالك…"><button type="button" class="mic" id="talkMic" aria-label="تحدّث بدل الكتابة" title="تحدّث بدل الكتابة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg></button><button type="button" class="snd" id="talkSend" aria-label="إرسال" title="إرسال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div>
 <p class="msg" id="talkMsg" role="status"></p>
 </div></section>
-<div class="dh"><label for="desc">اكتب فكرتك أو سؤالك</label><span class="dbt"><button type="button" class="mic" id="clrChat" aria-label="مسح المحادثة والنص" title="مسح المحادثة والنص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg></button><button type="button" class="go alt hidden" id="askBtn" title="اسأل المنصة أو ناقش فكرتك">اسأل المنصة</button></span></div>
-<textarea id="desc" placeholder="اكتب هنا، ثم اضغط «اسأل المنصة» للحوار، أو «ابنِ» لبناء التطبيق"></textarea>
+<div class="dh"><label for="desc">اكتب فكرتك أو سؤالك</label><span class="dbt"><button type="button" class="mic" id="clrChat" aria-label="مسح المحادثة والنص" title="مسح المحادثة والنص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg></button><button type="button" class="mic" id="chatSend" aria-label="أرسل" title="أرسل للمنصة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button><button type="button" class="go alt hidden" id="askBtn" title="اسأل المنصة أو ناقش فكرتك">اسأل المنصة</button></span></div>
+<textarea id="desc" placeholder="اكتب أو تحدّث بالمايك، وتردّ عليك المنصة. وعندما تجهز الفكرة اضغط «ابنِ»"></textarea>
 <div class="tools"><span class="tl"><button type="button" class="mic" id="mic" aria-pressed="false" aria-label="تحدّث بدل الكتابة" title="تحدّث بدل الكتابة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg><span id="micT">تحدّث بدل الكتابة</span></button><button type="button" class="snd" id="snd" aria-label="ابنِ التطبيق" title="ابنِ التطبيق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button><button type="button" class="mic" id="att" aria-label="إرفاق ملف" title="إرفاق ملف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg><span>إرفاق ملف</span></button><select id="mdl" aria-label="نموذج الذكاء الاصطناعي" title="نموذج الذكاء الاصطناعي"><option value="auto">تلقائي</option><option value="claude">Claude</option><option value="gemini">Gemini</option><option value="gpt">GPT</option></select><input type="file" id="attIn" multiple hidden accept=".txt,.md,.csv,.json,.html,.htm,image/png,image/jpeg,image/webp,image/gif,application/pdf"></span></div>
 </div>
 <div class="attlist" id="attList"></div><p class="msg" id="attMsg" role="status"></p>
@@ -654,7 +654,7 @@ var SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$("mic"),mt=
 if(!SR){mic.disabled=true;mic.style.opacity=.5;msg($("attMsg"),"المتصفح لا يدعم الإدخال الصوتي","err");return}
 function stop(){on=false;mic.classList.remove("on");mic.setAttribute("aria-pressed","false");msg($("attMsg"),"");try{rec&&rec.stop()}catch(e){}}
 mic.onclick=function(){
-  if(on){stop();return}
+  if(on){stop();setTimeout(function(){if(desc.value.trim()&&window.talkSay)window.talkSay()},500);return}
   rec=new SR();rec.lang="ar-SA";rec.interimResults=true;rec.continuous=true;
   base=desc.value?desc.value.replace(/\s+$/,"")+" ":"";
   rec.onresult=function(e){var t="";for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;desc.value=base+t};
@@ -718,7 +718,8 @@ var ATT=[];
       end("");
     });
   }
-  send.onclick=say;
+  send.onclick=say;window.talkSay=say;$("chatSend").onclick=say;
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"&&!tbusy&&!e.shiftKey&&!e.metaKey&&!e.ctrlKey&&!e.isComposing){e.preventDefault();say()}});
   $("clrChat").onclick=function(){ctok++;tbusy=false;send.textContent="اسأل المنصة";H=[];pending="";log.innerHTML="";box.classList.add("off");document.body.classList.remove("chatOn");use.classList.add("hidden");msg(tmsg,"");inp.value="";inp.focus()};
   ub.onclick=function(){desc.value=pending;use.classList.add("hidden");try{desc.scrollIntoView({behavior:"smooth",block:"center"});desc.focus()}catch(x){}};
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null;
