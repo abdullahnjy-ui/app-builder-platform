@@ -5,6 +5,17 @@
 <title>بناء تطبيقات الألعاب — منصة بناء التطبيقات</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+window.addEventListener("error",function(e){
+  try{
+    var t=e.target&&e.target!==window&&(e.target.src||e.target.href);
+    var m=t?("تعذّر تحميل: "+String(t).split("/").pop()):("خطأ: "+e.message+" ("+String(e.filename||"").split("/").pop()+":"+e.lineno+")");
+    var d=document.getElementById("fatal");
+    if(!d){d=document.createElement("div");d.id="fatal";d.setAttribute("role","alert");d.style.cssText="margin:12px;padding:10px;border:1px solid #ff7a7a;color:#ff7a7a;border-radius:10px;font:14px sans-serif;direction:ltr;text-align:left";(document.body||document.documentElement).insertBefore(d,(document.body||document.documentElement).firstChild)}
+    d.textContent=m;
+  }catch(x){}
+},true);
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0b0f14;--surface:#131921;--ink:#eef1f5;--muted:#9aa5b4;--line:#242d3a;--accent:#f5b83d;--accent-ink:#1a1305;--ok:#4cc38a;--err:#ff7a7a;--warn:#f5a524}
