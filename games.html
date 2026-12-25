@@ -40,6 +40,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .fwrap{width:100%;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#000}
 .fwrap iframe{display:block;width:100%;border:0;background:#000}
 .plist{list-style:none;margin:0;padding:0}.plist li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.plist li:last-child{border:0}.plist .acts{display:flex;gap:6px;flex:none}.plist .cur{color:var(--accent)}.plist .del{color:var(--err);border-color:var(--err)}
+.diff{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:.88rem;margin:10px 0 0}.badge{background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:0 8px;font-size:.78rem;font-weight:700;margin-inline-start:6px}
 .errbar{margin:10px 0 0;padding:10px 12px;border:1px solid var(--err);border-radius:10px;color:var(--err);font-size:.9rem}
 </style>
 </head>
@@ -120,225 +121,46 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
     <p class="hint">اللعبة تعمل داخل إطار معزول ولا تستطيع الاتصال بأي موقع أو تحميل سكربتات خارجية؛ لو حدث فيها خطأ تظهر الرسالة هنا دون أن تتأثر المنصة. مشاريعك خاصة بحسابك فقط ولا يراها غيرك.</p>
   </section>
 </div>
+
+<section class="panel hidden" id="pubPanel" style="margin-top:18px" aria-label="النشر والمشاركة">
+  <h2>النشر والمشاركة</h2>
+  <p class="hint" id="pubState"></p>
+  <input type="text" id="pubLink" readonly aria-label="رابط اللعب" style="margin-top:10px" placeholder="الرابط يظهر هنا بعد النشر">
+  <div class="btns">
+    <button class="btn" id="bPubPublic" type="button">🌐 نشر عام (لكل من يملك الرابط)</button>
+    <button class="btn sec" id="bPubMembers" type="button">🔒 نشر لأعضاء المنصة فقط</button>
+    <button class="btn sec" id="bUnpub" type="button">⛔ إيقاف النشر فوراً</button>
+    <button class="btn sec" id="bCopy" type="button">نسخ الرابط</button>
+    <button class="btn sec" id="bRotate" type="button">رابط جديد</button>
+  </div>
+  <p class="msg" id="pubMsg" role="status"></p>
+  <p class="hint">النسخة المنشورة لقطة مستقلة: تعديل المسودة لا يغيّرها حتى تضغط «نشر» من جديد. «إيقاف النشر» يعطّل الرابط في الحال، و«رابط جديد» يُبطل الرابط القديم.</p>
+</section>
+
+<section class="panel hidden" id="verPanel" style="margin-top:18px" aria-label="الإصدارات">
+  <h2>الإصدارات واللقطات</h2>
+  <div class="btns"><button class="btn sec" id="bSnap" type="button">📸 حفظ لقطة الآن</button></div>
+  <ul class="plist" id="vlist"><li><small>لا توجد لقطات بعد.</small></li></ul>
+  <pre class="diff hidden" id="diffBox"></pre>
+  <p class="msg" id="vmsg" role="status"></p>
+</section>
+
+<section class="panel hidden" id="statPanel" style="margin-top:18px" aria-label="إحصاءات اللعب">
+  <h2>إحصاءات اللعب (مجهولة)</h2>
+  <p id="statTxt" style="margin:0 0 8px"></p>
+  <p class="hint">نسجّل فقط عدد مرات البدء والإتمام والأخطاء. لا نجمع أسماء ولا عناوين IP ولا بيانات اللاعبين.</p>
+</section>
 </main>
 </div>
 
-<script>
-/* ===== محرّك القالب: يُنفَّذ داخل إطار معزول (sandbox) ===== */
-function gameMain(cfg){
-  var W=cfg.w,H=cfg.h;
-  function post(m){try{if(window.parent&&window.parent!==window)window.parent.postMessage(m,"*")}catch(e){}}
-  var paused=false,broken=false,over=false,won=false;
-  function fail(m){post({__game:1,type:"error",msg:String(m)});paused=true;broken=true;try{draw()}catch(e){}}
-  window.addEventListener("error",function(e){fail(e.message||"خطأ غير معروف")});
-  window.addEventListener("unhandledrejection",function(e){fail((e.reason&&e.reason.message)||e.reason||"خطأ غير معروف")});
-
-  var cv=document.createElement("canvas");cv.width=W;cv.height=H;cv.tabIndex=0;
-  document.body.style.cssText="margin:0;background:#0b0f14;overflow:hidden;display:flex;align-items:center;justify-content:center;height:100vh";
-  document.body.appendChild(cv);
-  var ctx=cv.getContext("2d");
-  function fit(){var s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=Math.floor(W*s)+"px";cv.style.height=Math.floor(H*s)+"px";cv.style.touchAction="none";cv.style.outline="none"}
-  window.addEventListener("resize",fit);fit();
-
-  var ac=null;
-  function beep(f,d,type,vol){
-    if(!cfg.sound)return;
-    try{
-      if(!ac){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ac=new AC()}
-      if(ac.state==="suspended")ac.resume();
-      var o=ac.createOscillator(),g=ac.createGain();
-      o.type=type||"sine";o.frequency.value=f;g.gain.value=vol||0.08;
-      o.connect(g);g.connect(ac.destination);
-      var t=ac.currentTime;g.gain.setValueAtTime(vol||0.08,t);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
-      o.start(t);o.stop(t+d);
-    }catch(e){}
-  }
-
-  var CARS={red:"#d62828",blue:"#1d6fd1",yellow:"#f2b705",green:"#2a9d4a"};
-  var carColor=CARS[cfg.car]||CARS.red,isTaxi=cfg.car==="yellow";
-  var mode=cfg.mode||"free",goal=cfg.goal||20,duration=cfg.duration||60;
-  var roadL=W*0.2,roadR=W*0.8,roadW=roadR-roadL;
-  var carW=Math.max(28,Math.round(W*0.1)),carH=Math.round(carW*1.8);
-  var car,items,scroll,score,level,bump,spawnT,shake,keys={},target=null,last=0,tkey=0,timeLeft,hits;
-  function reset(){
-    car={x:W/2,y:H*0.78,tilt:0,kick:0};items=[];scroll=0;score=0;level=0;bump=0;spawnT=0.5;shake=0;target=null;tkey=0;
-    timeLeft=duration;over=false;won=false;hits=0;
-  }
-  reset();
-  function baseSpeed(){return(60+cfg.speed*40)*(H/600)*(1+0.08*level)}
-
-  window.addEventListener("keydown",function(e){
-    var k=e.key;
-    if(k==="ArrowLeft"||k==="a"||k==="A"){keys.l=1;e.preventDefault()}
-    if(k==="ArrowRight"||k==="d"||k==="D"){keys.r=1;e.preventDefault()}
-    if(k===" "){e.preventDefault()}
-    if(ac&&ac.state==="suspended")ac.resume();
-  });
-  window.addEventListener("keyup",function(e){
-    var k=e.key;
-    if(k==="ArrowLeft"||k==="a"||k==="A")keys.l=0;
-    if(k==="ArrowRight"||k==="d"||k==="D")keys.r=0;
-  });
-  function pxy(e){var r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(W/r.width),y:(e.clientY-r.top)*(H/r.height)}}
-  cv.addEventListener("pointerdown",function(e){
-    cv.focus();var p=pxy(e);
-    if(p.y>H*0.86){tkey=p.x<W/2?-1:1;target=null}else{tkey=0;target=p.x}
-    if(ac&&ac.state==="suspended")ac.resume();
-  });
-  cv.addEventListener("pointermove",function(e){
-    if(!(e.buttons||e.pointerType==="touch"))return;
-    var p=pxy(e);if(p.y>H*0.86){tkey=p.x<W/2?-1:1;target=null}else{tkey=0;target=p.x}
-  });
-  function up(){target=null;tkey=0}
-  cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
-
-  window.addEventListener("message",function(e){
-    var d=e.data;if(!d||d.__game!==1||broken&&d.cmd!=="restart")return;
-    if(d.cmd==="play"){if(over){reset()}paused=false;last=0}
-    else if(d.cmd==="pause"){paused=true}
-    else if(d.cmd==="restart"){broken=false;reset();paused=false;last=0}
-    post({__game:1,type:"state",playing:!paused&&!over});
-  });
-
-  function finish(w){over=true;won=w;beep(w?990:330,0.5,"triangle");post({__game:1,type:"state",playing:false})}
-
-  function update(dt){
-    var sp=baseSpeed()*(bump>0?0.4:1);
-    scroll+=sp*dt;
-    var cs=W*0.7,dir=(keys.r?1:0)-(keys.l?1:0)+tkey,old=car.x;
-    dir=Math.max(-1,Math.min(1,dir));
-    if(dir)car.x+=dir*cs*dt;
-    else if(target!==null){var dx=target-car.x,st=cs*dt;car.x+=Math.max(-st,Math.min(st,dx))}
-    if(car.kick){car.x+=car.kick*dt;car.kick*=Math.max(0,1-4*dt);if(Math.abs(car.kick)<5)car.kick=0}
-    car.x=Math.max(roadL+carW/2+4,Math.min(roadR-carW/2-4,car.x));
-    car.tilt=Math.max(-0.25,Math.min(0.25,(car.x-old)/(cs*dt+0.0001)*0.25));
-    if(bump>0)bump-=dt;if(shake>0)shake-=dt;
-    if(mode==="time"){timeLeft-=dt;if(timeLeft<=0){timeLeft=0;finish(true);return}}
-    spawnT-=dt;
-    if(spawnT<=0){
-      spawnT=(0.55+Math.random()*0.5)*(260/(160+sp));
-      var star=Math.random()<0.7;
-      items.push({t:star?"s":"c",x:roadL+30+Math.random()*(roadW-60),y:-30});
-    }
-    for(var i=items.length-1;i>=0;i--){
-      var it=items[i];it.y+=sp*dt;
-      if(it.y>H+40){items.splice(i,1);continue}
-      var ddx=Math.abs(it.x-car.x),ddy=Math.abs(it.y-car.y);
-      if(ddx<carW/2+12&&ddy<carH/2+12){
-        if(it.t==="s"){
-          score++;
-          if(score%10===0){level++;beep(880,0.25,"triangle")}else beep(660,0.12,"sine");
-          items.splice(i,1);
-          if(mode==="stars"&&score>=goal){finish(true);return}
-        }else if(bump<=0){
-          bump=0.7;shake=0.25;hits++;
-          car.kick=(car.x<it.x?-1:1)*W*0.9;
-          beep(140,0.25,"sawtooth",0.1);items.splice(i,1);
-        }
-      }
-    }
-  }
-
-  var PAL=["#e76f51","#f4a261","#e9c46a","#2a9d8f","#8ecae6","#b392ac"];
-  function hash(r,s){var v=Math.sin(r*12.9898+s*78.233)*43758.5453;return v-Math.floor(v)}
-  var FONT="Tahoma, Arial, sans-serif";
-  function draw(){
-    ctx.save();
-    if(shake>0)ctx.translate((Math.random()-0.5)*6,(Math.random()-0.5)*6);
-    ctx.fillStyle="#2f8f4e";ctx.fillRect(-10,-10,W+20,H+20);
-    var slotH=Math.max(60,H/5),r0=Math.floor((scroll-H)/slotH)-1,r1=Math.ceil(scroll/slotH)+1;
-    for(var r=r0;r<=r1;r++){
-      var y=scroll-r*slotH;
-      for(var s=0;s<2;s++){
-        var h=hash(r,s);if(h<0.3)continue;
-        var bw=roadL*0.62,bx=s===0?roadL*0.2:roadR+roadL*0.18,by=y-slotH*0.8,bh=slotH*0.55;
-        ctx.fillStyle=PAL[Math.floor(h*PAL.length)%PAL.length];ctx.fillRect(bx,by+bh*0.3,bw,bh*0.7);
-        ctx.fillStyle="#8d3b2f";ctx.beginPath();ctx.moveTo(bx-3,by+bh*0.3);ctx.lineTo(bx+bw/2,by);ctx.lineTo(bx+bw+3,by+bh*0.3);ctx.fill();
-        ctx.fillStyle="#fff8";ctx.fillRect(bx+bw*0.2,by+bh*0.5,bw*0.2,bh*0.25);ctx.fillRect(bx+bw*0.6,by+bh*0.5,bw*0.2,bh*0.25);
-      }
-    }
-    ctx.fillStyle="#3a4350";ctx.fillRect(roadL,-10,roadW,H+20);
-    ctx.fillStyle="#fff";ctx.fillRect(roadL,-10,4,H+20);ctx.fillRect(roadR-4,-10,4,H+20);
-    ctx.fillStyle="#ffffffcc";
-    var dash=H/10,off=scroll%(dash*2);
-    for(var l=1;l<=2;l++){var lx=roadL+roadW*l/3-2;for(var yy=-dash*2+off;yy<H+dash;yy+=dash*2)ctx.fillRect(lx,yy,4,dash)}
-    for(var i=0;i<items.length;i++){
-      var it=items[i];
-      if(it.t==="s"){
-        ctx.fillStyle="#ffd23f";ctx.beginPath();
-        for(var k=0;k<10;k++){var a=-Math.PI/2+k*Math.PI/5,rad=k%2?7:15;ctx.lineTo(it.x+Math.cos(a)*rad,it.y+Math.sin(a)*rad)}
-        ctx.closePath();ctx.fill();
-      }else{
-        ctx.fillStyle="#ff7a1a";ctx.beginPath();ctx.moveTo(it.x,it.y-16);ctx.lineTo(it.x+13,it.y+14);ctx.lineTo(it.x-13,it.y+14);ctx.closePath();ctx.fill();
-        ctx.fillStyle="#fff";ctx.fillRect(it.x-8,it.y+2,16,4);
-      }
-    }
-    ctx.save();ctx.translate(car.x,car.y);ctx.rotate(car.tilt);
-    if(bump>0&&Math.floor(bump*12)%2)ctx.globalAlpha=0.5;
-    ctx.fillStyle="#111";ctx.fillRect(-carW/2-3,-carH*0.32,5,carH*0.22);ctx.fillRect(carW/2-2,-carH*0.32,5,carH*0.22);ctx.fillRect(-carW/2-3,carH*0.15,5,carH*0.22);ctx.fillRect(carW/2-2,carH*0.15,5,carH*0.22);
-    ctx.fillStyle=carColor;ctx.fillRect(-carW/2,-carH/2,carW,carH);
-    ctx.fillStyle="#9ad1f5";ctx.fillRect(-carW/2+4,-carH*0.28,carW-8,carH*0.22);
-    ctx.fillStyle="#fff";ctx.fillRect(-carW/2+3,-carH/2+2,carW*0.22,5);ctx.fillRect(carW/2-3-carW*0.22,-carH/2+2,carW*0.22,5);
-    if(isTaxi){ctx.fillStyle="#111";ctx.fillRect(-carW*0.2,carH*0.02,carW*0.4,carH*0.12)}
-    ctx.restore();
-    ctx.restore();
-    /* أزرار اللمس */
-    ctx.fillStyle="#ffffff26";ctx.fillRect(8,H*0.9,W/2-12,H*0.08);ctx.fillRect(W/2+4,H*0.9,W/2-12,H*0.08);
-    ctx.fillStyle="#ffffffaa";ctx.font="bold 20px "+FONT;ctx.textAlign="center";ctx.textBaseline="middle";
-    ctx.fillText("◀",W/4,H*0.94);ctx.fillText("▶",W*3/4,H*0.94);
-    /* الواجهة */
-    ctx.fillStyle="#000a";ctx.fillRect(0,0,W,34);
-    ctx.fillStyle="#fff";ctx.font="bold 16px "+FONT;ctx.textBaseline="middle";
-    ctx.textAlign="right";ctx.fillText("⭐ "+score+(mode==="stars"?" / "+goal:""),W-10,17);
-    ctx.textAlign="left";ctx.fillText(mode==="time"?("⏱ "+Math.ceil(timeLeft)):cfg.name,10,17);
-    if(mode==="time"){ctx.textAlign="center";ctx.font="14px "+FONT;ctx.fillText(cfg.name,W/2,17)}
-    if(paused||over){
-      ctx.fillStyle="#000b";ctx.fillRect(0,0,W,H);
-      ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 22px "+FONT;
-      ctx.fillText(broken?"حدث خطأ في اللعبة":over?(won?"أحسنت! 🎉":"انتهى الوقت"):"متوقفة مؤقتاً",W/2,H/2-14);
-      if(over){ctx.font="16px "+FONT;ctx.fillText("النجوم: "+score,W/2,H/2+16);ctx.fillText("اضغط «إعادة تشغيل» للعب مرة أخرى",W/2,H/2+42)}
-    }
-  }
-
-  function loop(t){
-    try{
-      if(!last)last=t;
-      var dt=Math.min(0.05,(t-last)/1000);last=t;
-      if(!paused&&!broken&&!over)update(dt);
-      draw();
-    }catch(e){fail(e&&e.message||e);return}
-    requestAnimationFrame(loop);
-  }
-  requestAnimationFrame(loop);
-  post({__game:1,type:"ready"});
-  post({__game:1,type:"state",playing:true});
-}
-</script>
+<script src="game-engine.js"></script>
 
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function clamp(v,a,b,d){v=parseInt(v,10);if(isNaN(v))v=d;return Math.max(a,Math.min(b,v))}
-function pick(v,list,d){return list.indexOf(v)>=0?v:d}
-
-/* ===== سجل القوالب: لإضافة قالب جديد أضف عنصراً هنا ومحرّكاً له ===== */
-var TEMPLATES={
-  city:{label:"سائق المدينة الصغيرة (قيادة للأطفال، 2D)",engine:gameMain,
-    defaults:{w:360,h:640,speed:5,sound:true,name:"سائق المدينة الصغيرة",mode:"free",car:"red",goal:20,duration:60}}
-};
-var MODES=["free","stars","time"],CARS=["red","blue","yellow","green"];
-
-/* تطبيع الإعدادات: يُستعمل عند القراءة من الواجهة أو الاستيراد أو قاعدة البيانات (متوافق مع المشاريع القديمة) */
-function normCfg(o,tpl){
-  o=(o&&typeof o==="object")?o:{};
-  var id=TEMPLATES[tpl]?tpl:"city",d=TEMPLATES[id].defaults;
-  var name=String(o.name==null?d.name:o.name).replace(/[\u0000-\u001f]/g,"").trim().slice(0,40)||d.name;
-  return{template:id,name:name,w:clamp(o.w,240,1000,d.w),h:clamp(o.h,240,1000,d.h),speed:clamp(o.speed,1,10,d.speed),
-    sound:o.sound===undefined?d.sound:!!o.sound,mode:pick(o.mode,MODES,d.mode),car:pick(o.car,CARS,d.car),
-    goal:clamp(o.goal,5,100,d.goal),duration:clamp(o.duration,15,180,d.duration)};
-}
-function cfgBody(c){var b={};for(var k in c){if(k!=="template")b[k]=c[k]}return b}
+var K=window.GameKit;
+if(!K){document.addEventListener("DOMContentLoaded",function(){var g=document.getElementById("gate");g.classList.remove("hidden");document.getElementById("gateMsg").textContent="ملف game-engine.js غير موجود. ارفعه مع الصفحة."});return}
+var esc=K.esc,clamp=K.clamp,TEMPLATES=K.TEMPLATES,normCfg=K.normCfg,cfgBody=K.cfgBody,gameDoc=K.gameDoc;
 
 /* ===== الدخول: نفس جلسة المنصة ===== */
 var sb=null,user=null;
@@ -369,14 +191,6 @@ function syncRows(){
   $("goalRow").style.display=c.mode==="stars"?"":"none";
   $("durRow").style.display=c.mode==="time"?"":"none";
   $("gspeedV").textContent=c.speed;
-}
-
-/* ===== وثيقة اللعبة (للمعاينة والتصدير) ===== */
-var CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:";
-function gameDoc(c){
-  var eng=TEMPLATES[c.template].engine;
-  var js=JSON.stringify(cfgBody(c)).replace(/</g,"\\u003c");
-  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>'+esc(c.name)+'</title></head><body><script>('+eng.toString()+')('+js+');<\/script></body></html>';
 }
 
 /* ===== المعاينة ===== */
@@ -448,7 +262,7 @@ function save(){
   q.then(function(r){
     $("bSave").disabled=false;
     if(r.error){msg("msg",dbErr(r.error),"err");return}
-    curId=r.data.id;setHash(curId);setDirty(false);msg("msg","تم حفظ المشروع في حسابك.","ok");loadList();
+    curId=r.data.id;setHash(curId);setDirty(false);msg("msg","تم حفظ المشروع في حسابك.","ok");loadList();refreshMeta();
   });
 }
 function openProject(id){
@@ -458,7 +272,7 @@ function openProject(id){
     if(r.error){msg("msg",dbErr(r.error),"err");return}
     if(!r.data){msg("msg","المشروع غير موجود أو لا تملك صلاحية الوصول إليه.","err");return}
     var c=normCfg(Object.assign({},r.data.config,{name:r.data.name}),r.data.template);
-    curId=r.data.id;writeUI(c);setHash(curId);build();setDirty(false);msg("msg","تم فتح «"+c.name+"».","ok");loadList();
+    curId=r.data.id;writeUI(c);setHash(curId);build();setDirty(false);msg("msg","تم فتح «"+c.name+"».","ok");loadList();refreshMeta();
   });
 }
 function delProject(id){
@@ -467,14 +281,14 @@ function delProject(id){
     if(r.error){msg("pmsg",dbErr(r.error),"err");return}
     if(!r.data||!r.data.length){msg("pmsg","تعذّر الحذف: المشروع غير موجود أو لا تملك صلاحية حذفه.","err");return}
     if(id===curId){curId=null;setHash(null);setDirty(true)}
-    msg("pmsg","تم حذف المشروع.","ok");loadList();
+    msg("pmsg","تم حذف المشروع.","ok");loadList();refreshMeta();
   });
 }
 $("plist").onclick=function(ev){var b=ev.target.closest("button[data-a]");if(!b)return;var id=b.getAttribute("data-id");if(b.getAttribute("data-a")==="open")openProject(id);else delProject(id)};
 $("bSave").onclick=save;
 $("bNew").onclick=function(){
   if(!confirmLeave())return;
-  curId=null;setHash(null);writeUI(normCfg({},"city"));build();setDirty(false);msg("msg","مشروع جديد.","ok");loadList();
+  curId=null;setHash(null);writeUI(normCfg({},"city"));build();setDirty(false);msg("msg","مشروع جديد.","ok");loadList();refreshMeta();
 };
 
 /* ===== التصدير والاستيراد (الإعدادات فقط؛ لا بيانات حساب ولا معرّفات) ===== */
@@ -494,7 +308,7 @@ $("fImport").onchange=function(){
     if(!o||o.app!=="game-builder"||o.version!==1||!TEMPLATES[o.template]){msg("msg","هذا ليس ملف مشروع لعبة من هذه المنصة.","err");return}
     if(!confirmLeave())return;
     var c=normCfg(o.config,o.template);
-    curId=null;setHash(null);writeUI(c);build();setDirty(true);msg("msg","تم استيراد «"+c.name+"». احفظه ليبقى في حسابك.","ok");
+    curId=null;setHash(null);writeUI(c);build();setDirty(true);refreshMeta();msg("msg","تم استيراد «"+c.name+"». احفظه ليبقى في حسابك.","ok");
   };
   rd.readAsText(f);
 };
@@ -505,6 +319,125 @@ function now(){setDirty(true);build()}
 ["gname","gw","gh","ggoal","gdur"].forEach(function(i){$(i).addEventListener("input",later)});
 ["gpreset","gsound","tpl","gmode","gcar"].forEach(function(i){$(i).addEventListener("change",now)});
 $("gspeed").addEventListener("input",later);
+
+/* ===== النشر والإصدارات والإحصاءات ===== */
+var curMeta=null,versions=[];
+var VIS={private:"غير منشورة (خاصة)",public:"منشورة للعموم لكل من يملك الرابط",members:"منشورة لأعضاء المنصة فقط"};
+var LBL={name:"الاسم",w:"العرض",h:"الارتفاع",speed:"السرعة",sound:"الأصوات",mode:"وضع اللعب",car:"السيارة",goal:"عدد النجوم",duration:"المدة (ثانية)"};
+var VAL={mode:{free:"حر",stars:"تحدي النجوم",time:"ضد الوقت"},car:{red:"حمراء",blue:"زرقاء",yellow:"تاكسي أصفر",green:"خضراء"},sound:{"true":"مفعّلة","false":"مكتومة"}};
+function fv(k,v){return VAL[k]&&VAL[k][String(v)]!==undefined?VAL[k][String(v)]:String(v)}
+function playUrl(slug){return location.href.split("#")[0].split("?")[0].replace(/[^\/]*$/,"")+"play.html?g="+slug}
+function showPanels(on){["pubPanel","verPanel","statPanel"].forEach(function(i){$(i).classList.toggle("hidden",!on)})}
+function vcfg(v){return normCfg(Object.assign({},v.config,{name:v.name}),v.template)}
+function renderPub(proj){
+  var vis=proj.visibility,pv=versions.filter(function(v){return v.id===proj.published_version})[0],t=VIS[vis]||VIS.private;
+  if(vis!=="private"&&pv){
+    var cur=normCfg(Object.assign({},proj.config,{name:proj.name}),proj.template);
+    if(JSON.stringify(cfgBody(cur))!==JSON.stringify(cfgBody(vcfg(pv))))t+=" — المسودة تختلف عن المنشور؛ اضغط «نشر» لتحديثه.";
+  }
+  $("pubState").textContent="الحالة: "+t;
+  $("pubLink").value=vis!=="private"?playUrl(proj.slug):"";
+  $("bUnpub").disabled=vis==="private";
+  $("bCopy").disabled=vis==="private";
+  $("bRotate").disabled=!proj.published_version;
+}
+function renderVers(proj){
+  var ul=$("vlist");
+  if(!versions.length){ul.innerHTML="<li><small>لا توجد لقطات بعد.</small></li>";return}
+  ul.innerHTML=versions.map(function(v){
+    var d="";try{d=new Date(v.created_at).toLocaleDateString("ar")}catch(e){}
+    var pub=v.id===proj.published_version;
+    return '<li><span>الإصدار '+v.version+(v.label?" — "+esc(v.label):"")+' <small style="color:var(--muted)">'+esc(d)+'</small>'+(pub?'<span class="badge">المنشور</span>':"")+'</span><span class="acts"><button class="link" type="button" data-a="restore" data-id="'+esc(v.id)+'">استرجاع</button><button class="link" type="button" data-a="diff" data-id="'+esc(v.id)+'">مقارنة</button>'+(pub?"":'<button class="link del" type="button" data-a="vdel" data-id="'+esc(v.id)+'">حذف</button>')+'</span></li>';
+  }).join("");
+}
+function renderStats(r){
+  if(!r||r.error||!r.data){$("statTxt").textContent="";return}
+  var d=r.data;
+  $("statTxt").textContent="مرات البدء: "+d.starts+"  |  مرات الإتمام: "+d.completes+"  |  أخطاء التشغيل: "+d.errors+(d.last_error?"  |  آخر خطأ: "+d.last_error:"");
+}
+function refreshMeta(){
+  if(!sb||!curId){curMeta=null;versions=[];showPanels(false);return}
+  var id=curId;
+  Promise.all([
+    sb.from("game_projects").select("id,name,template,config,slug,visibility,published_version").eq("id",id).maybeSingle(),
+    sb.from("game_versions").select("id,version,label,created_at,name,template,config").eq("project_id",id).order("version",{ascending:false}),
+    sb.rpc("game_stats",{p_project:id})
+  ]).then(function(a){
+    if(id!==curId)return;
+    var p=a[0],v=a[1];
+    if(p.error||!p.data){showPanels(false);if(p.error)msg("pubMsg",dbErr(p.error),"err");return}
+    curMeta=p.data;versions=v.error?[]:(v.data||[]);
+    showPanels(true);renderPub(curMeta);renderVers(curMeta);renderStats(a[2]);
+    if(v.error)msg("vmsg",dbErr(v.error),"err");
+  }).catch(function(e){showPanels(false);msg("pubMsg",dbErr(e),"err")});
+}
+function needSaved(id){
+  if(!curId){msg(id,"احفظ المشروع أولاً.","err");return false}
+  if(dirty){msg(id,"احفظ التعديلات أولاً حتى يطابق المنشور ما تراه.","err");return false}
+  return true;
+}
+function doPublish(vis){
+  if(!needSaved("pubMsg"))return;
+  var txt=vis==="public"?"سيصبح رابط اللعبة متاحاً لكل من يملكه.":"سيستطيع أعضاء المنصة المسجّلون فقط فتح الرابط.";
+  if(!window.confirm(txt+"\n\nتأكد أن اللعبة مناسبة للأطفال. هل تريد النشر؟"))return;
+  msg("pubMsg","جارٍ النشر…");
+  sb.rpc("publish_game",{p_project:curId,p_visibility:vis,p_label:"منشور"}).then(function(r){
+    if(r.error){msg("pubMsg",dbErr(r.error),"err");return}
+    msg("pubMsg","تم النشر. انسخ الرابط وشاركه.","ok");refreshMeta();
+  });
+}
+$("bPubPublic").onclick=function(){doPublish("public")};
+$("bPubMembers").onclick=function(){doPublish("members")};
+$("bUnpub").onclick=function(){
+  if(!curId||!window.confirm("سيتوقف الرابط عن العمل فوراً ولن تفتح اللعبة لأحد. هل تريد المتابعة؟"))return;
+  sb.rpc("set_game_visibility",{p_project:curId,p_visibility:"private"}).then(function(r){
+    if(r.error){msg("pubMsg",dbErr(r.error),"err");return}
+    msg("pubMsg","تم إيقاف النشر. اللعبة الآن خاصة.","ok");refreshMeta();
+  });
+};
+$("bRotate").onclick=function(){
+  if(!curId||!window.confirm("سيتوقف الرابط الحالي عن العمل وسيُنشأ رابط جديد. متابعة؟"))return;
+  sb.rpc("rotate_game_slug",{p_project:curId}).then(function(r){
+    if(r.error){msg("pubMsg",dbErr(r.error),"err");return}
+    msg("pubMsg","تم إنشاء رابط جديد.","ok");refreshMeta();
+  });
+};
+$("bCopy").onclick=function(){
+  var i=$("pubLink");if(!i.value)return;
+  function ok(){msg("pubMsg","تم نسخ الرابط.","ok")}
+  try{navigator.clipboard.writeText(i.value).then(ok,function(){i.select();document.execCommand("copy");ok()})}catch(e){i.select();try{document.execCommand("copy");ok()}catch(x){}}
+};
+$("bSnap").onclick=function(){
+  if(!needSaved("vmsg"))return;
+  var lab=window.prompt("اسم اللقطة (اختياري)","");if(lab===null)return;
+  var c=readUI();
+  sb.from("game_versions").insert({project_id:curId,label:String(lab).slice(0,60),template:c.template,name:c.name,config:cfgBody(c)}).select("id").single().then(function(r){
+    if(r.error){msg("vmsg",dbErr(r.error),"err");return}
+    msg("vmsg","تم حفظ اللقطة.","ok");refreshMeta();
+  });
+};
+$("vlist").onclick=function(ev){
+  var b=ev.target.closest("button[data-a]");if(!b)return;
+  var id=b.getAttribute("data-id"),a=b.getAttribute("data-a"),v=versions.filter(function(x){return x.id===id})[0];
+  if(!v)return;
+  if(a==="restore"){
+    if(!confirmLeave())return;
+    writeUI(vcfg(v));build();setDirty(true);$("diffBox").classList.add("hidden");
+    msg("vmsg","تم استرجاع الإصدار "+v.version+" كمسودة. اضغط «حفظ المشروع» لتثبيتها؛ النسخة المنشورة لم تتغيّر.","ok");
+  }else if(a==="diff"){
+    var o=vcfg(v),n=readUI(),lines=[];
+    Object.keys(LBL).forEach(function(k){if(String(o[k])!==String(n[k]))lines.push(LBL[k]+": "+fv(k,o[k])+"  ←  "+fv(k,n[k]))});
+    $("diffBox").textContent="مقارنة الإصدار "+v.version+" (يمين) بالمسودة الحالية (يسار):\n"+(lines.length?lines.join("\n"):"لا فروق.");
+    $("diffBox").classList.remove("hidden");
+  }else if(a==="vdel"){
+    if(!window.confirm("حذف هذه اللقطة نهائياً؟"))return;
+    sb.from("game_versions").delete().eq("id",id).select("id").then(function(r){
+      if(r.error){msg("vmsg",dbErr(r.error),"err");return}
+      if(!r.data||!r.data.length){msg("vmsg","تعذّر الحذف: اللقطة منشورة أو غير موجودة.","err");return}
+      msg("vmsg","تم حذف اللقطة.","ok");refreshMeta();
+    });
+  }
+};
 
 /* ===== الإقلاع ===== */
 Object.keys(TEMPLATES).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=TEMPLATES[k].label;$("tpl").appendChild(o)});

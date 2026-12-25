@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>العب — منصة بناء التطبيقات</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="game-engine.js"></script>
+<style>
+:root{--bg:#fff7e6;--ink:#1f2937;--muted:#5b6472;--btn:#0d9488;--btn2:#1e3a8a;--line:#f1d9a6}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;line-height:1.7;min-height:100vh;display:flex;flex-direction:column}
+.wrap{flex:1;max-width:720px;width:100%;margin:0 auto;padding:16px 14px 24px;text-align:center}
+h1{font-size:clamp(1.4rem,5vw,2rem);margin:6px 0 14px}
+.fwrap{width:100%;margin:0 auto;border:4px solid var(--btn2);border-radius:18px;overflow:hidden;background:#000}
+.fwrap iframe{display:block;width:100%;border:0;background:#000}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0 6px}
+.btn{font:inherit;font-weight:700;font-size:1.15rem;min-height:56px;min-width:56px;padding:8px 22px;border-radius:16px;border:0;background:var(--btn);color:#fff;cursor:pointer}
+.btn.alt{background:var(--btn2)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,a:focus-visible{outline:4px solid #f59e0b;outline-offset:3px}
+.note{color:var(--muted);font-size:.95rem;margin:10px 0 0}
+.card{background:#fff;border:2px solid var(--line);border-radius:16px;padding:22px;margin-top:30px}
+.err{color:#b91c1c;font-weight:700;margin:12px 0 0}
+.hidden{display:none!important}
+a{color:var(--btn2);font-weight:700}
+footer{padding:12px 14px 22px;text-align:center;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">جارٍ تحميل اللعبة…</h1>
+  <div class="card hidden" id="msgCard"><p id="msgTxt" style="margin:0 0 12px;font-size:1.1rem"></p><a id="msgLink" href="index.html" class="hidden">الذهاب إلى المنصة لتسجيل الدخول</a></div>
+  <div id="stage" class="hidden">
+    <div class="fwrap" id="fwrap"></div>
+    <div class="btns">
+      <button class="btn" id="bPlay" type="button" disabled>▶ العب</button>
+      <button class="btn alt" id="bPause" type="button" disabled>⏸ توقف</button>
+      <button class="btn alt" id="bRestart" type="button" disabled>↻ من جديد</button>
+      <button class="btn alt" id="bMute" type="button" aria-pressed="false">🔊 الصوت</button>
+    </div>
+    <p class="note">حرّك السيارة بالأسهم أو بإصبعك، واجمع النجوم ⭐ وتجنّب المخاريط 🔶</p>
+    <p class="err hidden" id="errTxt" role="alert"></p>
+  </div>
+</div>
+<footer>هذه اللعبة لا تجمع أي بيانات شخصية. نسجّل فقط عدد مرات التشغيل وأخطاء التشغيل دون معرفة هوية أحد. · <a href="index.html">منصة بناء التطبيقات</a></footer>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var K=window.GameKit;
+function show(text,login){$("title").textContent="العب";$("msgCard").classList.remove("hidden");$("msgTxt").textContent=text;$("msgLink").classList.toggle("hidden",!login)}
+if(!K){show("تعذّر تحميل ملفات اللعبة. أعد المحاولة لاحقاً.");return}
+var m=(location.search||"").match(/[?&]g=([0-9a-f]{12})(?:&|$)/i);
+if(!m){show("رابط اللعبة غير صحيح.");return}
+var slug=m[1].toLowerCase(),sb=null;
+try{sb=window.supabase.createClient("https://tlcpbqdqngosrcxjmlff.supabase.co","sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg")}catch(e){}
+if(!sb){show("تعذّر الاتصال. أعد المحاولة لاحقاً.");return}
+
+/* قياس مجهول: حدث + نص خطأ قصير فقط، دون أي معرّف للاعب */
+var errCount=0;
+function logEv(ev,info){
+  try{
+    if(ev==="error"){if(errCount>=3)return;errCount++}
+    var p=sb.rpc("log_game_event",{p_slug:slug,p_event:ev,p_info:info?String(info).slice(0,200):null});
+    if(p&&p.then)p.then(function(){},function(){});
+  }catch(e){}
+}
+window.addEventListener("error",function(e){logEv("error","page: "+(e.message||"")) });
+
+var frame=null,muted=false;
+function ctl(cmd){if(frame&&frame.contentWindow)frame.contentWindow.postMessage({__game:1,cmd:cmd},"*")}
+function start(cfg){
+  var c=K.normCfg(Object.assign({},cfg.config,{name:cfg.name}),cfg.template);
+  document.title=c.name;$("title").textContent=c.name;
+  $("stage").classList.remove("hidden");$("msgCard").classList.add("hidden");
+  var wrap=$("fwrap");wrap.style.maxWidth="min("+c.w+"px, calc(68vh * "+(c.w/c.h).toFixed(4)+"))";
+  var f=document.createElement("iframe");
+  f.setAttribute("sandbox","allow-scripts");f.setAttribute("allow","autoplay");f.title=c.name;
+  f.style.aspectRatio=c.w+" / "+c.h;f.srcdoc=K.gameDoc(c);
+  frame=f;wrap.appendChild(f);
+  f.addEventListener("load",function(){try{f.focus()}catch(e){}});
+}
+window.addEventListener("message",function(e){
+  if(!frame||e.source!==frame.contentWindow)return;
+  var d=e.data;if(!d||d.__game!==1)return;
+  if(d.type==="ready"){$("bPlay").disabled=true;$("bPause").disabled=false;$("bRestart").disabled=false;logEv("start");if(muted)ctl("mute")}
+  else if(d.type==="started"){logEv("start");$("errTxt").classList.add("hidden")}
+  else if(d.type==="done"){if(d.won)logEv("complete")}
+  else if(d.type==="state"){$("bPlay").disabled=!!d.playing;$("bPause").disabled=!d.playing;if(d.playing)$("errTxt").classList.add("hidden")}
+  else if(d.type==="error"){logEv("error",d.msg);$("errTxt").textContent="حدثت مشكلة في اللعبة. اضغط «من جديد» لنعيد المحاولة.";$("errTxt").classList.remove("hidden");$("bPlay").disabled=true;$("bPause").disabled=true;$("bRestart").disabled=false}
+});
+$("bPlay").onclick=function(){ctl("play")};
+$("bPause").onclick=function(){ctl("pause")};
+$("bRestart").onclick=function(){$("errTxt").classList.add("hidden");ctl("restart")};
+$("bMute").onclick=function(){muted=!muted;ctl(muted?"mute":"unmute");this.textContent=muted?"🔇 الصوت":"🔊 الصوت";this.setAttribute("aria-pressed",String(muted))};
+/* توقف تلقائي عند مغادرة التبويب */
+document.addEventListener("visibilitychange",function(){if(document.hidden&&frame)ctl("pause")});
+
+sb.rpc("get_published_game",{p_slug:slug}).then(function(r){
+  if(r.error){show("تعذّر تحميل اللعبة الآن. أعد المحاولة لاحقاً.");return}
+  var d=r.data;
+  if(!d){show("هذه اللعبة غير متاحة. ربما أوقف صاحبها نشرها أو تغيّر رابطها.");return}
+  if(d.error==="login"){show("هذه اللعبة لأعضاء المنصة فقط. سجّل الدخول ثم افتح الرابط مرة أخرى.",true);return}
+  start(d);
+}).catch(function(){show("تعذّر تحميل اللعبة الآن. أعد المحاولة لاحقاً.")});
+})();
+</script>
+</body>
+</html>
