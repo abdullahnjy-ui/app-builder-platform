@@ -170,8 +170,11 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 </div>
 
 <div id="trace" style="direction:ltr;text-align:left;background:#fff3cd;color:#000;font:13px/1.5 monospace;padding:8px 12px;margin:8px;border:1px solid #c90;white-space:pre-wrap">TRACE: html loaded</div>
-<script>window.T=function(t){var e=document.getElementById("trace");if(e)e.textContent+="\n"+t}</script>
+<script>window.T=function(t){var e=document.getElementById("trace");if(e)e.textContent+="\n"+t};
+window.addEventListener("error",function(e){T("ERR: "+(e.message||"resource")+" @"+((e.filename||(e.target&&(e.target.src||e.target.href)))||"")+":"+(e.lineno||""))},true);</script>
 <script src="game-engine.js?v=6"></script>
+<script>T("after engine tag: typeof GameKit="+typeof window.GameKit);
+try{fetch("game-engine.js?v=6",{cache:"no-store"}).then(function(r){return r.text().then(function(t){T("fetch status="+r.status+" len="+t.length+" tail="+JSON.stringify(t.slice(-30)));try{(0,eval)(t);T("manual eval ok; typeof GameKit="+typeof window.GameKit)}catch(e){T("manual eval ERROR: "+e.message)}})}).catch(function(e){T("fetch failed: "+e.message)})}catch(e){T("fetch exc: "+e.message)}</script>
 
 <script>
 (function(){
