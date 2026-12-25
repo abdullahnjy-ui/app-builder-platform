@@ -151,7 +151,7 @@ body.zoomed .stage{background:transparent;border:0;padding:0}body.zoomed .stHead
 .cbox #desc{border:0!important;background:transparent!important;box-shadow:none!important;outline:0;border-radius:0;padding:8px 4px;margin:0}.cbox #desc:focus{outline:0;box-shadow:none!important}body.chatOn .cbox .dh{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}.cbox .tlog{border:0!important;background:transparent!important}
 .cbox #talkBox,body.chatOn .cbox #talkBox{border:0!important;background:transparent!important;padding:0!important;border-radius:0!important;margin:0 0 6px!important;box-shadow:none!important}.cbox .tm.bot{background:transparent!important;border:0!important;padding:6px 4px}.cbox .tlog{min-height:0!important}.cbox .use{margin-top:6px}
 body.chatOn .cbox .dh{border-top:0!important;padding-top:0!important;margin-top:0!important;justify-content:flex-start}body.chatOn .cbox .dh label{display:none}
-body.chatOn .cbox .tlog{height:calc(100vh - 400px);height:calc(100dvh - 400px);min-height:150px!important;max-height:58vh!important;min-height:0!important;overflow-y:auto!important;margin:0 0 6px!important;scrollbar-width:thin;overscroll-behavior:contain}.cbox #desc{min-height:48px!important;max-height:30vh;height:auto;resize:none;overflow-y:auto;field-sizing:content}body.chatOn .cbox #talkBox{margin:0!important}
+body.chatOn .cbox .tlog{flex:1 1 auto;min-height:0!important;height:auto!important;max-height:none!important;overflow-y:auto!important;margin:0 0 6px!important;scrollbar-width:thin;overscroll-behavior:contain}body.chatOn .cbox{display:flex;flex-direction:column;overflow:hidden}body.chatOn .cbox .talk,body.chatOn .cbox #talkBox{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}body.chatOn .cbox .talk.off,body.chatOn .cbox #talkBox.off{display:none}body.chatOn .cbox>*:not(.talk){flex:0 0 auto}.cbox #desc{min-height:48px!important;max-height:30vh;height:auto;resize:none;overflow-y:auto;field-sizing:content}body.chatOn .cbox #talkBox{margin:0!important}
 .cbox .steps{display:none;margin:6px 4px 10px;flex-direction:column;gap:6px}.cbox .steps:has(li.run),.cbox .steps:has(li.done){display:flex}.cbox #saveMsg{margin:0 4px 8px}
 </style>
 </head>
@@ -698,7 +698,11 @@ var ATT=[];
 (function(){
   var open=$("talkOpen"),box=$("talkBox"),log=$("talkLog"),inp=$("desc"),send=$("askBtn"),tm=$("talkMic"),tmsg=$("talkMsg"),use=$("talkUse"),ud=$("talkDesc"),ub=$("talkUseBtn");
   var H=[],tbusy=false,pending="",ctok=0;
-  function add(r,t){var d=document.createElement("div");d.className="tm "+(r==="u"?"me":"bot");d.textContent=t;box.classList.remove("off");document.body.classList.add("chatOn");log.appendChild(d);log.scrollTop=log.scrollHeight;setTimeout(function(){try{inp.scrollIntoView({block:"end",behavior:"smooth"})}catch(x){}},60)}
+  function fitChat(){var cb=document.querySelector(".cbox");if(!cb)return;if(!document.body.classList.contains("chatOn")){cb.style.height="";return}
+    if(!cb.dataset.fit){cb.dataset.fit="1";window.scrollTo(0,0)}
+    var top=cb.getBoundingClientRect().top+window.pageYOffset;cb.style.height=Math.max(360,window.innerHeight-top-12)+"px"}
+  window.addEventListener("resize",fitChat);
+  function add(r,t){var d=document.createElement("div");d.className="tm "+(r==="u"?"me":"bot");d.textContent=t;box.classList.remove("off");document.body.classList.add("chatOn");log.appendChild(d);log.scrollTop=log.scrollHeight;fitChat()}
   open.onclick=function(){
     var hid=box.classList.toggle("hidden");open.setAttribute("aria-expanded",String(!hid));
     if(!hid){if(!log.children.length)add("a","أهلاً! أخبرني بفكرة تطبيقك بكلمات بسيطة، أو اسألني عن المنصة، وأساعدك في كتابة وصف يبني لك أفضل نتيجة.");inp.focus()}
@@ -731,7 +735,7 @@ var ATT=[];
   }
   send.onclick=say;window.talkSay=say;$("chatSend").onclick=say;
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"&&!tbusy&&!e.shiftKey&&!e.metaKey&&!e.ctrlKey&&!e.isComposing){e.preventDefault();say()}});
-  $("clrChat").onclick=function(){ctok++;tbusy=false;send.textContent="اسأل المنصة";H=[];pending="";log.innerHTML="";box.classList.add("off");document.body.classList.remove("chatOn");use.classList.add("hidden");msg(tmsg,"");inp.value="";inp.focus()};
+  $("clrChat").onclick=function(){var cb0=document.querySelector(".cbox");if(cb0){cb0.style.height="";delete cb0.dataset.fit}ctok++;tbusy=false;send.textContent="اسأل المنصة";H=[];pending="";log.innerHTML="";box.classList.add("off");document.body.classList.remove("chatOn");use.classList.add("hidden");msg(tmsg,"");inp.value="";inp.focus()};
   ub.onclick=function(){desc.value=pending;use.classList.add("hidden");try{desc.scrollIntoView({behavior:"smooth",block:"center"});desc.focus()}catch(x){}};
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null;
   tm.onclick=function(){
