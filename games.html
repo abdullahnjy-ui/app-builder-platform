@@ -169,12 +169,14 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 </main>
 </div>
 
+<div id="trace" style="direction:ltr;text-align:left;background:#fff3cd;color:#000;font:13px/1.5 monospace;padding:8px 12px;margin:8px;border:1px solid #c90;white-space:pre-wrap">TRACE: html loaded</div>
+<script>window.T=function(t){var e=document.getElementById("trace");if(e)e.textContent+="\n"+t}</script>
 <script src="game-engine.js?v=6"></script>
 
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var K=window.GameKit;
+var K=window.GameKit;T("engine="+(K?"ok":"MISSING")+" defaultLevels="+(K&&K.defaultLevels?"ok":"no"));
 if(!K||!K.defaultLevels||!K.MAXLV){document.addEventListener("DOMContentLoaded",function(){var g=document.getElementById("gate");g.classList.remove("hidden");document.getElementById("gateMsg").textContent="نسخة ملف game-engine.js قديمة أو غير موجودة. حدّث الصفحة بالضغط على Cmd+Shift+R، وتأكد من رفع الملف الجديد."});return}
 var esc=K.esc,clamp=K.clamp,TEMPLATES=K.TEMPLATES,normCfg=K.normCfg,cfgBody=K.cfgBody,gameDoc=K.gameDoc;
 
@@ -488,17 +490,17 @@ $("vlist").onclick=function(ev){
 
 /* ===== الإقلاع ===== */
 Object.keys(TEMPLATES).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=TEMPLATES[k].label;$("tpl").appendChild(o)});
-writeUI(normCfg({},"city"));syncRows();setState();
+T("boot: before writeUI");writeUI(normCfg({},"city"));syncRows();setState();T("boot: ui ok; sb="+(sb?"ok":"NULL"));
 if(!sb){gate(false,"تعذّر تحميل نظام الدخول. أعد تحميل الصفحة.")}
 else{
   sb.auth.getSession().then(function(x){
-    var s=x&&x.data&&x.data.session;
+    var s=x&&x.data&&x.data.session;T("session="+(s?"yes":"NO"));
     if(!s){gate(false);return}
     user=s.user;$("email").textContent=(user&&user.email)||"";
-    gate(true);build();loadList();
+    gate(true);T("gate opened");build();T("build ok");loadList();T("loadList called");
     var m=(location.hash||"").match(/^#p=([0-9a-f\-]{36})$/i);
     if(m)openProject(m[1]);
-  }).catch(function(){gate(false,"تعذّر التحقق من الدخول. أعد المحاولة.")});
+  }).catch(function(e){T("getSession/boot ERROR: "+(e&&e.message||e));gate(false,"تعذّر التحقق من الدخول. أعد المحاولة.")});
 }
 })();
 </script>
