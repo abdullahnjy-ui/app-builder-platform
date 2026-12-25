@@ -198,7 +198,6 @@ header #menuBtn{padding:6px 14px;font-size:.9rem;margin-inline-end:auto}header:h
 <div class="pc">
 <div class="cg"><button type="button" class="cb" id="pwMinus" aria-label="تصغير العرض">-</button><input type="range" class="pwr" id="pwSlider" min="320" max="1280" step="10" value="390" aria-label="عرض المعاينة"><button type="button" class="cb" id="pwPlus" aria-label="توسيع العرض">+</button><span class="rd" id="pwRead">390px</span></div>
 <div class="cg"><button type="button" class="cb on" data-w="390">جوال</button><button type="button" class="cb" data-w="768">لوحي</button><button type="button" class="cb" data-w="1100">سطح مكتب</button><button type="button" class="cb" data-w="100%">اتساع كامل</button><button type="button" class="cb" id="edBtn" aria-expanded="false" aria-controls="editBox">✎ تعديل</button><button class="zoom" id="zoom" type="button" aria-label="تكبير المعاينة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z"/></svg><span id="zoomT">تكبير</span></button></div>
-<div class="cg"><button type="button" class="cb" id="appMic" title="تحدّث لتكتب داخل التطبيق المعروض">🎤 تحدّث داخل التطبيق</button></div>
 </div>
 <div class="cs"><div class="phone" id="phone"><div class="screen" id="screen"><div class="empty">ستظهر معاينة تطبيقك هنا بعد البناء</div></div></div></div>
 </section>
@@ -580,22 +579,6 @@ window.addEventListener("message",function(e){
   });
 });
 var micRec=null;
-(function(){
-  var b=$("appMic"),rec=null,on=false;
-  function fin(){on=false;rec=null;b.classList.remove("on");b.textContent="🎤 تحدّث داخل التطبيق"}
-  b.onclick=function(){
-    var f=screen.querySelector("iframe");
-    if(!f){msg($("saveMsg"),"ابنِ تطبيقاً أو افتحه أولاً ثم اضغط المايك.","err");return}
-    if(on){try{rec.stop()}catch(x){}return}
-    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!SR){msg($("saveMsg"),"المتصفح لا يدعم الإدخال الصوتي","err");return}
-    rec=new SR();rec.lang="ar-SA";rec.interimResults=true;rec.continuous=true;
-    rec.onresult=function(ev){var t="";for(var i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;try{f.contentWindow.postMessage({type:"micfill",text:t},"*")}catch(x){}};
-    rec.onerror=function(ev){if(ev.error==="not-allowed"||ev.error==="service-not-allowed")msg($("saveMsg"),"اسمح للمتصفح باستخدام المايك ثم أعد المحاولة","err")};
-    rec.onend=fin;
-    try{f.contentWindow.postMessage({type:"micfill",start:true},"*");rec.start();on=true;b.classList.add("on");b.textContent="⏹ إيقاف الاستماع"}catch(x){fin()}
-  };
-})();
 window.addEventListener("message",function(e){
   var d=e.data;if(!d||d.type!=="mic")return;
   var f=screen.querySelector("iframe");if(!f||e.source!==f.contentWindow)return;
@@ -729,10 +712,12 @@ var ATT=[];
     if(tbusy){ctok++;H.pop();end("تم إيقاف الرد.");return}var t=inp.value.trim();if(!t)return;
     add("u",t);inp.value="";
     var nt=t.replace(/[\u064B-\u0652]/g,"").trim();
-    if(/^(?:ابن\S*|اعمل\S*|سو\S*|انشئ\S*|أنشئ\S*|صمم\S*)\s+(?:لي\s+|لنا\s+)?(?:ال)?تطبيق|^(?:ابن|ابني|ابدا البناء|ابدأ البناء)\s*[.!؟]*$/.test(nt)){
+    var OBJ="(?:هذا\\s+|هذه\\s+|هذي\\s+)?(?:ال)?(?:تطبيق|وثيقة|مواصفات|وصف|موقع|لعبة|أداة|برنامج)";
+    var CMD=new RegExp("^(?:(?:من فضلك|لو سمحت|الآن|رجاء|يرجى|فضلا|فضلاً)\\s+)*(?:قم\\s+ب\\S+|قومي\\s+ب\\S+|ابن\\S*|اعمل\\S*|سو\\S*|انشئ\\S*|أنشئ\\S*|صمم\\S*|نفذ\\S*|نفّذ\\S*)\\s+(?:لي\\s+|لنا\\s+)?(?:\\S+\\s+){0,1}?"+OBJ+"|^(?:ابن|ابني|ابدا البناء|ابدأ البناء)\\s*[.!؟]*$");
+    if(CMD.test(nt)){
       if(busy){add("a","البناء جارٍ الآن، انتظر حتى ينتهي.");return}
       var dsc=nt.length>25?t:(pending||H.filter(function(x){return x.r==="u"}).slice(-6).map(function(x){return x.t}).join("، "));
-      if(!dsc){add("a","ما التطبيق الذي تريدني أن أبنيه؟ صِفه لي بكلمات بسيطة.");return}
+      if(!dsc)dsc=t;
       add("a","تمام، أبدأ بناء التطبيق الآن…");use.classList.add("hidden");desc.value=dsc;go.click();return}
     var hist=H.slice(-10);H.push({r:"u",t:t});
     tbusy=true;send.textContent="إيقاف";var my=++ctok;msg(tmsg,"جارٍ التفكير…");
