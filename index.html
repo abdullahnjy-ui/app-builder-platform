@@ -687,8 +687,8 @@ var ATT=[];
       if(tot>3300000){msg(am,"حجم الملفات المرفقة كبير جداً.","err");return}
       var r=new FileReader();
       r.onerror=function(){msg(am,"تعذّرت قراءة "+n,"err")};
-      if(isText||isHtml){r.onload=function(){ATT.push({name:n,kind:isHtml?"html":"text",text:String(r.result).slice(0,isHtml?80000:30000),size:f.size});draw();if(window.attFromTalk){window.attFromTalk=false;msg($("talkMsg"),"تم إرفاق «"+n+"». اكتب ما تريد منه في مربع الوصف (أو اتركه فارغاً ليُصلَح ويُحسَّن) ثم اضغط زر البناء.")}};r.readAsText(f)}
-      else{r.onload=function(){ATT.push({name:n,kind:isPdf?"pdf":"image",mime:isPdf?"application/pdf":mime,data:b64(r.result),size:f.size});draw()};r.readAsArrayBuffer(f)}
+      if(isText||isHtml){r.onload=function(){ATT.push({name:n,kind:isHtml?"html":"text",text:String(r.result).slice(0,isHtml?80000:30000),size:f.size});draw();window.attFromTalk=false;if(window.talkFile)window.talkFile(n)};r.readAsText(f)}
+      else{r.onload=function(){ATT.push({name:n,kind:isPdf?"pdf":"image",mime:isPdf?"application/pdf":mime,data:b64(r.result),size:f.size});draw();if(window.talkFile)window.talkFile(n)};r.readAsArrayBuffer(f)}
     })
   };
   window.attFiles=function(){return ATT.map(function(a){return {name:a.name,kind:a.kind,mime:a.mime,data:a.data,text:a.text}})};
@@ -702,6 +702,7 @@ var ATT=[];
     var top=cb.getBoundingClientRect().top+window.pageYOffset;cb.style.setProperty("--maxlog",Math.max(140,window.innerHeight-top-190)+"px")}
   window.addEventListener("resize",fitChat);
   function add(r,t){var d=document.createElement("div");d.className="tm "+(r==="u"?"me":"bot");d.textContent=t;box.classList.remove("off");document.body.classList.add("chatOn");log.appendChild(d);log.scrollTop=log.scrollHeight;fitChat()}
+  window.talkFile=function(n){add("u","📎 "+n);add("b","استلمت الملف «"+n+"». اكتب ما تريد منه، أو قل «قم بالبناء» ليُصلَح ويُبنى تطبيقاً.")};
   open.onclick=function(){
     var hid=box.classList.toggle("hidden");open.setAttribute("aria-expanded",String(!hid));
     if(!hid){if(!log.children.length)add("a","أهلاً! أخبرني بفكرة تطبيقك بكلمات بسيطة، أو اسألني عن المنصة، وأساعدك في كتابة وصف يبني لك أفضل نتيجة.");inp.focus()}
