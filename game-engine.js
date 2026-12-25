@@ -115,7 +115,7 @@ function gameMain(cfg){
             lvStars++;
             if(lvStars>=lv().goal){
               if(lvIdx>=levels.length-1){finish(true);return}
-              lvIdx++;lvStars=0;banner=1.6;items=[];beep(990,0.3,"triangle");post({__game:1,type:"level",n:lvIdx+1});
+              lvIdx++;lvStars=0;banner=1.6;items.length=0;beep(990,0.3,"triangle");post({__game:1,type:"level",n:lvIdx+1});break;
             }
           }
         }else if(bump<=0){

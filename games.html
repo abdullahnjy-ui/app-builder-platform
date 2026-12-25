@@ -158,13 +158,13 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 </main>
 </div>
 
-<script src="game-engine.js"></script>
+<script src="game-engine.js?v=5"></script>
 
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
 var K=window.GameKit;
-if(!K){document.addEventListener("DOMContentLoaded",function(){var g=document.getElementById("gate");g.classList.remove("hidden");document.getElementById("gateMsg").textContent="ملف game-engine.js غير موجود. ارفعه مع الصفحة."});return}
+if(!K||!K.defaultLevels||!K.MAXLV){document.addEventListener("DOMContentLoaded",function(){var g=document.getElementById("gate");g.classList.remove("hidden");document.getElementById("gateMsg").textContent="نسخة ملف game-engine.js قديمة أو غير موجودة. حدّث الصفحة بالضغط على Cmd+Shift+R، وتأكد من رفع الملف الجديد."});return}
 var esc=K.esc,clamp=K.clamp,TEMPLATES=K.TEMPLATES,normCfg=K.normCfg,cfgBody=K.cfgBody,gameDoc=K.gameDoc;
 
 /* ===== الدخول: نفس جلسة المنصة ===== */
