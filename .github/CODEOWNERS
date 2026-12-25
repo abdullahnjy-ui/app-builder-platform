@@ -1,0 +1,10 @@
+# أي تعديل على الحارس أو الإعدادات أو الأسرار يحتاج موافقة المالك (مع تفعيل «Require review from Code Owners»)
+/scripts/guard/        @abdullahnjy-ui
+/.github/              @abdullahnjy-ui
+/.claude/              @abdullahnjy-ui
+/CLAUDE.md             @abdullahnjy-ui
+*.sql                  @abdullahnjy-ui
+/index.ts              @abdullahnjy-ui
+/billing.html          @abdullahnjy-ui
+/admin.html            @abdullahnjy-ui
+/stores.html           @abdullahnjy-ui
