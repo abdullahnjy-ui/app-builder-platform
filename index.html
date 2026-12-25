@@ -153,6 +153,7 @@ body.zoomed .stage{background:transparent;border:0;padding:0}body.zoomed .stHead
 body.chatOn .cbox .dh{border-top:0!important;padding-top:0!important;margin-top:0!important;justify-content:flex-start}body.chatOn .cbox .dh label{display:none}
 body.chatOn .cbox .tlog{flex:1 1 auto;min-height:0!important;height:auto!important;max-height:none!important;overflow-y:auto!important;margin:0 0 6px!important;scrollbar-width:thin;overscroll-behavior:contain}body.chatOn .cbox{display:flex;flex-direction:column;overflow:hidden}body.chatOn .cbox .talk,body.chatOn .cbox #talkBox{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}body.chatOn .cbox .talk.off,body.chatOn .cbox #talkBox.off{display:none}body.chatOn .cbox>*:not(.talk){flex:0 0 auto}.cbox #desc{min-height:48px!important;max-height:30vh;height:auto;resize:none;overflow-y:auto;field-sizing:content}body.chatOn .cbox #talkBox{margin:0!important}
 .cbox .steps{display:none;margin:6px 4px 10px;flex-direction:column;gap:6px}.cbox .steps:has(li.run),.cbox .steps:has(li.done){display:flex}.cbox #saveMsg{margin:0 4px 8px}
+header #menuBtn{padding:6px 14px;font-size:.9rem;margin-inline-end:auto}header:has(#who.hidden) #menuBtn{display:none}
 </style>
 </head>
 <body>
@@ -164,6 +165,7 @@ body.chatOn .cbox .tlog{flex:1 1 auto;min-height:0!important;height:auto!importa
 <p class="msg" id="tgMsg" role="status"></p></div></div>
 <header>
 <span class="brand">منصة بناء التطبيقات</span>
+<button class="link" id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer">☰ تطبيقاتي وحسابي</button>
 <span class="who hidden" id="who"><span id="email"></span><a class="link" href="myapps.html" style="text-decoration:none">تطبيقاتي</a><a class="link" href="billing.html" style="text-decoration:none">الباقات والفواتير</a><a class="link" href="stores.html" style="text-decoration:none">المتاجر</a><a class="link hidden" id="adminLink" href="admin.html" style="text-decoration:none">لوحة الإدارة</a><button class="link" id="out" type="button">خروج</button></span>
 </header>
 
@@ -200,7 +202,6 @@ body.chatOn .cbox .tlog{flex:1 1 auto;min-height:0!important;height:auto!importa
 <div class="cs"><div class="phone" id="phone"><div class="screen" id="screen"><div class="empty">ستظهر معاينة تطبيقك هنا بعد البناء</div></div></div></div>
 </section>
 <aside class="side">
-<div class="topbar"><button class="link" id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer">☰ تطبيقاتي وحسابي</button></div>
 <section class="panel" aria-label="وصف التطبيق">
 <h1>اكتب فكرة تطبيقك، وشاهده يتشكل</h1>
 <p class="lead">صف التطبيق بالعربية، واختر أندرويد أو آيفون، وسيُحفظ في حسابك.</p>
