@@ -476,7 +476,8 @@ function appAction(act,id){
       sb.rpc("get_export",{p_app:id}).then(function(g){if(g.error)msg(m,g.error.message,"err");else downloadHtml(g.data.name,g.data.html)});
       return;
     }
-    if(!window.confirm("نقل التطبيق ينهي نشره على المنصة ويسلّمك ملفاته، ولا التزام شهريًا عليه بعد ذلك. متابعة؟"))return;
+    if(!window.confirm("⚠️ تنبيه قبل النقل:\n\n• بعد النقل لن تستطيع تعديل هذا التطبيق ولا حذفه من المنصة، لأنه يرتبط بإيصال نقل الملكية.\n• يُنهى نشره على المنصة، وتُسلَّم لك ملفاته.\n• لا التزام شهريًا عليه بعد ذلك.\n\nإن كنت تريد تعديلاً أو تحسيناً فافعله الآن قبل النقل.\n\nهل تريد المتابعة بالنقل؟"))return;
+    if(!window.confirm("⚠️ تنبيه أخير قبل التنفيذ:\n\nالنقل نهائي ولا يمكن التراجع عنه. سيُقفل التطبيق فلا يُعدَّل ولا يُحذف بعد ذلك.\n\nهل أنت متأكد تماماً أنك تريد نقل هذا التطبيق الآن؟"))return;
     sb.rpc("request_transfer",{p_app:id}).then(function(c){
       if(c.error){msg(m,c.error.message,"err");return}
       if(c.data.granted){msg(m,"تم نقل التطبيق ضمن حصة باقتك. اضغط تنزيل أو الإيصال.","ok");loadMine();loadAccount();return}
