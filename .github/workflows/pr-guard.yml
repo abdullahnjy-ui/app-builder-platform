@@ -1,0 +1,43 @@
+name: PR Guard
+# يعمل على كل Pull Request. لا يستعمل أسراراً ولا pull_request_target.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: pr-guard-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  guard:
+    name: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: تثبيت أدوات الفحص (مؤقتاً)
+        run: npm install --no-save --no-audit --no-fund esbuild@0.25 jsdom@26
+      - name: تشغيل الحارس
+        id: run
+        run: |
+          BASE="origin/${{ github.base_ref || 'main' }}"
+          set +e
+          node scripts/guard/check.js --base "$BASE" --md guard-report.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: نشر التقرير في الـ PR
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          ID=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --jq '[.[] | select(.body | contains("claude-guard-report"))][0].id // empty')
+          if [ -n "$ID" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$ID" -F body=@guard-report.md >/dev/null
+          else gh pr comment "$PR" --body-file guard-report.md; fi
+      - name: النتيجة النهائية
+        run: |
+          if [ "${{ steps.run.outputs.code }}" != "0" ]; then echo "الحارس وجد أخطاء تمنع الدمج"; exit 1; fi

@@ -1,0 +1,7 @@
+.env
+.env.*
+node_modules/
+*.log
+.claude/settings.local.json
+.DS_Store
+guard-report.md
