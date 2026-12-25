@@ -774,6 +774,8 @@ go.onclick=function(){
   var fl=window.attFiles(),hf=null;
   for(var q=0;q<fl.length;q++){if(fl[q].kind==="html"){hf=fl[q];fl.splice(q,1);break}}
   if(!t&&hf)t="اطّلع على هذا التطبيق، وأصلح أي أخطاء فيه، وحسّنه، واجعله يعمل بشكل كامل على الجوال.";
+  var sf=null;for(var q2=0;q2<fl.length;q2++){if(fl[q2].kind==="text"){sf=fl[q2];break}}
+  if(sf&&t.length<120)t=(t?t+". ":"")+"ابنِ التطبيق كاملاً وفق المواصفات الكاملة الواردة في الملف المرفق «"+sf.name+"»، والتزم بكل ما فيه من أقسام ونصوص وألوان وتبويبات دون اختصار أو نصوص تجريبية.";
   if(!t){desc.focus();desc.placeholder="اكتب وصفًا قصيرًا لتطبيقك أولًا";return}
   busy=true;go.disabled=true;setSnd(true);var my=++bTok;reset();
   msg($("saveMsg"),"جارٍ البناء…");
