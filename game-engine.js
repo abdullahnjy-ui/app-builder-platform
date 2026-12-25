@@ -33,15 +33,18 @@ function gameMain(cfg){
   var CARS={red:"#d62828",blue:"#1d6fd1",yellow:"#f2b705",green:"#2a9d4a"};
   var carColor=CARS[cfg.car]||CARS.red,isTaxi=cfg.car==="yellow";
   var mode=cfg.mode||"free",goal=cfg.goal||20,duration=cfg.duration||60;
+  var levels=(mode==="levels"&&cfg.levels&&cfg.levels.length)?cfg.levels:[{speed:cfg.speed,goal:10,cones:30}];
+  var lvIdx=0,lvStars=0,banner=0;
+  function lv(){return levels[lvIdx]}
   var roadL=W*0.2,roadR=W*0.8,roadW=roadR-roadL;
   var carW=Math.max(28,Math.round(W*0.1)),carH=Math.round(carW*1.8);
   var car,items,scroll,score,level,bump,spawnT,shake,keys={},target=null,last=0,tkey=0,timeLeft,hits;
   function reset(){
     car={x:W/2,y:H*0.78,tilt:0,kick:0};items=[];scroll=0;score=0;level=0;bump=0;spawnT=0.5;shake=0;target=null;tkey=0;
-    timeLeft=duration;over=false;won=false;hits=0;
+    timeLeft=duration;over=false;won=false;hits=0;lvIdx=0;lvStars=0;banner=mode==="levels"?1.4:0;
   }
   reset();
-  function baseSpeed(){return(60+cfg.speed*40)*(H/600)*(1+0.08*level)}
+  function baseSpeed(){return(60+(mode==="levels"?lv().speed:cfg.speed)*40)*(H/600)*(1+0.08*level)}
 
   window.addEventListener("keydown",function(e){
     var k=e.key;
@@ -90,12 +93,12 @@ function gameMain(cfg){
     if(car.kick){car.x+=car.kick*dt;car.kick*=Math.max(0,1-4*dt);if(Math.abs(car.kick)<5)car.kick=0}
     car.x=Math.max(roadL+carW/2+4,Math.min(roadR-carW/2-4,car.x));
     car.tilt=Math.max(-0.25,Math.min(0.25,(car.x-old)/(cs*dt+0.0001)*0.25));
-    if(bump>0)bump-=dt;if(shake>0)shake-=dt;
+    if(bump>0)bump-=dt;if(shake>0)shake-=dt;if(banner>0)banner-=dt;
     if(mode==="time"){timeLeft-=dt;if(timeLeft<=0){timeLeft=0;finish(true);return}}
     spawnT-=dt;
     if(spawnT<=0){
       spawnT=(0.55+Math.random()*0.5)*(260/(160+sp));
-      var star=Math.random()<0.7;
+      var star=mode==="levels"?Math.random()>=lv().cones/100:Math.random()<0.7;
       items.push({t:star?"s":"c",x:roadL+30+Math.random()*(roadW-60),y:-30});
     }
     for(var i=items.length-1;i>=0;i--){
@@ -108,6 +111,13 @@ function gameMain(cfg){
           if(score%10===0){level++;beep(880,0.25,"triangle")}else beep(660,0.12,"sine");
           items.splice(i,1);
           if(mode==="stars"&&score>=goal){finish(true);return}
+          if(mode==="levels"){
+            lvStars++;
+            if(lvStars>=lv().goal){
+              if(lvIdx>=levels.length-1){finish(true);return}
+              lvIdx++;lvStars=0;banner=1.6;items=[];beep(990,0.3,"triangle");post({__game:1,type:"level",n:lvIdx+1});
+            }
+          }
         }else if(bump<=0){
           bump=0.7;shake=0.25;hits++;
           car.kick=(car.x<it.x?-1:1)*W*0.9;
@@ -167,9 +177,13 @@ function gameMain(cfg){
     /* الواجهة */
     ctx.fillStyle="#000a";ctx.fillRect(0,0,W,34);
     ctx.fillStyle="#fff";ctx.font="bold 16px "+FONT;ctx.textBaseline="middle";
-    ctx.textAlign="right";ctx.fillText("⭐ "+score+(mode==="stars"?" / "+goal:""),W-10,17);
-    ctx.textAlign="left";ctx.fillText(mode==="time"?("⏱ "+Math.ceil(timeLeft)):cfg.name,10,17);
+    ctx.textAlign="right";ctx.fillText("⭐ "+(mode==="levels"?lvStars+" / "+lv().goal:score+(mode==="stars"?" / "+goal:"")),W-10,17);
+    ctx.textAlign="left";ctx.fillText(mode==="time"?("⏱ "+Math.ceil(timeLeft)):mode==="levels"?("المرحلة "+(lvIdx+1)+" / "+levels.length):cfg.name,10,17);
     if(mode==="time"){ctx.textAlign="center";ctx.font="14px "+FONT;ctx.fillText(cfg.name,W/2,17)}
+    if(banner>0&&!over&&!paused){
+      ctx.fillStyle="#000a";ctx.fillRect(0,H*0.4,W,H*0.12);ctx.fillStyle="#ffd23f";ctx.textAlign="center";ctx.font="bold 24px "+FONT;
+      ctx.fillText("المرحلة "+(lvIdx+1),W/2,H*0.46);
+    }
     if(paused||over){
       ctx.fillStyle="#000b";ctx.fillRect(0,0,W,H);
       ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 22px "+FONT;
@@ -199,14 +213,23 @@ var TEMPLATES={
   city:{label:"سائق المدينة الصغيرة (قيادة للأطفال، 2D)",engine:gameMain,
     defaults:{w:360,h:640,speed:5,sound:true,name:"سائق المدينة الصغيرة",mode:"free",car:"red",goal:20,duration:60}}
 };
-var MODES=["free","stars","time"],CARS=["red","blue","yellow","green"];
+var MODES=["free","stars","time","levels"],CARS=["red","blue","yellow","green"];
+var MAXLV=8;
+function defaultLevels(){return[{speed:3,goal:6,cones:15},{speed:5,goal:8,cones:30},{speed:7,goal:10,cones:40}]}
+function normLevels(a,sp){
+  var arr=Array.isArray(a)?a.slice(0,MAXLV):[];
+  arr=arr.map(function(x){x=(x&&typeof x==="object")?x:{};return{speed:clamp(x.speed,1,10,sp),goal:clamp(x.goal,3,50,8),cones:clamp(x.cones,0,60,30)}});
+  return arr.length?arr:defaultLevels();
+}
 function normCfg(o,tpl){
   o=(o&&typeof o==="object")?o:{};
   var id=TEMPLATES[tpl]?tpl:"city",d=TEMPLATES[id].defaults;
   var name=String(o.name==null?d.name:o.name).replace(/[\u0000-\u001f]/g,"").trim().slice(0,40)||d.name;
-  return{template:id,name:name,w:clamp(o.w,240,1000,d.w),h:clamp(o.h,240,1000,d.h),speed:clamp(o.speed,1,10,d.speed),
+  var out={template:id,name:name,w:clamp(o.w,240,1000,d.w),h:clamp(o.h,240,1000,d.h),speed:clamp(o.speed,1,10,d.speed),
     sound:o.sound===undefined?d.sound:!!o.sound,mode:pick(o.mode,MODES,d.mode),car:pick(o.car,CARS,d.car),
     goal:clamp(o.goal,5,100,d.goal),duration:clamp(o.duration,15,180,d.duration)};
+  if(out.mode==="levels")out.levels=normLevels(o.levels,out.speed);
+  return out;
 }
 function cfgBody(c){var b={};for(var k in c){if(k!=="template")b[k]=c[k]}return b}
 var CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:";
@@ -215,5 +238,5 @@ function gameDoc(c){
   var js=JSON.stringify(cfgBody(c)).replace(/</g,"\\u003c");
   return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>'+esc(c.name)+'</title></head><body><script>('+eng.toString()+')('+js+');<\/script></body></html>';
 }
-window.GameKit={TEMPLATES:TEMPLATES,MODES:MODES,CARS:CARS,normCfg:normCfg,cfgBody:cfgBody,gameDoc:gameDoc,esc:esc,clamp:clamp};
+window.GameKit={MAXLV:MAXLV,defaultLevels:defaultLevels,TEMPLATES:TEMPLATES,MODES:MODES,CARS:CARS,normCfg:normCfg,cfgBody:cfgBody,gameDoc:gameDoc,esc:esc,clamp:clamp};
 })();

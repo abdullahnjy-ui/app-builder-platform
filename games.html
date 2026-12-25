@@ -41,6 +41,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .fwrap iframe{display:block;width:100%;border:0;background:#000}
 .plist{list-style:none;margin:0;padding:0}.plist li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.plist li:last-child{border:0}.plist .acts{display:flex;gap:6px;flex:none}.plist .cur{color:var(--accent)}.plist .del{color:var(--err);border-color:var(--err)}
 .diff{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:.88rem;margin:10px 0 0}.badge{background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:0 8px;font-size:.78rem;font-weight:700;margin-inline-start:6px}
+.lvr{display:grid;grid-template-columns:auto 1fr 1fr 1fr auto;gap:6px;align-items:end;margin-bottom:8px}.lvr input{margin:0;padding:6px 8px}.lvr label{font-size:.72rem;margin:0 0 2px;font-weight:400;color:var(--muted)}.lvr .no{font-weight:700;padding-bottom:8px}
 .errbar{margin:10px 0 0;padding:10px 12px;border:1px solid var(--err);border-radius:10px;color:var(--err);font-size:.9rem}
 </style>
 </head>
@@ -70,11 +71,15 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
     <input type="text" id="gname" maxlength="40" autocomplete="off">
     <div class="two">
       <div><label for="gmode">وضع اللعب</label>
-      <select id="gmode"><option value="free">حر (بلا نهاية)</option><option value="stars">تحدي النجوم</option><option value="time">ضد الوقت</option></select></div>
+      <select id="gmode"><option value="free">حر (بلا نهاية)</option><option value="stars">تحدي النجوم</option><option value="time">ضد الوقت</option><option value="levels">مراحل (محرر المراحل)</option></select></div>
       <div><label for="gcar">السيارة</label>
       <select id="gcar"><option value="red">حمراء</option><option value="blue">زرقاء</option><option value="yellow">تاكسي أصفر</option><option value="green">خضراء</option></select></div>
     </div>
     <div id="goalRow"><label for="ggoal">عدد النجوم المطلوب</label><input type="number" id="ggoal" min="5" max="100" step="1"></div>
+    <div id="lvRow"><label>مراحل اللعبة (حتى 8)</label>
+      <div id="lvList"></div>
+      <button class="btn sec" id="bAddLv" type="button" style="margin:4px 0 14px">＋ إضافة مرحلة</button>
+      <p class="hint" style="margin-bottom:14px">لكل مرحلة: السرعة، وعدد النجوم المطلوب للانتقال، ونسبة العوائق (المخاريط). تنتهي اللعبة بإتمام آخر مرحلة.</p></div>
     <div id="durRow"><label for="gdur">مدة اللعبة بالثواني</label><input type="number" id="gdur" min="15" max="180" step="5"></div>
     <label for="gpreset">الأبعاد</label>
     <select id="gpreset">
@@ -172,15 +177,45 @@ function gate(open,text){
 }
 function msg(id,t,k){var e=$(id);e.textContent=t||"";e.className="msg "+(k||"")}
 
+/* ===== محرر المراحل ===== */
+var LV=K.defaultLevels();
+function renderLv(){
+  var box=$("lvList");box.innerHTML="";
+  LV.forEach(function(l,i){
+    var r=document.createElement("div");r.className="lvr";
+    r.innerHTML='<span class="no">'+(i+1)+'</span>'
+      +'<div><label>السرعة</label><input type="number" min="1" max="10" data-k="speed" value="'+l.speed+'"></div>'
+      +'<div><label>النجوم</label><input type="number" min="3" max="50" data-k="goal" value="'+l.goal+'"></div>'
+      +'<div><label>عوائق %</label><input type="number" min="0" max="60" data-k="cones" value="'+l.cones+'"></div>'
+      +'<button class="link del" type="button" data-rm="'+i+'" aria-label="حذف المرحلة '+(i+1)+'"'+(LV.length<2?" disabled":"")+'>✕</button>';
+    box.appendChild(r);
+  });
+  $("bAddLv").disabled=LV.length>=K.MAXLV;
+}
+$("lvList").addEventListener("input",function(ev){
+  var t=ev.target,row=t.closest(".lvr");if(!row||!t.getAttribute("data-k"))return;
+  var i=[].indexOf.call($("lvList").children,row);if(i<0)return;
+  LV[i][t.getAttribute("data-k")]=parseInt(t.value,10);later();
+});
+$("lvList").addEventListener("click",function(ev){
+  var b=ev.target.closest("button[data-rm]");if(!b||LV.length<2)return;
+  LV.splice(parseInt(b.getAttribute("data-rm"),10),1);renderLv();later();
+});
+$("bAddLv").onclick=function(){
+  if(LV.length>=K.MAXLV)return;
+  var l=LV[LV.length-1]||{speed:5,goal:8,cones:30};
+  LV.push({speed:Math.min(10,l.speed+1),goal:l.goal,cones:Math.min(60,l.cones+5)});renderLv();later();
+};
+
 /* ===== الواجهة <-> الإعدادات ===== */
 function readUI(){
   var p=$("gpreset").value,w,h;
   if(p==="custom"){w=$("gw").value;h=$("gh").value}else{var a=p.split("x");w=a[0];h=a[1]}
-  return normCfg({name:$("gname").value,w:w,h:h,speed:$("gspeed").value,sound:$("gsound").checked,mode:$("gmode").value,car:$("gcar").value,goal:$("ggoal").value,duration:$("gdur").value},$("tpl").value);
+  return normCfg({name:$("gname").value,w:w,h:h,speed:$("gspeed").value,sound:$("gsound").checked,mode:$("gmode").value,car:$("gcar").value,goal:$("ggoal").value,duration:$("gdur").value,levels:LV},$("tpl").value);
 }
 function writeUI(c){
   $("tpl").value=c.template;$("gname").value=c.name;$("gmode").value=c.mode;$("gcar").value=c.car;
-  $("ggoal").value=c.goal;$("gdur").value=c.duration;$("gspeed").value=c.speed;$("gsound").checked=c.sound;
+  $("ggoal").value=c.goal;$("gdur").value=c.duration;LV=(c.levels||K.defaultLevels()).map(function(l){return{speed:l.speed,goal:l.goal,cones:l.cones}});renderLv();$("gspeed").value=c.speed;$("gsound").checked=c.sound;
   var key=c.w+"x"+c.h,pre=$("gpreset"),has=false;
   for(var i=0;i<pre.options.length;i++)if(pre.options[i].value===key)has=true;
   pre.value=has?key:"custom";$("gw").value=c.w;$("gh").value=c.h;
@@ -190,6 +225,7 @@ function syncRows(){
   $("customDim").style.display=$("gpreset").value==="custom"?"":"none";
   $("goalRow").style.display=c.mode==="stars"?"":"none";
   $("durRow").style.display=c.mode==="time"?"":"none";
+  $("lvRow").style.display=c.mode==="levels"?"":"none";
   $("gspeedV").textContent=c.speed;
 }
 
@@ -323,9 +359,9 @@ $("gspeed").addEventListener("input",later);
 /* ===== النشر والإصدارات والإحصاءات ===== */
 var curMeta=null,versions=[];
 var VIS={private:"غير منشورة (خاصة)",public:"منشورة للعموم لكل من يملك الرابط",members:"منشورة لأعضاء المنصة فقط"};
-var LBL={name:"الاسم",w:"العرض",h:"الارتفاع",speed:"السرعة",sound:"الأصوات",mode:"وضع اللعب",car:"السيارة",goal:"عدد النجوم",duration:"المدة (ثانية)"};
-var VAL={mode:{free:"حر",stars:"تحدي النجوم",time:"ضد الوقت"},car:{red:"حمراء",blue:"زرقاء",yellow:"تاكسي أصفر",green:"خضراء"},sound:{"true":"مفعّلة","false":"مكتومة"}};
-function fv(k,v){return VAL[k]&&VAL[k][String(v)]!==undefined?VAL[k][String(v)]:String(v)}
+var LBL={levels:"المراحل",name:"الاسم",w:"العرض",h:"الارتفاع",speed:"السرعة",sound:"الأصوات",mode:"وضع اللعب",car:"السيارة",goal:"عدد النجوم",duration:"المدة (ثانية)"};
+var VAL={mode:{free:"حر",stars:"تحدي النجوم",time:"ضد الوقت",levels:"مراحل"},car:{red:"حمراء",blue:"زرقاء",yellow:"تاكسي أصفر",green:"خضراء"},sound:{"true":"مفعّلة","false":"مكتومة"}};
+function fv(k,v){if(Array.isArray(v))return v.map(function(l){return l.speed+"/"+l.goal+"/"+l.cones}).join(" | ")+" (سرعة/نجوم/عوائق)";if(v===undefined)return "—";return VAL[k]&&VAL[k][String(v)]!==undefined?VAL[k][String(v)]:String(v)}
 function playUrl(slug){return location.href.split("#")[0].split("?")[0].replace(/[^\/]*$/,"")+"play.html?g="+slug}
 function showPanels(on){["pubPanel","verPanel","statPanel"].forEach(function(i){$(i).classList.toggle("hidden",!on)})}
 function vcfg(v){return normCfg(Object.assign({},v.config,{name:v.name}),v.template)}
@@ -426,7 +462,7 @@ $("vlist").onclick=function(ev){
     msg("vmsg","تم استرجاع الإصدار "+v.version+" كمسودة. اضغط «حفظ المشروع» لتثبيتها؛ النسخة المنشورة لم تتغيّر.","ok");
   }else if(a==="diff"){
     var o=vcfg(v),n=readUI(),lines=[];
-    Object.keys(LBL).forEach(function(k){if(String(o[k])!==String(n[k]))lines.push(LBL[k]+": "+fv(k,o[k])+"  ←  "+fv(k,n[k]))});
+    Object.keys(LBL).forEach(function(k){if(JSON.stringify(o[k])!==JSON.stringify(n[k]))lines.push(LBL[k]+": "+fv(k,o[k])+"  ←  "+fv(k,n[k]))});
     $("diffBox").textContent="مقارنة الإصدار "+v.version+" (يمين) بالمسودة الحالية (يسار):\n"+(lines.length?lines.join("\n"):"لا فروق.");
     $("diffBox").classList.remove("hidden");
   }else if(a==="vdel"){
