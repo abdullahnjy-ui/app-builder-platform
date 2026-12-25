@@ -39,6 +39,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .stage{display:flex;justify-content:center}
 .fwrap{width:100%;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#000}
 .fwrap iframe{display:block;width:100%;border:0;background:#000}
+.plist{list-style:none;margin:0;padding:0}.plist li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.plist li:last-child{border:0}.plist .acts{display:flex;gap:6px;flex:none}.plist .cur{color:var(--accent)}.plist .del{color:var(--err);border-color:var(--err)}
 .errbar{margin:10px 0 0;padding:10px 12px;border:1px solid var(--err);border-radius:10px;color:var(--err);font-size:.9rem}
 </style>
 </head>
@@ -56,15 +57,24 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 </section>
 
 <main id="app" class="hidden">
-<h1>بناء تطبيقات الألعاب <small style="color:var(--muted);font-size:.6em">(نسخة تجريبية أولى)</small></h1>
-<p class="lead">اختر قالباً، عدّل الإعدادات، وشاهد اللعبة تعمل فوراً. يمكنك تنزيلها ملفاً واحداً يعمل في أي متصفح.</p>
+<h1>بناء تطبيقات الألعاب <small style="color:var(--muted);font-size:.6em">(الدفعة الثانية)</small></h1>
+<p class="lead">اختر قالباً، عدّل الإعدادات، واحفظ مشروعك في حسابك لتعود إليه لاحقاً. يمكنك تصدير اللعبة ملفاً مستقلاً يعمل في أي متصفح.</p>
 <div class="grid">
+  <div>
   <section class="panel" aria-label="إعدادات اللعبة">
     <h2>إعدادات اللعبة</h2>
     <label for="tpl">القالب</label>
-    <select id="tpl"><option value="city">سائق المدينة الصغيرة (قيادة للأطفال، 2D)</option></select>
+    <select id="tpl"></select>
     <label for="gname">اسم اللعبة</label>
-    <input type="text" id="gname" maxlength="40" value="سائق المدينة الصغيرة" autocomplete="off">
+    <input type="text" id="gname" maxlength="40" autocomplete="off">
+    <div class="two">
+      <div><label for="gmode">وضع اللعب</label>
+      <select id="gmode"><option value="free">حر (بلا نهاية)</option><option value="stars">تحدي النجوم</option><option value="time">ضد الوقت</option></select></div>
+      <div><label for="gcar">السيارة</label>
+      <select id="gcar"><option value="red">حمراء</option><option value="blue">زرقاء</option><option value="yellow">تاكسي أصفر</option><option value="green">خضراء</option></select></div>
+    </div>
+    <div id="goalRow"><label for="ggoal">عدد النجوم المطلوب</label><input type="number" id="ggoal" min="5" max="100" step="1"></div>
+    <div id="durRow"><label for="gdur">مدة اللعبة بالثواني</label><input type="number" id="gdur" min="15" max="180" step="5"></div>
     <label for="gpreset">الأبعاد</label>
     <select id="gpreset">
       <option value="360x640">عمودي — 360 × 640 (جوال)</option>
@@ -73,27 +83,41 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
       <option value="custom">مخصص…</option>
     </select>
     <div class="two" id="customDim">
-      <div><label for="gw">العرض</label><input type="number" id="gw" min="240" max="1000" step="10" value="360"></div>
-      <div><label for="gh">الارتفاع</label><input type="number" id="gh" min="240" max="1000" step="10" value="640"></div>
+      <div><label for="gw">العرض</label><input type="number" id="gw" min="240" max="1000" step="10"></div>
+      <div><label for="gh">الارتفاع</label><input type="number" id="gh" min="240" max="1000" step="10"></div>
     </div>
     <label for="gspeed">السرعة: <span class="val" id="gspeedV">5</span></label>
     <input type="range" id="gspeed" min="1" max="10" step="1" value="5">
-    <label class="chk"><input type="checkbox" id="gsound" checked> تفعيل الأصوات</label>
-    <p class="hint">التحكم: الأسهم أو A / D في الكمبيوتر، والسحب بالإصبع في الجوال. اضغط داخل اللعبة أولاً لتفعيل لوحة المفاتيح.</p>
+    <label class="chk"><input type="checkbox" id="gsound"> تفعيل الأصوات</label>
+    <p class="hint">التحكم: الأسهم أو A / D، أو السحب بالإصبع، أو الضغط على أزرار ◀ ▶ أسفل اللعبة. اضغط داخل اللعبة أولاً لتفعيل لوحة المفاتيح.</p>
   </section>
 
+  <section class="panel" aria-label="مشاريعي" style="margin-top:18px">
+    <h2>مشاريعي المحفوظة</h2>
+    <ul class="plist" id="plist"><li><small>جارٍ التحميل…</small></li></ul>
+    <p class="msg" id="pmsg" role="status"></p>
+  </section>
+  </div>
+
   <section class="panel" aria-label="المعاينة">
-    <h2>المعاينة الفورية</h2>
+    <h2>المعاينة الفورية <small id="pstate" style="color:var(--muted);font-weight:400"></small></h2>
     <div class="btns">
       <button class="btn" id="bPlay" type="button" disabled>▶ تشغيل</button>
       <button class="btn sec" id="bPause" type="button" disabled>⏸ إيقاف مؤقت</button>
       <button class="btn sec" id="bRestart" type="button" disabled>↻ إعادة تشغيل</button>
-      <button class="btn sec" id="bDownload" type="button">⬇ تنزيل اللعبة</button>
     </div>
     <div class="stage"><div class="fwrap" id="fwrap"></div></div>
     <div class="errbar hidden" id="errbar" role="alert"></div>
+    <div class="btns" style="margin-top:14px">
+      <button class="btn" id="bSave" type="button">💾 حفظ المشروع</button>
+      <button class="btn sec" id="bNew" type="button">＋ مشروع جديد</button>
+      <button class="btn sec" id="bExport" type="button">⬇ تنزيل اللعبة (HTML)</button>
+      <button class="btn sec" id="bJson" type="button">⬇ تصدير المشروع (JSON)</button>
+      <button class="btn sec" id="bImport" type="button">⬆ استيراد مشروع</button>
+      <input type="file" id="fImport" accept=".json,application/json" hidden>
+    </div>
     <p class="msg" id="msg" role="status"></p>
-    <p class="hint">اللعبة تعمل داخل إطار معزول؛ لو حدث فيها خطأ تظهر الرسالة هنا دون أن تتأثر المنصة. اللعبة لا تُحفظ في حسابك في هذه النسخة، فنزّلها إن أردت الاحتفاظ بها.</p>
+    <p class="hint">اللعبة تعمل داخل إطار معزول ولا تستطيع الاتصال بأي موقع أو تحميل سكربتات خارجية؛ لو حدث فيها خطأ تظهر الرسالة هنا دون أن تتأثر المنصة. مشاريعك خاصة بحسابك فقط ولا يراها غيرك.</p>
   </section>
 </div>
 </main>
@@ -104,8 +128,8 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 function gameMain(cfg){
   var W=cfg.w,H=cfg.h;
   function post(m){try{if(window.parent&&window.parent!==window)window.parent.postMessage(m,"*")}catch(e){}}
+  var paused=false,broken=false,over=false,won=false;
   function fail(m){post({__game:1,type:"error",msg:String(m)});paused=true;broken=true;try{draw()}catch(e){}}
-  var paused=false,broken=false;
   window.addEventListener("error",function(e){fail(e.message||"خطأ غير معروف")});
   window.addEventListener("unhandledrejection",function(e){fail((e.reason&&e.reason.message)||e.reason||"خطأ غير معروف")});
 
@@ -116,7 +140,6 @@ function gameMain(cfg){
   function fit(){var s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=Math.floor(W*s)+"px";cv.style.height=Math.floor(H*s)+"px";cv.style.touchAction="none";cv.style.outline="none"}
   window.addEventListener("resize",fit);fit();
 
-  /* صوت */
   var ac=null;
   function beep(f,d,type,vol){
     if(!cfg.sound)return;
@@ -131,17 +154,19 @@ function gameMain(cfg){
     }catch(e){}
   }
 
-  /* حالة اللعبة */
+  var CARS={red:"#d62828",blue:"#1d6fd1",yellow:"#f2b705",green:"#2a9d4a"};
+  var carColor=CARS[cfg.car]||CARS.red,isTaxi=cfg.car==="yellow";
+  var mode=cfg.mode||"free",goal=cfg.goal||20,duration=cfg.duration||60;
   var roadL=W*0.2,roadR=W*0.8,roadW=roadR-roadL;
   var carW=Math.max(28,Math.round(W*0.1)),carH=Math.round(carW*1.8);
-  var car,items,scroll,score,level,bump,spawnT,shake,keys={},target=null,last=0;
+  var car,items,scroll,score,level,bump,spawnT,shake,keys={},target=null,last=0,tkey=0,timeLeft,hits;
   function reset(){
-    car={x:W/2,y:H*0.78,tilt:0};items=[];scroll=0;score=0;level=0;bump=0;spawnT=0.5;shake=0;target=null;
+    car={x:W/2,y:H*0.78,tilt:0,kick:0};items=[];scroll=0;score=0;level=0;bump=0;spawnT=0.5;shake=0;target=null;tkey=0;
+    timeLeft=duration;over=false;won=false;hits=0;
   }
   reset();
   function baseSpeed(){return(60+cfg.speed*40)*(H/600)*(1+0.08*level)}
 
-  /* مدخلات */
   window.addEventListener("keydown",function(e){
     var k=e.key;
     if(k==="ArrowLeft"||k==="a"||k==="A"){keys.l=1;e.preventDefault()}
@@ -154,31 +179,41 @@ function gameMain(cfg){
     if(k==="ArrowLeft"||k==="a"||k==="A")keys.l=0;
     if(k==="ArrowRight"||k==="d"||k==="D")keys.r=0;
   });
-  function px(e){var r=cv.getBoundingClientRect();return(e.clientX-r.left)*(W/r.width)}
-  cv.addEventListener("pointerdown",function(e){cv.focus();target=px(e);if(ac&&ac.state==="suspended")ac.resume()});
-  cv.addEventListener("pointermove",function(e){if(e.buttons||e.pointerType==="touch")target=px(e)});
-  cv.addEventListener("pointerup",function(){target=null});
-  cv.addEventListener("pointercancel",function(){target=null});
+  function pxy(e){var r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(W/r.width),y:(e.clientY-r.top)*(H/r.height)}}
+  cv.addEventListener("pointerdown",function(e){
+    cv.focus();var p=pxy(e);
+    if(p.y>H*0.86){tkey=p.x<W/2?-1:1;target=null}else{tkey=0;target=p.x}
+    if(ac&&ac.state==="suspended")ac.resume();
+  });
+  cv.addEventListener("pointermove",function(e){
+    if(!(e.buttons||e.pointerType==="touch"))return;
+    var p=pxy(e);if(p.y>H*0.86){tkey=p.x<W/2?-1:1;target=null}else{tkey=0;target=p.x}
+  });
+  function up(){target=null;tkey=0}
+  cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
 
-  /* رسائل المنصة */
   window.addEventListener("message",function(e){
     var d=e.data;if(!d||d.__game!==1||broken&&d.cmd!=="restart")return;
-    if(d.cmd==="play"){paused=false;last=0}
+    if(d.cmd==="play"){if(over){reset()}paused=false;last=0}
     else if(d.cmd==="pause"){paused=true}
     else if(d.cmd==="restart"){broken=false;reset();paused=false;last=0}
-    post({__game:1,type:"state",playing:!paused});
+    post({__game:1,type:"state",playing:!paused&&!over});
   });
 
-  /* تحديث */
+  function finish(w){over=true;won=w;beep(w?990:330,0.5,"triangle");post({__game:1,type:"state",playing:false})}
+
   function update(dt){
     var sp=baseSpeed()*(bump>0?0.4:1);
     scroll+=sp*dt;
-    var cs=W*0.7,dir=(keys.r?1:0)-(keys.l?1:0),old=car.x;
+    var cs=W*0.7,dir=(keys.r?1:0)-(keys.l?1:0)+tkey,old=car.x;
+    dir=Math.max(-1,Math.min(1,dir));
     if(dir)car.x+=dir*cs*dt;
     else if(target!==null){var dx=target-car.x,st=cs*dt;car.x+=Math.max(-st,Math.min(st,dx))}
+    if(car.kick){car.x+=car.kick*dt;car.kick*=Math.max(0,1-4*dt);if(Math.abs(car.kick)<5)car.kick=0}
     car.x=Math.max(roadL+carW/2+4,Math.min(roadR-carW/2-4,car.x));
     car.tilt=Math.max(-0.25,Math.min(0.25,(car.x-old)/(cs*dt+0.0001)*0.25));
     if(bump>0)bump-=dt;if(shake>0)shake-=dt;
+    if(mode==="time"){timeLeft-=dt;if(timeLeft<=0){timeLeft=0;finish(true);return}}
     spawnT-=dt;
     if(spawnT<=0){
       spawnT=(0.55+Math.random()*0.5)*(260/(160+sp));
@@ -190,20 +225,27 @@ function gameMain(cfg){
       if(it.y>H+40){items.splice(i,1);continue}
       var ddx=Math.abs(it.x-car.x),ddy=Math.abs(it.y-car.y);
       if(ddx<carW/2+12&&ddy<carH/2+12){
-        if(it.t==="s"){score++;if(score%10===0){level++;beep(880,0.25,"triangle")}else beep(660,0.12,"sine");items.splice(i,1)}
-        else if(bump<=0){bump=0.7;shake=0.25;beep(140,0.25,"sawtooth",0.1);items.splice(i,1)}
+        if(it.t==="s"){
+          score++;
+          if(score%10===0){level++;beep(880,0.25,"triangle")}else beep(660,0.12,"sine");
+          items.splice(i,1);
+          if(mode==="stars"&&score>=goal){finish(true);return}
+        }else if(bump<=0){
+          bump=0.7;shake=0.25;hits++;
+          car.kick=(car.x<it.x?-1:1)*W*0.9;
+          beep(140,0.25,"sawtooth",0.1);items.splice(i,1);
+        }
       }
     }
   }
 
-  /* رسم */
   var PAL=["#e76f51","#f4a261","#e9c46a","#2a9d8f","#8ecae6","#b392ac"];
   function hash(r,s){var v=Math.sin(r*12.9898+s*78.233)*43758.5453;return v-Math.floor(v)}
+  var FONT="Tahoma, Arial, sans-serif";
   function draw(){
     ctx.save();
     if(shake>0)ctx.translate((Math.random()-0.5)*6,(Math.random()-0.5)*6);
     ctx.fillStyle="#2f8f4e";ctx.fillRect(-10,-10,W+20,H+20);
-    /* بيوت جانبية */
     var slotH=Math.max(60,H/5),r0=Math.floor((scroll-H)/slotH)-1,r1=Math.ceil(scroll/slotH)+1;
     for(var r=r0;r<=r1;r++){
       var y=scroll-r*slotH;
@@ -215,13 +257,11 @@ function gameMain(cfg){
         ctx.fillStyle="#fff8";ctx.fillRect(bx+bw*0.2,by+bh*0.5,bw*0.2,bh*0.25);ctx.fillRect(bx+bw*0.6,by+bh*0.5,bw*0.2,bh*0.25);
       }
     }
-    /* الطريق */
     ctx.fillStyle="#3a4350";ctx.fillRect(roadL,-10,roadW,H+20);
     ctx.fillStyle="#fff";ctx.fillRect(roadL,-10,4,H+20);ctx.fillRect(roadR-4,-10,4,H+20);
     ctx.fillStyle="#ffffffcc";
     var dash=H/10,off=scroll%(dash*2);
     for(var l=1;l<=2;l++){var lx=roadL+roadW*l/3-2;for(var yy=-dash*2+off;yy<H+dash;yy+=dash*2)ctx.fillRect(lx,yy,4,dash)}
-    /* العناصر */
     for(var i=0;i<items.length;i++){
       var it=items[i];
       if(it.t==="s"){
@@ -233,24 +273,30 @@ function gameMain(cfg){
         ctx.fillStyle="#fff";ctx.fillRect(it.x-8,it.y+2,16,4);
       }
     }
-    /* السيارة */
     ctx.save();ctx.translate(car.x,car.y);ctx.rotate(car.tilt);
     if(bump>0&&Math.floor(bump*12)%2)ctx.globalAlpha=0.5;
     ctx.fillStyle="#111";ctx.fillRect(-carW/2-3,-carH*0.32,5,carH*0.22);ctx.fillRect(carW/2-2,-carH*0.32,5,carH*0.22);ctx.fillRect(-carW/2-3,carH*0.15,5,carH*0.22);ctx.fillRect(carW/2-2,carH*0.15,5,carH*0.22);
-    ctx.fillStyle="#d62828";ctx.fillRect(-carW/2,-carH/2,carW,carH);
+    ctx.fillStyle=carColor;ctx.fillRect(-carW/2,-carH/2,carW,carH);
     ctx.fillStyle="#9ad1f5";ctx.fillRect(-carW/2+4,-carH*0.28,carW-8,carH*0.22);
     ctx.fillStyle="#fff";ctx.fillRect(-carW/2+3,-carH/2+2,carW*0.22,5);ctx.fillRect(carW/2-3-carW*0.22,-carH/2+2,carW*0.22,5);
+    if(isTaxi){ctx.fillStyle="#111";ctx.fillRect(-carW*0.2,carH*0.02,carW*0.4,carH*0.12)}
     ctx.restore();
     ctx.restore();
+    /* أزرار اللمس */
+    ctx.fillStyle="#ffffff26";ctx.fillRect(8,H*0.9,W/2-12,H*0.08);ctx.fillRect(W/2+4,H*0.9,W/2-12,H*0.08);
+    ctx.fillStyle="#ffffffaa";ctx.font="bold 20px "+FONT;ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("◀",W/4,H*0.94);ctx.fillText("▶",W*3/4,H*0.94);
     /* الواجهة */
     ctx.fillStyle="#000a";ctx.fillRect(0,0,W,34);
-    ctx.fillStyle="#fff";ctx.font="bold 16px Tahoma, Arial, sans-serif";ctx.textBaseline="middle";
-    ctx.textAlign="right";ctx.fillText("⭐ "+score,W-10,17);
-    ctx.textAlign="left";ctx.fillText(cfg.name,10,17);
-    if(paused){
+    ctx.fillStyle="#fff";ctx.font="bold 16px "+FONT;ctx.textBaseline="middle";
+    ctx.textAlign="right";ctx.fillText("⭐ "+score+(mode==="stars"?" / "+goal:""),W-10,17);
+    ctx.textAlign="left";ctx.fillText(mode==="time"?("⏱ "+Math.ceil(timeLeft)):cfg.name,10,17);
+    if(mode==="time"){ctx.textAlign="center";ctx.font="14px "+FONT;ctx.fillText(cfg.name,W/2,17)}
+    if(paused||over){
       ctx.fillStyle="#000b";ctx.fillRect(0,0,W,H);
-      ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 22px Tahoma, Arial, sans-serif";
-      ctx.fillText(broken?"حدث خطأ في اللعبة":"متوقفة مؤقتاً",W/2,H/2);
+      ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 22px "+FONT;
+      ctx.fillText(broken?"حدث خطأ في اللعبة":over?(won?"أحسنت! 🎉":"انتهى الوقت"):"متوقفة مؤقتاً",W/2,H/2-14);
+      if(over){ctx.font="16px "+FONT;ctx.fillText("النجوم: "+score,W/2,H/2+16);ctx.fillText("اضغط «إعادة تشغيل» للعب مرة أخرى",W/2,H/2+42)}
     }
   }
 
@@ -258,7 +304,7 @@ function gameMain(cfg){
     try{
       if(!last)last=t;
       var dt=Math.min(0.05,(t-last)/1000);last=t;
-      if(!paused&&!broken)update(dt);
+      if(!paused&&!broken&&!over)update(dt);
       draw();
     }catch(e){fail(e&&e.message||e);return}
     requestAnimationFrame(loop);
@@ -273,63 +319,86 @@ function gameMain(cfg){
 (function(){
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function clamp(v,a,b){v=parseInt(v,10);if(isNaN(v))v=a;return Math.max(a,Math.min(b,v))}
+function clamp(v,a,b,d){v=parseInt(v,10);if(isNaN(v))v=d;return Math.max(a,Math.min(b,v))}
+function pick(v,list,d){return list.indexOf(v)>=0?v:d}
 
-/* المصادقة: نفس جلسة المنصة (قراءة فقط، دون أي تعديل) */
-var sb=null;
+/* ===== سجل القوالب: لإضافة قالب جديد أضف عنصراً هنا ومحرّكاً له ===== */
+var TEMPLATES={
+  city:{label:"سائق المدينة الصغيرة (قيادة للأطفال، 2D)",engine:gameMain,
+    defaults:{w:360,h:640,speed:5,sound:true,name:"سائق المدينة الصغيرة",mode:"free",car:"red",goal:20,duration:60}}
+};
+var MODES=["free","stars","time"],CARS=["red","blue","yellow","green"];
+
+/* تطبيع الإعدادات: يُستعمل عند القراءة من الواجهة أو الاستيراد أو قاعدة البيانات (متوافق مع المشاريع القديمة) */
+function normCfg(o,tpl){
+  o=(o&&typeof o==="object")?o:{};
+  var id=TEMPLATES[tpl]?tpl:"city",d=TEMPLATES[id].defaults;
+  var name=String(o.name==null?d.name:o.name).replace(/[\u0000-\u001f]/g,"").trim().slice(0,40)||d.name;
+  return{template:id,name:name,w:clamp(o.w,240,1000,d.w),h:clamp(o.h,240,1000,d.h),speed:clamp(o.speed,1,10,d.speed),
+    sound:o.sound===undefined?d.sound:!!o.sound,mode:pick(o.mode,MODES,d.mode),car:pick(o.car,CARS,d.car),
+    goal:clamp(o.goal,5,100,d.goal),duration:clamp(o.duration,15,180,d.duration)};
+}
+function cfgBody(c){var b={};for(var k in c){if(k!=="template")b[k]=c[k]}return b}
+
+/* ===== الدخول: نفس جلسة المنصة ===== */
+var sb=null,user=null;
 try{sb=window.supabase.createClient("https://tlcpbqdqngosrcxjmlff.supabase.co","sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg")}catch(e){}
 function gate(open,text){
   $("gate").classList.toggle("hidden",open);
   $("app").classList.toggle("hidden",!open);
   if(text)$("gateMsg").textContent=text;
 }
-if(!sb){gate(false,"تعذّر تحميل نظام الدخول. أعد تحميل الصفحة.")}
-else{
-  sb.auth.getSession().then(function(x){
-    var s=x&&x.data&&x.data.session;
-    if(!s){gate(false);return}
-    $("email").textContent=(s.user&&s.user.email)||"";
-    gate(true);build();
-  }).catch(function(){gate(false,"تعذّر التحقق من الدخول. أعد المحاولة.")});
-}
+function msg(id,t,k){var e=$(id);e.textContent=t||"";e.className="msg "+(k||"")}
 
-/* الإعدادات */
-function cfg(){
+/* ===== الواجهة <-> الإعدادات ===== */
+function readUI(){
   var p=$("gpreset").value,w,h;
-  if(p==="custom"){w=clamp($("gw").value,240,1000);h=clamp($("gh").value,240,1000)}
-  else{var a=p.split("x");w=+a[0];h=+a[1]}
-  return{w:w,h:h,speed:clamp($("gspeed").value,1,10),sound:$("gsound").checked,name:($("gname").value.trim()||"لعبتي").slice(0,40)};
+  if(p==="custom"){w=$("gw").value;h=$("gh").value}else{var a=p.split("x");w=a[0];h=a[1]}
+  return normCfg({name:$("gname").value,w:w,h:h,speed:$("gspeed").value,sound:$("gsound").checked,mode:$("gmode").value,car:$("gcar").value,goal:$("ggoal").value,duration:$("gdur").value},$("tpl").value);
 }
-function gameDoc(c,standalone){
-  var js=JSON.stringify(c).replace(/</g,"\\u003c");
-  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>'+esc(c.name)+'</title></head><body><script>('+gameMain.toString()+')('+js+');<\/script></body></html>';
+function writeUI(c){
+  $("tpl").value=c.template;$("gname").value=c.name;$("gmode").value=c.mode;$("gcar").value=c.car;
+  $("ggoal").value=c.goal;$("gdur").value=c.duration;$("gspeed").value=c.speed;$("gsound").checked=c.sound;
+  var key=c.w+"x"+c.h,pre=$("gpreset"),has=false;
+  for(var i=0;i<pre.options.length;i++)if(pre.options[i].value===key)has=true;
+  pre.value=has?key:"custom";$("gw").value=c.w;$("gh").value=c.h;
+}
+function syncRows(){
+  var c=readUI();
+  $("customDim").style.display=$("gpreset").value==="custom"?"":"none";
+  $("goalRow").style.display=c.mode==="stars"?"":"none";
+  $("durRow").style.display=c.mode==="time"?"":"none";
+  $("gspeedV").textContent=c.speed;
 }
 
-/* المعاينة */
-var frame=null,tmr=null,ready=false;
+/* ===== وثيقة اللعبة (للمعاينة والتصدير) ===== */
+var CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:";
+function gameDoc(c){
+  var eng=TEMPLATES[c.template].engine;
+  var js=JSON.stringify(cfgBody(c)).replace(/</g,"\\u003c");
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>'+esc(c.name)+'</title></head><body><script>('+eng.toString()+')('+js+');<\/script></body></html>';
+}
+
+/* ===== المعاينة ===== */
+var frame=null,tmr=null,dirty=false,curId=null;
 function setBtns(on){["bPlay","bPause","bRestart"].forEach(function(i){$(i).disabled=!on})}
 function build(){
-  var c=cfg();
-  $("errbar").classList.add("hidden");$("msg").textContent="";
-  $("customDim").style.display=$("gpreset").value==="custom"?"":"none";
-  $("gspeedV").textContent=c.speed;
+  var c=readUI();syncRows();
+  $("errbar").classList.add("hidden");
   var wrap=$("fwrap");wrap.innerHTML="";
   wrap.style.maxWidth="min("+c.w+"px, calc(70vh * "+(c.w/c.h).toFixed(4)+"))";
   var f=document.createElement("iframe");
   f.setAttribute("sandbox","allow-scripts");f.setAttribute("allow","autoplay");f.title="معاينة اللعبة";
   f.style.aspectRatio=c.w+" / "+c.h;
   f.srcdoc=gameDoc(c);
-  ready=false;setBtns(false);frame=f;wrap.appendChild(f);
+  setBtns(false);frame=f;wrap.appendChild(f);
   f.addEventListener("load",function(){try{f.focus()}catch(e){}});
 }
-function ctl(cmd){
-  if(!frame||!frame.contentWindow)return;
-  frame.contentWindow.postMessage({__game:1,cmd:cmd},"*");
-}
+function ctl(cmd){if(frame&&frame.contentWindow)frame.contentWindow.postMessage({__game:1,cmd:cmd},"*")}
 window.addEventListener("message",function(e){
   if(!frame||e.source!==frame.contentWindow)return;
   var d=e.data;if(!d||d.__game!==1)return;
-  if(d.type==="ready"){ready=true;setBtns(true);$("bPlay").disabled=true}
+  if(d.type==="ready"){setBtns(true);$("bPlay").disabled=true}
   else if(d.type==="state"){$("bPlay").disabled=!!d.playing;$("bPause").disabled=!d.playing;if(d.playing)$("errbar").classList.add("hidden")}
   else if(d.type==="error"){$("errbar").textContent="حدث خطأ داخل اللعبة: "+String(d.msg).slice(0,200)+" — اضغط «إعادة تشغيل».";$("errbar").classList.remove("hidden");$("bPlay").disabled=true;$("bPause").disabled=true;$("bRestart").disabled=false}
 });
@@ -337,21 +406,120 @@ $("bPlay").onclick=function(){ctl("play")};
 $("bPause").onclick=function(){ctl("pause")};
 $("bRestart").onclick=function(){$("errbar").classList.add("hidden");ctl("restart")};
 
-/* تنزيل */
-$("bDownload").onclick=function(){
-  var c=cfg(),blob=new Blob([gameDoc(c,true)],{type:"text/html;charset=utf-8"});
-  var a=document.createElement("a"),nm=c.name.replace(/[^\w\u0600-\u06FF \-]/g,"").trim()||"game";
-  a.href=URL.createObjectURL(blob);a.download=nm+".html";document.body.appendChild(a);a.click();
+/* ===== حالة المشروع ===== */
+function setState(){
+  $("pstate").textContent=curId?(dirty?"— مشروع محفوظ (فيه تعديلات غير محفوظة)":"— مشروع محفوظ"):(dirty?"— مشروع جديد (غير محفوظ)":"— مشروع جديد");
+}
+function setDirty(v){dirty=v;setState()}
+function setHash(id){try{history.replaceState(null,"",id?"#p="+id:location.pathname+location.search)}catch(e){}}
+function confirmLeave(){return !dirty||window.confirm("لديك تعديلات غير محفوظة ستضيع. هل تريد المتابعة؟")}
+function download(name,text,type){
+  var blob=new Blob([text],{type:type}),a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
-  $("msg").textContent="تم تنزيل اللعبة ملفاً واحداً.";$("msg").className="msg ok";
+}
+function fname(c,ext){return (c.name.replace(/[^\w\u0600-\u06FF \-]/g,"").trim()||"game")+ext}
+
+/* ===== قاعدة البيانات (محمية بسياسات RLS: كل مستخدم يرى مشاريعه فقط) ===== */
+function dbErr(e){
+  var m=(e&&e.message)||"";
+  if(e&&(e.code==="42P01"||e.code==="PGRST205"||/game_projects/.test(m)&&/not exist|schema cache|find the table/i.test(m)))return "حفظ المشاريع غير مفعّل بعد: شغّل ملف game-projects.sql في Supabase.";
+  if(e&&e.code==="PGRST116")return "المشروع غير موجود أو لا تملك صلاحية تعديله.";
+  return m||"تعذّر تنفيذ العملية.";
+}
+function loadList(){
+  if(!sb)return;
+  sb.from("game_projects").select("id,name,updated_at").order("updated_at",{ascending:false}).then(function(r){
+    var ul=$("plist");
+    if(r.error){ul.innerHTML="";msg("pmsg",dbErr(r.error),"err");return}
+    msg("pmsg","");
+    if(!r.data||!r.data.length){ul.innerHTML="<li><small>لا توجد مشاريع محفوظة بعد.</small></li>";return}
+    ul.innerHTML=r.data.map(function(p){
+      var d="";try{d=new Date(p.updated_at).toLocaleDateString("ar")}catch(e){}
+      return '<li><span class="'+(p.id===curId?"cur":"")+'">'+esc(p.name)+' <small style="color:var(--muted)">'+esc(d)+'</small></span><span class="acts"><button class="link" type="button" data-a="open" data-id="'+esc(p.id)+'">فتح</button><button class="link del" type="button" data-a="del" data-id="'+esc(p.id)+'">حذف</button></span></li>';
+    }).join("");
+  });
+}
+function save(){
+  if(!sb)return;
+  var c=readUI(),payload={name:c.name,template:c.template,config:cfgBody(c)};
+  $("bSave").disabled=true;msg("msg","جارٍ الحفظ…");
+  var q=curId?sb.from("game_projects").update(payload).eq("id",curId).select("id").single():sb.from("game_projects").insert(payload).select("id").single();
+  q.then(function(r){
+    $("bSave").disabled=false;
+    if(r.error){msg("msg",dbErr(r.error),"err");return}
+    curId=r.data.id;setHash(curId);setDirty(false);msg("msg","تم حفظ المشروع في حسابك.","ok");loadList();
+  });
+}
+function openProject(id){
+  if(!sb||!confirmLeave())return;
+  msg("msg","جارٍ فتح المشروع…");
+  sb.from("game_projects").select("id,name,template,config").eq("id",id).maybeSingle().then(function(r){
+    if(r.error){msg("msg",dbErr(r.error),"err");return}
+    if(!r.data){msg("msg","المشروع غير موجود أو لا تملك صلاحية الوصول إليه.","err");return}
+    var c=normCfg(Object.assign({},r.data.config,{name:r.data.name}),r.data.template);
+    curId=r.data.id;writeUI(c);setHash(curId);build();setDirty(false);msg("msg","تم فتح «"+c.name+"».","ok");loadList();
+  });
+}
+function delProject(id){
+  if(!window.confirm("حذف هذا المشروع نهائياً؟ لا يمكن التراجع."))return;
+  sb.from("game_projects").delete().eq("id",id).select("id").then(function(r){
+    if(r.error){msg("pmsg",dbErr(r.error),"err");return}
+    if(!r.data||!r.data.length){msg("pmsg","تعذّر الحذف: المشروع غير موجود أو لا تملك صلاحية حذفه.","err");return}
+    if(id===curId){curId=null;setHash(null);setDirty(true)}
+    msg("pmsg","تم حذف المشروع.","ok");loadList();
+  });
+}
+$("plist").onclick=function(ev){var b=ev.target.closest("button[data-a]");if(!b)return;var id=b.getAttribute("data-id");if(b.getAttribute("data-a")==="open")openProject(id);else delProject(id)};
+$("bSave").onclick=save;
+$("bNew").onclick=function(){
+  if(!confirmLeave())return;
+  curId=null;setHash(null);writeUI(normCfg({},"city"));build();setDirty(false);msg("msg","مشروع جديد.","ok");loadList();
 };
 
-/* تغيّر الإعدادات يعيد بناء المعاينة بعد مهلة قصيرة */
-function later(){clearTimeout(tmr);tmr=setTimeout(build,350)}
-["gname","gw","gh"].forEach(function(i){$(i).addEventListener("input",later)});
-["gpreset","gsound","tpl"].forEach(function(i){$(i).addEventListener("change",build)});
-$("gspeed").addEventListener("input",function(){$("gspeedV").textContent=$("gspeed").value;later()});
-$("customDim").style.display="none";
+/* ===== التصدير والاستيراد (الإعدادات فقط؛ لا بيانات حساب ولا معرّفات) ===== */
+$("bExport").onclick=function(){var c=readUI();download(fname(c,".html"),gameDoc(c),"text/html;charset=utf-8");msg("msg","تم تنزيل اللعبة ملفاً واحداً يعمل وحده.","ok")};
+$("bJson").onclick=function(){
+  var c=readUI(),o={app:"game-builder",version:1,template:c.template,config:cfgBody(c)};
+  download(fname(c,".game.json"),JSON.stringify(o,null,2),"application/json;charset=utf-8");msg("msg","تم تصدير ملف المشروع.","ok");
+};
+$("bImport").onclick=function(){$("fImport").click()};
+$("fImport").onchange=function(){
+  var f=this.files&&this.files[0];this.value="";if(!f)return;
+  if(f.size>20000){msg("msg","الملف كبير وليس ملف مشروع صالحاً.","err");return}
+  var rd=new FileReader();
+  rd.onerror=function(){msg("msg","تعذّرت قراءة الملف.","err")};
+  rd.onload=function(){
+    var o;try{o=JSON.parse(String(rd.result))}catch(e){msg("msg","الملف ليس JSON صالحاً.","err");return}
+    if(!o||o.app!=="game-builder"||o.version!==1||!TEMPLATES[o.template]){msg("msg","هذا ليس ملف مشروع لعبة من هذه المنصة.","err");return}
+    if(!confirmLeave())return;
+    var c=normCfg(o.config,o.template);
+    curId=null;setHash(null);writeUI(c);build();setDirty(true);msg("msg","تم استيراد «"+c.name+"». احفظه ليبقى في حسابك.","ok");
+  };
+  rd.readAsText(f);
+};
+
+/* ===== أحداث الإعدادات ===== */
+function later(){setDirty(true);clearTimeout(tmr);tmr=setTimeout(build,350)}
+function now(){setDirty(true);build()}
+["gname","gw","gh","ggoal","gdur"].forEach(function(i){$(i).addEventListener("input",later)});
+["gpreset","gsound","tpl","gmode","gcar"].forEach(function(i){$(i).addEventListener("change",now)});
+$("gspeed").addEventListener("input",later);
+
+/* ===== الإقلاع ===== */
+Object.keys(TEMPLATES).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=TEMPLATES[k].label;$("tpl").appendChild(o)});
+writeUI(normCfg({},"city"));syncRows();setState();
+if(!sb){gate(false,"تعذّر تحميل نظام الدخول. أعد تحميل الصفحة.")}
+else{
+  sb.auth.getSession().then(function(x){
+    var s=x&&x.data&&x.data.session;
+    if(!s){gate(false);return}
+    user=s.user;$("email").textContent=(user&&user.email)||"";
+    gate(true);build();loadList();
+    var m=(location.hash||"").match(/^#p=([0-9a-f\-]{36})$/i);
+    if(m)openProject(m[1]);
+  }).catch(function(){gate(false,"تعذّر التحقق من الدخول. أعد المحاولة.")});
+}
 })();
 </script>
 </body>
