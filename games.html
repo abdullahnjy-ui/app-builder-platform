@@ -365,11 +365,11 @@ function refreshMeta(){
   ]).then(function(a){
     if(id!==curId)return;
     var p=a[0],v=a[1];
-    if(p.error||!p.data){showPanels(false);if(p.error)msg("pubMsg",dbErr(p.error),"err");return}
+    if(p.error||!p.data){showPanels(false);msg("pmsg","تعذّر تحميل النشر والإصدارات: "+(p.error?dbErr(p.error):"المشروع غير موجود"),"err");return}
     curMeta=p.data;versions=v.error?[]:(v.data||[]);
     showPanels(true);renderPub(curMeta);renderVers(curMeta);renderStats(a[2]);
-    if(v.error)msg("vmsg",dbErr(v.error),"err");
-  }).catch(function(e){showPanels(false);msg("pubMsg",dbErr(e),"err")});
+    if(v.error)msg("vmsg","تعذّر تحميل الإصدارات: "+dbErr(v.error),"err");
+  }).catch(function(e){showPanels(false);msg("pmsg","تعذّر تحميل النشر والإصدارات: "+dbErr(e),"err")});
 }
 function needSaved(id){
   if(!curId){msg(id,"احفظ المشروع أولاً.","err");return false}
