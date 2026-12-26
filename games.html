@@ -32,6 +32,10 @@ h2{font-size:1.05rem;margin:0 0 12px}
 .lead{color:var(--muted);margin:0 0 20px}
 .grid{display:grid;grid-template-columns:.85fr 1.15fr;gap:20px;align-items:start}
 @media(max-width:820px){.grid{grid-template-columns:1fr}}
+#qnav{position:sticky;top:0;z-index:5;display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:8px 0;margin:0 0 12px;background:var(--bg,#fff);border-bottom:1px solid var(--line)}
+#qnav button{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:999px;padding:6px 12px;font:inherit;font-size:.85rem;cursor:pointer}
+.panel{scroll-margin-top:64px}
+#qnav button:focus-visible{outline:2px solid currentColor}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
 label{font-weight:500;display:block;margin-bottom:6px}
 input[type=text],input[type=number],select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:14px}
@@ -71,6 +75,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 
 <main id="app" class="hidden">
 <h1>بناء تطبيقات الألعاب <small style="color:var(--muted);font-size:.6em">(الإصدار 4أ — محرر المراحل)</small></h1>
+<nav id="qnav" aria-label="تنقّل سريع بين أقسام الصفحة"></nav>
 <p class="lead">اختر قالباً، عدّل الإعدادات، واحفظ مشروعك في حسابك لتعود إليه لاحقاً. يمكنك تصدير اللعبة ملفاً مستقلاً يعمل في أي متصفح.</p>
 <div class="grid">
   <div>
@@ -789,6 +794,29 @@ $("bRollback").onclick=function(){
   var pubd=curMeta&&curMeta.visibility&&curMeta.visibility!=="private";
   relRun(function(){return sb.rpc("game_rollback",{p_project:curId})},function(){return pubd?"تم التراجع. اللاعبون يرون الآن الإصدار السابق.":"تم التراجع. اللعبة غير منشورة حالياً؛ الإصدار السابق جاهز عند النشر."});
 };
+/* تنقّل سريع بين الأقسام الظاهرة */
+(function(){
+  var nav=$("qnav"),main=$("app"),t=null;
+  function build(){
+    t=null;
+    var vis=Array.prototype.filter.call(main.querySelectorAll("section.panel[aria-label]"),function(p){return !p.closest(".hidden")});
+    var key=vis.map(function(p){return p.getAttribute("aria-label")}).join("|");
+    if(key===nav.getAttribute("data-k"))return;
+    nav.setAttribute("data-k",key);nav.textContent="";
+    vis.forEach(function(p){
+      var b=document.createElement("button");b.type="button";b.textContent=p.getAttribute("aria-label");
+      b.onclick=function(){
+        var rm=false;try{rm=window.matchMedia("(prefers-reduced-motion:reduce)").matches}catch(e){}
+        p.scrollIntoView({behavior:rm?"auto":"smooth",block:"start"});
+      };
+      nav.appendChild(b);
+    });
+    var empty=!nav.children.length;if(nav.classList.contains("hidden")!==empty)nav.classList.toggle("hidden",empty);
+  }
+  function later(){if(!t)t=setTimeout(build,150)}
+  try{new MutationObserver(later).observe(main,{subtree:true,attributes:true,attributeFilter:["class","hidden"]})}catch(e){}
+  build();
+})();
 function needSaved(id){
   if(!curId){msg(id,"احفظ المشروع أولاً.","err");return false}
   if(dirty){msg(id,"احفظ التعديلات أولاً حتى يطابق المنشور ما تراه.","err");return false}
