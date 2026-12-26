@@ -90,6 +90,28 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
     <p class="hint">الاقتراح إعدادات فقط ولا يُحفظ إلا إذا ضغطت «حفظ». الحد 10 طلبات في اليوم لكل مشترك. زر الميكروفون يستخدم خدمة التعرّف على الكلام في متصفحك (Chrome يرسل الصوت إلى Google لتحويله إلى نص).</p>
   </section>
 
+  <section class="panel" id="tplPanel" aria-label="مكتبة القوالب" style="margin-bottom:18px">
+    <h2>📚 مكتبة القوالب</h2>
+    <label for="tplList">اختر قالباً جاهزاً</label>
+    <select id="tplList"></select>
+    <p class="hint" id="tplInfo"></p>
+    <div class="btns">
+      <button type="button" class="btn" id="tplUse">استخدام القالب</button>
+      <button type="button" class="btn sec hidden" id="tplUpd">تحديث القالب بالإعدادات الحالية</button>
+      <button type="button" class="btn sec hidden" id="tplDel">حذف القالب</button>
+    </div>
+    <label for="tplName">حفظ الإعدادات الحالية كقالب جديد: الاسم</label>
+    <input type="text" id="tplName" maxlength="60" autocomplete="off">
+    <label for="tplDesc">وصف قصير (اختياري)</label>
+    <input type="text" id="tplDesc" maxlength="200" autocomplete="off">
+    <label for="tplTags">وسوم مفصولة بفاصلة (اختياري)</label>
+    <input type="text" id="tplTags" maxlength="100" autocomplete="off">
+    <label class="hidden" id="tplPlatLbl"><input type="checkbox" id="tplPlat"> قالب للمنصة كلها (يراه كل المشتركين)</label>
+    <div class="btns"><button type="button" class="btn sec" id="tplSave">💾 حفظ كقالب</button></div>
+    <p class="msg" id="tplMsg" role="status"></p>
+    <p class="hint">القالب يحفظ الإعدادات فقط (بلا الصور والأصوات). «استخدام القالب» يفتح مشروعاً جديداً غير محفوظ حتى تضغط «حفظ المشروع». حدّك 20 قالباً شخصياً.</p>
+  </section>
+
   <section class="panel" aria-label="إعدادات اللعبة">
     <h2>إعدادات اللعبة</h2>
     <label for="tpl">القالب</label>
@@ -798,10 +820,92 @@ function initAlerts(){
   sb.from("profiles").select("role,status").eq("id",user.id).maybeSingle().then(function(r){
     var p=r&&r.data;
     if(!p||p.status!=="active"||(p.role!=="admin"&&p.role!=="super_admin"))return;
+    isGameAdmin=true;$("tplPlatLbl").classList.remove("hidden");
     $("alertPanel").classList.remove("hidden");loadAlerts();
   }).catch(function(){});
 }
 
+
+/* ===== مكتبة القوالب ===== */
+var TPLS=[],isGameAdmin=false;
+function tplErr(e){
+  var m=(e&&e.message)||"";
+  if(/game_template|schema cache|does not exist|42883|42P01/i.test(m+(e&&e.code||"")))return "مكتبة القوالب غير مفعّلة بعد. شغّل ملف game-templates.sql في Supabase.";
+  return m||"تعذّر تنفيذ العملية الآن.";
+}
+function tplCur(){var id=$("tplList").value;for(var i=0;i<TPLS.length;i++)if(TPLS[i].id===id)return TPLS[i];return null}
+function tplShow(){
+  var t=tplCur();
+  $("tplInfo").textContent=t?((t.description?t.description+" — ":"")+(t.tags&&t.tags.length?"وسوم: "+t.tags.join("، ")+" — ":"")+"الإصدار "+t.version):"";
+  $("tplUse").disabled=!t;
+  $("tplUpd").classList.toggle("hidden",!(t&&t.can_edit));
+  $("tplDel").classList.toggle("hidden",!(t&&t.can_edit));
+}
+function tplFill(keep){
+  var sel=$("tplList");sel.textContent="";
+  var gp=document.createElement("optgroup");gp.label="قوالب المنصة";
+  var gm=document.createElement("optgroup");gm.label="قوالبي";
+  TPLS.forEach(function(t){
+    var o=document.createElement("option");o.value=t.id;o.textContent=t.name;
+    (t.scope==="platform"?gp:gm).appendChild(o);
+  });
+  if(gp.children.length)sel.appendChild(gp);
+  if(gm.children.length)sel.appendChild(gm);
+  if(!TPLS.length){var o=document.createElement("option");o.value="";o.textContent="لا توجد قوالب بعد";sel.appendChild(o)}
+  if(keep&&TPLS.some(function(t){return t.id===keep}))sel.value=keep;
+  tplShow();
+}
+function loadTemplates(keep){
+  if(!sb)return Promise.resolve();
+  return sb.rpc("game_template_list").then(function(r){
+    if(r.error){msg("tplMsg",tplErr(r.error),"err");TPLS=[];tplFill();return}
+    TPLS=Array.isArray(r.data)?r.data:[];tplFill(keep);
+  }).catch(function(e){msg("tplMsg",tplErr(e),"err")});
+}
+function tplPayload(){
+  var c=readUI(),bd=cfgBody(c);delete bd.assets;
+  var tags=$("tplTags").value.split(/[,،]/).map(function(x){return x.trim()}).filter(Boolean);
+  return{c:c,bd:bd,tags:tags};
+}
+$("tplList").onchange=tplShow;
+$("tplUse").onclick=function(){
+  var t=tplCur();if(!t)return;
+  if(!TEMPLATES[t.template]){msg("tplMsg","هذا القالب يعتمد على نوع لعبة غير موجود في هذه النسخة.","err");return}
+  if(!confirmLeave())return;
+  var cfg=Object.assign({},t.config);delete cfg.assets;if(!cfg.name)cfg.name=t.name;
+  var c=normCfg(cfg,t.template);
+  curId=null;resetAssets();setHash(null);myRole="owner";ownerMail="";applyRole();writeUI(c);build();setDirty(true);refreshMeta();
+  msg("tplMsg","تم تحميل «"+t.name+"» في المحرر. احفظه ليبقى في حسابك.","ok");
+};
+$("tplSave").onclick=function(){
+  var nm=$("tplName").value.trim();
+  if(!nm){msg("tplMsg","اكتب اسماً للقالب أولاً.","err");return}
+  var p=tplPayload(),plat=isGameAdmin&&$("tplPlat").checked;
+  $("tplSave").disabled=true;
+  sb.rpc("game_template_save",{p_id:null,p_name:nm,p_description:$("tplDesc").value.trim(),p_tags:p.tags,p_template:p.c.template,p_config:p.bd,p_scope:plat?"platform":"personal"}).then(function(r){
+    $("tplSave").disabled=false;
+    if(r.error){msg("tplMsg",tplErr(r.error),"err");return}
+    $("tplName").value="";$("tplDesc").value="";$("tplTags").value="";
+    msg("tplMsg","تم حفظ القالب.","ok");loadTemplates(r.data&&r.data.id);
+  }).catch(function(e){$("tplSave").disabled=false;msg("tplMsg",tplErr(e),"err")});
+};
+$("tplUpd").onclick=function(){
+  var t=tplCur();if(!t||!t.can_edit)return;
+  if(!window.confirm("تحديث «"+t.name+"» بالإعدادات الحالية؟ سيرتفع رقم الإصدار."))return;
+  var p=tplPayload();
+  sb.rpc("game_template_save",{p_id:t.id,p_name:t.name,p_description:t.description||"",p_tags:t.tags||[],p_template:p.c.template,p_config:p.bd,p_scope:t.scope}).then(function(r){
+    if(r.error){msg("tplMsg",tplErr(r.error),"err");return}
+    msg("tplMsg","تم تحديث القالب إلى الإصدار "+(r.data&&r.data.version)+".","ok");loadTemplates(t.id);
+  }).catch(function(e){msg("tplMsg",tplErr(e),"err")});
+};
+$("tplDel").onclick=function(){
+  var t=tplCur();if(!t||!t.can_edit)return;
+  if(!window.confirm("حذف القالب «"+t.name+"»؟"))return;
+  sb.rpc("game_template_delete",{p_id:t.id}).then(function(r){
+    if(r.error){msg("tplMsg",tplErr(r.error),"err");return}
+    msg("tplMsg","تم حذف القالب.","ok");loadTemplates();
+  }).catch(function(e){msg("tplMsg",tplErr(e),"err")});
+};
 
 /* ===== اقتراح بالذكاء الاصطناعي (إعدادات فقط) ===== */
 var AIR=null,AIW="game",MODE_AR={free:"حر (بلا نهاية)",stars:"جمع النجوم",time:"ضد الوقت",levels:"مراحل"},CAR_AR={red:"حمراء",blue:"زرقاء",yellow:"صفراء",green:"خضراء"};
@@ -886,7 +990,7 @@ else{
     var s=x&&x.data&&x.data.session;
     if(!s){gate(false);return}
     user=s.user;$("email").textContent=(user&&user.email)||"";
-    gate(true);build();loadList();initAlerts();
+    gate(true);build();loadList();initAlerts();loadTemplates();
     var m=(location.hash||"").match(/^#p=([0-9a-f\-]{36})$/i);
     if(m)openProject(m[1]);
   }).catch(function(){gate(false,"تعذّر التحقق من الدخول. أعد المحاولة.")});

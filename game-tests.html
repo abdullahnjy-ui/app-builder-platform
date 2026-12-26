@@ -263,6 +263,21 @@ async function runAll(){
     var st=r.error&&r.error.context&&r.error.context.status;
     return{ok:st===400,msg:st===400?"":("ردّ غير متوقع للوصف الفارغ (الحالة "+st+")")};
   });
+  await check(G4,"القوالب: قائمة القوالب تعمل وتُرجع مصفوفة",async function(){
+    if(!user)return needLogin;
+    var r=await sb.rpc("game_template_list");
+    if(r.error&&/schema cache|does not exist|Could not find/i.test(r.error.message||""))return{ok:false,msg:"غير مفعّل: شغّل game-templates.sql في Supabase."};
+    var ok=!r.error&&Array.isArray(r.data);
+    return{ok:ok,msg:ok?"":(r.error?"فشل: "+r.error.message:"ردّ غير متوقع")};
+  });
+  await check(G4,"القوالب: الجدول مغلق على المتصفح (القراءة والكتابة المباشرة مرفوضة)",async function(){
+    if(!user)return needLogin;
+    var a=await sb.from("game_templates").select("id").limit(1);
+    if(a.error&&/schema cache|does not exist|Could not find/i.test(a.error.message||""))return{ok:false,msg:"غير مفعّل: شغّل game-templates.sql في Supabase."};
+    var b=await sb.from("game_templates").insert({scope:"platform",owner_id:user.id,name:"x",template:"city",config:{}});
+    var ok1=!!a.error&&/permission|denied|not allowed/i.test(a.error.message||""),ok2=!!b.error&&/permission|denied|not allowed|policy/i.test(b.error.message||"");
+    return{ok:ok1&&ok2,msg:(ok1&&ok2)?"":"تحذير: "+(!ok1?"القراءة المباشرة ممكنة. ":"")+(!ok2?"الكتابة المباشرة ممكنة.":"")};
+  });
   await check(G4,"لعبة غير موجودة لا تُرجع أي أصول",async function(){
     var r=await sb.rpc("get_published_game_assets",{p_slug:"000000000000"});
     var ok=!r.error&&(r.data===null||r.data===undefined);
