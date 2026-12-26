@@ -252,14 +252,14 @@ async function runAll(){
     var ok=!!r.error&&/permission|denied|not allowed/i.test(r.error.message||"");
     return{ok:ok,msg:ok?"":(r.error?"رسالة غير متوقعة: "+r.error.message:"تحذير: المتصفح يستطيع حجز حصة الذكاء الاصطناعي!")};
   });
-  await check(G4,"الذكاء الاصطناعي: دالة game-ai منشورة وتحمي نفسها (لا تستهلك حصة)",async function(){
+  await check(G4,"الذكاء الاصطناعي: دالة الاقتراح منشورة وتحمي نفسها (لا تستهلك حصة)",async function(){
     if(!user)return needLogin;
-    var url="https://tlcpbqdqngosrcxjmlff.supabase.co/functions/v1/game-ai",key="sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg";
+    var url="https://tlcpbqdqngosrcxjmlff.supabase.co/functions/v1/dynamic-processor",key="sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg";
     var a;try{a=await fetch(url,{method:"POST",headers:{apikey:key,"content-type":"application/json"},body:"{}"})}catch(e){return{ok:false,msg:"تعذّر الوصول إلى الدالة: غالباً لم تُنشر دالة game-ai بعد."}}
-    if(a.status===404)return{ok:false,msg:"دالة game-ai غير منشورة بعد."};
+    if(a.status===404)return{ok:false,msg:"دالة الاقتراح (dynamic-processor) غير منشورة بعد."};
     if(a.status===503)return{ok:false,msg:"الدالة منشورة لكن ANTHROPIC_API_KEY غير مضبوط في Supabase Secrets."};
     if(a.status!==401)return{ok:false,msg:"تحذير: الزائر غير المسجّل لم يُرفض (الحالة "+a.status+")."};
-    var r=await sb.functions.invoke("game-ai",{body:{prompt:"   "}});
+    var r=await sb.functions.invoke("dynamic-processor",{body:{prompt:"   "}});
     var st=r.error&&r.error.context&&r.error.context.status;
     return{ok:st===400,msg:st===400?"":("ردّ غير متوقع للوصف الفارغ (الحالة "+st+")")};
   });
