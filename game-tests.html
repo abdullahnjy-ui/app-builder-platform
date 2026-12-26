@@ -209,6 +209,24 @@ async function runAll(){
     if(r.error&&/schema cache|does not exist|Could not find/i.test(r.error.message||""))return{ok:false,msg:"التنبيهات غير مفعّلة: شغّل game-alerts.sql في Supabase."};
     return{ok:!!r.error&&!r.data,msg:r.error?"":"تحذير: الزائر استطاع قراءة التنبيهات!"};
   });
+  await check(G4,"المشاركة: الزائر غير المسجّل ممنوع، وقائمة «شاركها معي» تعمل",async function(){
+    if(!user)return needLogin;
+    var r=await sb.rpc("game_shared_with_me");
+    if(r.error&&/schema cache|does not exist|Could not find/i.test(r.error.message||""))return{ok:false,msg:"المشاركة غير مفعّلة: شغّل game-share.sql في Supabase."};
+    if(r.error||!Array.isArray(r.data))return{ok:false,msg:"فشلت قراءة القائمة: "+(r.error&&r.error.message||"")};
+    var c=window.supabase.createClient("https://tlcpbqdqngosrcxjmlff.supabase.co","sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg",{auth:{persistSession:false,autoRefreshToken:false,storageKey:"gt-anon2"}});
+    var a=await c.rpc("game_shared_with_me");
+    return{ok:!!a.error&&!a.data,msg:a.error?("ألعاب شاركها معي: "+r.data.length):"تحذير: الزائر استطاع قراءة القائمة!"};
+  });
+  await check(G4,"المشاركة: جدول الأعضاء محمي من القراءة والكتابة المباشرة",async function(){
+    if(!user)return needLogin;
+    var perm=/permission|denied|not allowed|policy/i;
+    var g=await sb.from("game_members").select("user_id").limit(1);
+    if(!g.error||!perm.test(g.error.message||""))return{ok:false,msg:g.error?"رسالة غير متوقعة: "+g.error.message:"تحذير: جدول الأعضاء قابل للقراءة مباشرة!"};
+    var r=await sb.from("game_members").insert({project_id:"00000000-0000-4000-8000-000000000000",user_id:user.id,role:"editor",status:"accepted"});
+    var ok=!!r.error&&perm.test(r.error.message||"");
+    return{ok:ok,msg:ok?"":(r.error?"رسالة غير متوقعة: "+r.error.message:"تحذير: الإدخال المباشر في الأعضاء مسموح!")};
+  });
   await check(G4,"لعبة غير موجودة لا تُرجع أي أصول",async function(){
     var r=await sb.rpc("get_published_game_assets",{p_slug:"000000000000"});
     var ok=!r.error&&(r.data===null||r.data===undefined);
