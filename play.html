@@ -64,7 +64,7 @@ function show(text,login){$("title").textContent="العب";$("msgCard").classLi
 if(!K){show("تعذّر تحميل ملفات اللعبة. أعد المحاولة لاحقاً.");return}
 var m=(location.search||"").match(/[?&]g=([0-9a-f]{12})(?:&|$)/i);
 if(!m){show("رابط اللعبة غير صحيح.");return}
-var slug=m[1].toLowerCase(),sb=null;
+var slug=m[1].toLowerCase(),sb=null,STAGE=/[?&]stage=1(?:&|$)/.test(location.search||"");
 try{sb=window.supabase.createClient("https://tlcpbqdqngosrcxjmlff.supabase.co","sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg")}catch(e){}
 if(!sb){show("تعذّر الاتصال. أعد المحاولة لاحقاً.");return}
 
@@ -72,6 +72,7 @@ if(!sb){show("تعذّر الاتصال. أعد المحاولة لاحقاً.")
 var errCount=0;
 function logEv(ev,info){
   try{
+    if(STAGE)return;
     if(ev==="error"){if(errCount>=3)return;errCount++}
     var p=sb.rpc("log_game_event",{p_slug:slug,p_event:ev,p_info:info?String(info).slice(0,200):null});
     if(p&&p.then)p.then(function(){},function(){});
@@ -83,7 +84,7 @@ var frame=null,muted=false;
 function ctl(cmd){if(frame&&frame.contentWindow)frame.contentWindow.postMessage({__game:1,cmd:cmd},"*")}
 var base=null,tplId="city",ADATA={};
 function build(c){
-  document.title=c.name;$("title").textContent=c.name;
+  var tt=STAGE?"🧪 نسخة تجريبية — "+c.name:c.name;document.title=tt;$("title").textContent=tt;
   $("stage").classList.remove("hidden");$("msgCard").classList.add("hidden");
   var wrap=$("fwrap");wrap.style.maxWidth="min("+c.w+"px, calc(68vh * "+(c.w/c.h).toFixed(4)+"))";
   while(wrap.firstChild)wrap.removeChild(wrap.firstChild);
@@ -133,14 +134,14 @@ $("bMute").onclick=function(){muted=!muted;ctl(muted?"mute":"unmute");this.textC
 /* توقف تلقائي عند مغادرة التبويب */
 document.addEventListener("visibilitychange",function(){if(document.hidden&&frame)ctl("pause")});
 
-sb.rpc("get_published_game",{p_slug:slug}).then(function(r){
+sb.rpc(STAGE?"get_staging_game":"get_published_game",{p_slug:slug}).then(function(r){
   if(r.error){show("تعذّر تحميل اللعبة الآن. أعد المحاولة لاحقاً.");return}
   var d=r.data;
-  if(!d){show("هذه اللعبة غير متاحة. ربما أوقف صاحبها نشرها أو تغيّر رابطها.");return}
-  if(d.error==="login"){show("هذه اللعبة لأعضاء المنصة فقط. سجّل الدخول ثم افتح الرابط مرة أخرى.",true);return}
+  if(!d){show(STAGE?"لا توجد نسخة تجريبية لك بهذا الرابط. سجّل الدخول بحساب صاحب اللعبة أو أحد أعضائها.":"هذه اللعبة غير متاحة. ربما أوقف صاحبها نشرها أو تغيّر رابطها.",STAGE);return}
+  if(d.error==="login"){show(STAGE?"المعاينة التجريبية خاصة. سجّل الدخول ثم افتح الرابط مرة أخرى.":"هذه اللعبة لأعضاء المنصة فقط. سجّل الدخول ثم افتح الرابط مرة أخرى.",true);return}
   /* أصول اللعبة (صور وأصوات) إن وُجدت؛ أي فشل هنا يعني فقط الشكل الافتراضي */
   var go=function(a){try{ADATA=K.cleanAssetData((a&&a.data)||{})}catch(e){ADATA={}}start(d)};
-  var pr=sb.rpc("get_published_game_assets",{p_slug:slug});
+  var pr=sb.rpc(STAGE?"get_staging_game_assets":"get_published_game_assets",{p_slug:slug});
   if(pr&&pr.then)pr.then(go,function(){go(null)});else go(null);
 }).catch(function(){show("تعذّر تحميل اللعبة الآن. أعد المحاولة لاحقاً.")});
 })();
