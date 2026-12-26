@@ -76,11 +76,11 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
   <div>
   <section class="panel" id="aiPanel" aria-label="اقتراح بالذكاء الاصطناعي" style="margin-bottom:18px">
     <h2>✨ اقتراح بالذكاء الاصطناعي</h2>
-    <label for="aiText">صف اللعبة أو المراحل التي تريدها</label>
+    <label for="aiText">صف اللعبة أو المراحل التي تريدها (Enter للإرسال، Shift+Enter لسطر جديد)</label>
     <textarea id="aiText" rows="3" maxlength="500" placeholder="مثال: لعبة سهلة لطفل عمره 5 سنوات بسيارة خضراء وسرعة بطيئة"></textarea>
     <label for="aiWant">ماذا تريد؟</label>
     <select id="aiWant"><option value="game">لعبة كاملة (تغيّر الإعدادات الحالية)</option><option value="levels">مراحل فقط (تحل محل المراحل الحالية)</option></select>
-    <div class="btns"><button type="button" class="btn sec hidden" id="aiMic" aria-pressed="false">🎤 تحدّث بدل الكتابة</button><button type="button" class="btn" id="aiGo">✨ اقترح</button></div>
+    <div class="btns"><button type="button" class="btn sec hidden" id="aiMic" aria-pressed="false">🎤 تحدّث بدل الكتابة</button><button type="button" class="btn" id="aiGo" aria-label="إرسال الوصف واقتراح اللعبة"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-3px;margin-inline-end:6px;transform:scaleX(-1)"><path d="M2 21l21-9L2 3v7l15 2-15 2z" fill="currentColor"/></svg>إرسال</button></div>
     <div id="aiOut" class="hidden">
       <p id="aiNote" style="margin:0 0 6px"></p>
       <pre class="diff" id="aiSum"></pre>
@@ -852,6 +852,9 @@ function aiFail(e){
     try{r.start()}catch(e){reset()}
   };
 })();
+$("aiText").addEventListener("keydown",function(e){
+  if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!$("aiGo").disabled){e.preventDefault();$("aiGo").click()}
+});
 $("aiGo").onclick=function(){
   if(!sb)return;
   var mic=$("aiMic");if(mic&&mic.getAttribute("aria-pressed")==="true")mic.click();
