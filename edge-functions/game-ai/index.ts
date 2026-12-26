@@ -2,6 +2,7 @@
 // تحوّل وصفاً نصياً إلى إعدادات لعبة (JSON فقط، لا أكواد). تتطلب تشغيل game-ai.sql مرة واحدة.
 // Secrets: ANTHROPIC_API_KEY (مطلوب)، GAME_AI_MODEL (اختياري)، DAILY_GAME_AI_LIMIT (افتراضي 10)،
 //          PRICE_IN / PRICE_OUT (اختياري: سعر المليون رمز بالدولار للتكلفة المسجلة)
+//          GOOGLE_AI_KEY (اختياري: احتياطي مجاني يعمل فقط إن تعذّر Claude)، GOOGLE_AI_MODEL (اختياري)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const CORS = {
@@ -101,39 +102,64 @@ Deno.serve(async (req) => {
   if (slot.left === -2) return json({ error: "الخدمة مشغولة اليوم. حاول غداً." }, 429);
   if (typeof slot.left !== "number" || slot.left < 0 || !slot.id) return json({ error: `وصلت إلى الحد اليومي (${limit} طلبات). حاول غداً.` }, 429);
 
-  // الاسترجاع فقط إن لم يصل ردّ من Anthropic (فشل اتصال أو حالة غير 2xx). ما بعد ذلك فقد كلّف رموزاً فيُحسب.
-  let r: Response;
+  // الاسترجاع فقط إن لم يصل ردّ من Anthropic ولا من الاحتياطي. ما بعد ذلك فقد كلّف رموزاً فيُحسب.
+  const hint = want === "levels" ? "المطلوب: مراحل فقط، فاجعل mode = levels مع مصفوفة levels." : "المطلوب: لعبة كاملة.";
+  let input: any = null, backup = false, responded = false;
   try {
-    const hint = want === "levels" ? "المطلوب: مراحل فقط، فاجعل mode = levels مع مصفوفة levels." : "المطلوب: لعبة كاملة.";
-    r = await fetch("https://api.anthropic.com/v1/messages", {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      signal: AbortSignal.timeout(20000),
       body: JSON.stringify({
         model: Deno.env.get("GAME_AI_MODEL") ?? "claude-haiku-5-5", max_tokens: 700, system: SYSTEM,
         tools: [TOOL], tool_choice: { type: "tool", name: "set_game" },
         messages: [{ role: "user", content: `${hint}\n<description>${prompt}</description>` }],
       }),
     });
-  } catch {
-    await sb.rpc("game_ai_refund", { p_id: slot.id, p_user: u.user.id });
+    if (!r.ok) console.error("claude failed", r.status);
+    if (r.ok) {
+      responded = true;
+      try {
+        const out = await r.json();
+        const pin = Number(Deno.env.get("PRICE_IN") ?? 1), pout = Number(Deno.env.get("PRICE_OUT") ?? 5);
+        const { error: cerr } = await sb.rpc("game_ai_cost", { p_id: slot.id, p_user: u.user.id, p_cost: ((out.usage?.input_tokens ?? 0) * pin + (out.usage?.output_tokens ?? 0) * pout) / 1_000_000 });
+        if (cerr) console.error("game_ai_cost failed", cerr.message);
+        const tu = (out.content ?? []).find((c: any) => c.type === "tool_use" && c.name === "set_game");
+        if (tu) input = tu.input && typeof tu.input === "object" ? { ...tu.input } : {};
+      } catch { /* ردّ غير مقروء: نجرّب الاحتياطي إن وُجد */ }
+    }
+  } catch { console.error("claude request error"); }
+
+  // احتياطي مجاني (Google) عند تعذّر Claude لأي سبب (رصيد، حد، عطل). اختياري: يعمل فقط إن وُجد GOOGLE_AI_KEY.
+  const gkey = Deno.env.get("GOOGLE_AI_KEY");
+  if (!input && gkey) {
+    try {
+      const model = (Deno.env.get("GOOGLE_AI_MODEL") ?? "gemini-3.5-flash").replace(/[^a-zA-Z0-9._-]/g, "");
+      const g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": gkey, "content-type": "application/json" },
+        signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM }] },
+          contents: [{ role: "user", parts: [{ text: `${hint}\nأعد كائن JSON فقط بالمفاتيح: name, mode, car, speed, goal, duration, sound, levels (مصفوفة من speed, goal, cones), note.\n<description>${prompt}</description>` }] }],
+          generationConfig: { responseMimeType: "application/json", maxOutputTokens: 2000, temperature: 0.7 },
+        }),
+      });
+      if (!g.ok) console.error("gemini failed", g.status);
+      if (g.ok) {
+        const out = await g.json();
+        const txt = String((out?.candidates?.[0]?.content?.parts ?? []).find((x: any) => !x?.thought && typeof x?.text === "string")?.text ?? "").replace(/^\s*```(?:json)?|```\s*$/g, "").trim();
+        const parsed = JSON.parse(txt);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && (want !== "levels" || (Array.isArray(parsed.levels) && parsed.levels.length))) { input = parsed; backup = true; }
+      }
+    } catch { console.error("gemini request error"); }
+  }
+
+  if (!input) {
+    if (!responded) await sb.rpc("game_ai_refund", { p_id: slot.id, p_user: u.user.id });
     return json({ error: "تعذّر توليد اللعبة الآن. حاول لاحقاً." }, 502);
   }
-  if (!r.ok) {
-    await sb.rpc("game_ai_refund", { p_id: slot.id, p_user: u.user.id });
-    return json({ error: "تعذّر توليد اللعبة الآن. حاول لاحقاً." }, 502);
-  }
-  try {
-    const out = await r.json();
-    const pin = Number(Deno.env.get("PRICE_IN") ?? 1), pout = Number(Deno.env.get("PRICE_OUT") ?? 5);
-    const { error: cerr } = await sb.rpc("game_ai_cost", { p_id: slot.id, p_user: u.user.id, p_cost: ((out.usage?.input_tokens ?? 0) * pin + (out.usage?.output_tokens ?? 0) * pout) / 1_000_000 });
-    if (cerr) console.error("game_ai_cost failed", cerr.message);
-    const tu = (out.content ?? []).find((c: any) => c.type === "tool_use" && c.name === "set_game");
-    if (!tu) throw new Error("no tool_use");
-    const input = tu.input && typeof tu.input === "object" ? { ...tu.input } : {};
-    if (want === "levels") input.mode = "levels";
-    const { config, note } = sanitize(input);
-    return json({ config, note, left: slot.left });
-  } catch {
-    return json({ error: "تعذّر توليد اللعبة الآن. حاول لاحقاً." }, 502);
-  }
+  if (want === "levels") input.mode = "levels";
+  const { config, note } = sanitize(input);
+  return json({ config, note: backup && note ? `(اقتراح بديل) ${note.slice(0, 130)}` : note, backup, left: slot.left });
 });
