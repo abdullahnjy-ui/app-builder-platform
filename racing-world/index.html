@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-bRK0FB1/LK1Zexf8S0dlsvP7KW9RirwTm4rNqNhqk90='; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://cdn.jsdelivr.net; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#08111f">
+  <title>Racing World 3D</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-root"></div>
+  <div class="topbar">
+    <div class="brand"><span class="brand-mark">RW</span><div><strong>RACING WORLD</strong><small>3D • تجربة سباق</small></div></div>
+    <div class="hud">
+      <div><small>السرعة</small><strong id="speed">0</strong><small>كم/س</small></div>
+      <div><small>اللفة</small><strong id="lap">1 / 3</strong></div>
+      <div><small>المركز</small><strong id="position">1 / 4</strong></div>
+      <div><small>الوقت</small><strong id="timer">00:00.0</strong></div>
+    </div>
+    <button id="pause" class="icon-btn" aria-label="إيقاف مؤقت">Ⅱ</button>
+  </div>
+
+  <section id="menu" class="overlay">
+    <div class="menu-card">
+      <div class="eyebrow">WELCOME TO THE GRID</div>
+      <h1>Racing <span>World</span> 3D</h1>
+      <p>انطلق في مضمار تجريبي ثلاثي الأبعاد، نافس سيارات الذكاء الاصطناعي وحاول إنهاء ثلاث لفات أولاً.</p>
+      <div class="menu-stats"><span>3 لفات</span><span>3 منافسين AI</span><span>مضمار تجريبي</span></div>
+      <button id="start" class="primary">ابدأ السباق <span>←</span></button>
+      <small class="hint">الكمبيوتر: WASD أو الأسهم • الجوال: أزرار الشاشة</small>
+    </div>
+  </section>
+
+  <section id="result" class="overlay hidden">
+    <div class="menu-card result-card">
+      <div class="eyebrow">RACE FINISHED</div>
+      <h2 id="result-title">أحسنت!</h2>
+      <p id="result-copy">انتهى السباق.</p>
+      <button id="restart" class="primary">سباق جديد</button>
+    </div>
+  </section>
+
+  <div id="countdown" class="countdown hidden">3</div>
+  <div class="track-label">DESERT CIRCUIT <span>•</span> TRAINING</div>
+  <div class="mobile-controls" id="mobile-controls">
+    <div class="steering">
+      <button data-control="left" aria-label="يسار">◀</button>
+      <button data-control="right" aria-label="يمين">▶</button>
+    </div>
+    <div class="pedals">
+      <button data-control="brake" class="brake">فرامل</button>
+      <button data-control="accelerate" class="accelerate">تسارع</button>
+    </div>
+  </div>
+  <div class="bottom-tip" id="tip">استخدم الأسهم أو WASD للقيادة</div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
