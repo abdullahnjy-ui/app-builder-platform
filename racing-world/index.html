@@ -25,7 +25,8 @@
       <div><small>المركز</small><strong id="position">1 / 4</strong></div>
       <div><small>الوقت</small><strong id="timer">00:00.0</strong></div>
     </div>
-    <button id="pause" class="icon-btn" aria-label="إيقاف مؤقت">Ⅱ</button>
+    <div class="top-actions"><button id="mute" class="icon-btn" aria-label="الصوت">🔊</button>
+    <button id="pause" class="icon-btn" aria-label="إيقاف مؤقت">Ⅱ</button></div>
   </div>
 
   <section id="menu" class="overlay">
@@ -34,6 +35,10 @@
       <h1>Racing <span>World</span> 3D</h1>
       <p>انطلق في طريق جبلي ثلاثي الأبعاد، نافس سيارات الذكاء الاصطناعي وحاول إنهاء ثلاث لفات أولاً.</p>
       <div class="menu-stats"><span>3 لفات</span><span>3 منافسين AI</span><span>مضمار جبلي</span></div>
+      <div class="opt"><div class="opt-title">السيارة</div><div class="row" id="car-list"></div><div id="car-info"></div></div>
+      <div class="opt"><div class="opt-title">اللون</div><div class="row" id="swatches"></div></div>
+      <div class="opt"><div class="opt-title">الصعوبة</div><div class="row" id="diff-list"></div></div>
+      <div class="opt"><div class="opt-title">الصوت</div><div class="row"><button type="button" id="music-btn" class="chip"></button><button type="button" id="track-btn" class="chip"></button><button type="button" id="sfx-btn" class="chip"></button></div></div>
       <button id="start" class="primary">ابدأ السباق <span>←</span></button>
       <small class="hint">الكمبيوتر: WASD أو الأسهم • الجوال: أزرار الشاشة</small>
     </div>
