@@ -138,7 +138,7 @@ Deno.serve(async (req) => {
       const g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": gkey, "content-type": "application/json" },
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(45000),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM }] },
           contents: [{ role: "user", parts: [{ text: `${hint}\nأعد كائن JSON فقط بالمفاتيح: name, mode, car, speed, goal, duration, sound, levels (مصفوفة من speed, goal, cones), note.\n<description>${prompt}</description>` }] }],
@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
         const parsed = JSON.parse(txt);
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && (want !== "levels" || (Array.isArray(parsed.levels) && parsed.levels.length))) { input = parsed; backup = true; }
       }
-    } catch { console.error("gemini request error"); }
+    } catch (e) { console.error("gemini request error", String((e as any)?.name ?? ""), String((e as any)?.message ?? "").slice(0, 80)); }
   }
 
   if (!input) {
