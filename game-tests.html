@@ -227,6 +227,24 @@ async function runAll(){
     var ok=!!r.error&&perm.test(r.error.message||"");
     return{ok:ok,msg:ok?"":(r.error?"رسالة غير متوقعة: "+r.error.message:"تحذير: الإدخال المباشر في الأعضاء مسموح!")};
   });
+  await check(G4,"المشاركة: صلاحية كل لعبة شاركها معي تعمل فعلياً على الخادم",async function(){
+    if(!user)return needLogin;
+    var l=await sb.rpc("game_shared_with_me");
+    if(l.error||!Array.isArray(l.data))return{ok:false,msg:"تعذّر قراءة القائمة: "+(l.error&&l.error.message||"")};
+    if(!l.data.length)return{skip:true,msg:"لا توجد ألعاب مشتركة معك الآن."};
+    var out=[],bad=false;
+    for(var i=0;i<l.data.length;i++){
+      var g=l.data[i],role=await sb.rpc("game_my_role",{p_project:g.id});
+      var rd=await sb.from("game_projects").select("id,name").eq("id",g.id).maybeSingle();
+      var up=await sb.from("game_projects").update({name:rd.data&&rd.data.name}).eq("id",g.id).select("id");
+      var wrote=!up.error&&up.data&&up.data.length===1;
+      var exp=g.role==="editor";
+      var line="«"+g.name+"»: الدور في القائمة="+g.role+"، الدور في الخادم="+(role.data||"؟")+"، القراءة="+(rd.data?"نعم":"لا")+"، الكتابة="+(wrote?"نعم":("لا"+(up.error?(" ("+up.error.message+")"):"")));
+      if(role.data!==g.role||!rd.data||wrote!==exp)bad=true;
+      out.push(line);
+    }
+    return{ok:!bad,msg:out.join(" | ")};
+  });
   await check(G4,"لعبة غير موجودة لا تُرجع أي أصول",async function(){
     var r=await sb.rpc("get_published_game_assets",{p_slug:"000000000000"});
     var ok=!r.error&&(r.data===null||r.data===undefined);
