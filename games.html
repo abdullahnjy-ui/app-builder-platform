@@ -115,10 +115,18 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
     <ul class="plist" id="plist"><li><small>جارٍ التحميل…</small></li></ul>
     <p class="msg" id="pmsg" role="status"></p>
   </section>
+  <section class="panel hidden" id="sharedPanel" aria-label="ألعاب شاركها معي آخرون" style="margin-top:18px">
+    <h2>ألعاب شاركها معي آخرون</h2>
+    <p class="hint hidden" id="invHead" style="margin-bottom:4px">دعوات تنتظر ردّك:</p>
+    <ul class="plist" id="invList"></ul>
+    <ul class="plist" id="sharedList"></ul>
+    <p class="msg" id="shdMsg" role="status"></p>
+  </section>
   </div>
 
   <section class="panel" aria-label="المعاينة">
     <h2>المعاينة الفورية <small id="pstate" style="color:var(--muted);font-weight:400"></small></h2>
+    <p class="hint hidden" id="roleNote" style="margin:0 0 8px"></p>
     <div class="btns">
       <button class="btn" id="bPlay" type="button" disabled>▶ تشغيل</button>
       <button class="btn sec" id="bPause" type="button" disabled>⏸ إيقاف مؤقت</button>
@@ -163,6 +171,18 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
   </div>
   <p class="msg" id="pubMsg" role="status"></p>
   <p class="hint">النسخة المنشورة لقطة مستقلة: تعديل المسودة لا يغيّرها حتى تضغط «نشر» من جديد. «إيقاف النشر» يعطّل الرابط في الحال، و«رابط جديد» يُبطل الرابط القديم.</p>
+</section>
+
+<section class="panel hidden" id="sharePanel" style="margin-top:18px" aria-label="مشاركة اللعبة">
+  <h2>مشاركة هذه اللعبة</h2>
+  <div class="two">
+    <div><label for="shEmail">بريد المشترك</label><input type="text" id="shEmail" maxlength="200" autocomplete="off" dir="ltr" placeholder="name@example.com"></div>
+    <div><label for="shRole">الصلاحية</label><select id="shRole"><option value="viewer">مشاهد (يجرّب فقط)</option><option value="editor">محرر (يعدّل ويحفظ)</option></select></div>
+  </div>
+  <div class="btns"><button type="button" class="btn" id="bInvite">دعوة</button></div>
+  <ul class="plist" id="shList"></ul>
+  <p class="msg" id="shMsg" role="status"></p>
+  <p class="hint">يجب أن يكون صاحب البريد مسجلاً في المنصة. النشر وتغيير الرابط والصور والأصوات والحذف تبقى لك وحدك. المحرر يرى الصور الافتراضية في المعاينة، لكن الصور التي رفعتها تبقى كما هي في اللعبة.</p>
 </section>
 
 <section class="panel hidden" id="verPanel" style="margin-top:18px" aria-label="الإصدارات">
@@ -318,9 +338,95 @@ function dbErr(e){
   if(e&&e.code==="PGRST116")return "المشروع غير موجود أو لا تملك صلاحية تعديله.";
   return m||"تعذّر تنفيذ العملية.";
 }
+var myRole="owner",ownerMail="";
+function applyRole(){
+  var o=myRole==="owner",n=$("roleNote");
+  $("bSave").disabled=(myRole==="viewer");
+  $("assetPanel").classList.toggle("hidden",!o);
+  if(!o)showPanels(false);
+  $("sharePanel").classList.toggle("hidden",!(o&&curId));
+  n.classList.toggle("hidden",o);
+  n.textContent=myRole==="editor"?("أنت محرر في هذه اللعبة"+(ownerMail?(" لصاحبها "+ownerMail):"")+". تعديلاتك تُحفظ في اللعبة نفسها، أما النشر فللمالك."):myRole==="viewer"?("أنت مشاهد في هذه اللعبة"+(ownerMail?(" لصاحبها "+ownerMail):"")+". جرّب كما تشاء؛ لن يُحفظ شيء."):"";
+}
+function mkBtn(t,cls,fn){var b=document.createElement("button");b.type="button";b.className=cls;b.textContent=t;b.onclick=fn;return b}
+function mkRow(name,small,btns){
+  var li=document.createElement("li"),sp=document.createElement("span"),sm=document.createElement("small");
+  sp.textContent=name+" ";sm.style.color="var(--muted)";sm.textContent=small;sp.appendChild(sm);
+  var ac=document.createElement("span");ac.className="acts";btns.forEach(function(b){ac.appendChild(b)});
+  li.appendChild(sp);li.appendChild(ac);return li;
+}
+function roleAr(r){return r==="editor"?"محرر":"مشاهد"}
+function loadShared(){
+  if(!sb)return;
+  Promise.all([sb.rpc("game_shared_with_me"),sb.rpc("game_invites_list")]).then(function(a){
+    var ul=$("sharedList"),il=$("invList");ul.textContent="";il.textContent="";
+    var sh=(a[0]&&!a[0].error&&a[0].data)||[],iv=(a[1]&&!a[1].error&&a[1].data)||[];
+    $("sharedPanel").classList.toggle("hidden",!sh.length&&!iv.length);
+    $("invHead").classList.toggle("hidden",!iv.length);
+    iv.forEach(function(p){
+      il.appendChild(mkRow("«"+p.name+"»",roleAr(p.role)+" · من "+(p.owner_email||""),[
+        mkBtn("قبول","link",function(){answerInvite(p.id,true)}),mkBtn("رفض","link del",function(){answerInvite(p.id,false)})]));
+    });
+    sh.forEach(function(p){
+      ul.appendChild(mkRow(p.name,roleAr(p.role)+" · "+(p.owner_email||""),[
+        mkBtn("فتح","link",function(){openProject(p.id)}),mkBtn("مغادرة","link del",function(){leaveShared(p.id)})]));
+    });
+  }).catch(function(){});
+}
+function answerInvite(id,yes){
+  sb.rpc("game_invite_respond",{p_project:id,p_accept:yes}).then(function(r){
+    if(r.error){msg("shdMsg",r.error.message||"تعذّر الرد على الدعوة.","err");return}
+    msg("shdMsg",yes?"تم قبول الدعوة. تجدها أدناه.":"تم رفض الدعوة.","ok");loadShared();
+  });
+}
+function leaveShared(id){
+  if(!window.confirm("ستغادر هذه اللعبة ولن تراها بعد الآن. هل تريد المتابعة؟"))return;
+  sb.rpc("game_member_remove",{p_project:id,p_user:user.id}).then(function(r){
+    if(r.error){msg("shdMsg",r.error.message||"تعذّرت المغادرة.","err");return}
+    if(id===curId){curId=null;setHash(null);myRole="owner";ownerMail="";applyRole();setDirty(true)}
+    msg("shdMsg","غادرت اللعبة.","ok");loadShared();
+  });
+}
+function shErr(e){var m=(e&&e.message)||"";
+  if(/game_member_add|game_members_list|schema cache|does not exist/i.test(m)&&!/[\u0600-\u06FF]/.test(m))return "المشاركة غير مفعّلة بعد: شغّل ملف game-share.sql في Supabase.";
+  return m||"تعذّر تنفيذ العملية."}
+function refreshMembers(){
+  if(!sb||!curId||myRole!=="owner")return;
+  var id=curId;
+  sb.rpc("game_members_list",{p_project:id}).then(function(r){
+    if(id!==curId)return;
+    var ul=$("shList");ul.textContent="";
+    if(r.error){msg("shMsg",shErr(r.error),"err");return}
+    var d=r.data||[];
+    if(!d.length){var li0=document.createElement("li"),sm0=document.createElement("small");sm0.textContent="لم تشارك هذه اللعبة مع أحد.";li0.appendChild(sm0);ul.appendChild(li0);return}
+    d.forEach(function(m){
+      var li=document.createElement("li"),sp=document.createElement("span");
+      sp.textContent=(m.email||"—")+" · "+roleAr(m.role)+(m.status==="pending"?" · بانتظار القبول":"");
+      var b=document.createElement("button");b.type="button";b.className="link del";b.textContent="إزالة";
+      b.onclick=function(){
+        sb.rpc("game_member_remove",{p_project:id,p_user:m.user_id}).then(function(x){
+          if(x.error)msg("shMsg",shErr(x.error),"err");else{msg("shMsg","تمت الإزالة.","ok");refreshMembers()}
+        });
+      };
+      li.appendChild(sp);li.appendChild(b);ul.appendChild(li);
+    });
+  });
+}
+$("bInvite").onclick=function(){
+  if(!curId){msg("shMsg","احفظ المشروع أولاً.","err");return}
+  var em=$("shEmail").value.trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){msg("shMsg","اكتب بريداً صحيحاً.","err");return}
+  $("bInvite").disabled=true;
+  sb.rpc("game_member_add",{p_project:curId,p_email:em,p_role:$("shRole").value}).then(function(r){
+    $("bInvite").disabled=false;
+    if(r.error){msg("shMsg",shErr(r.error),"err");return}
+    $("shEmail").value="";msg("shMsg","أُرسلت الدعوة. إن كان البريد مسجلاً في المنصة سيظهر في القائمة أدناه «بانتظار القبول»، وتبدأ المشاركة عندما يقبلها.","ok");refreshMembers();
+  });
+};
 function loadList(){
   if(!sb)return;
-  sb.from("game_projects").select("id,name,updated_at").order("updated_at",{ascending:false}).then(function(r){
+  loadShared();
+  sb.from("game_projects").select("id,name,updated_at").eq("user_id",user.id).order("updated_at",{ascending:false}).then(function(r){
     var ul=$("plist");
     if(r.error){ul.innerHTML="";msg("pmsg",dbErr(r.error),"err");return}
     msg("pmsg","");
@@ -332,24 +438,37 @@ function loadList(){
   });
 }
 function save(){
-  if(!sb)return;
+  if(!sb||myRole==="viewer")return;
   var c=readUI(),payload={name:c.name,template:c.template,config:cfgBody(c)};
   $("bSave").disabled=true;msg("msg","جارٍ الحفظ…");
   var q=curId?sb.from("game_projects").update(payload).eq("id",curId).select("id").single():sb.from("game_projects").insert(payload).select("id").single();
   q.then(function(r){
     $("bSave").disabled=false;
     if(r.error){msg("msg",dbErr(r.error),"err");return}
-    curId=r.data.id;setHash(curId);setDirty(false);msg("msg","تم حفظ المشروع في حسابك.","ok");loadList();refreshMeta();refreshAssetList();
+    curId=r.data.id;setHash(curId);setDirty(false);msg("msg",myRole==="editor"?"تم حفظ تعديلاتك في اللعبة.":"تم حفظ المشروع في حسابك.","ok");loadList();applyRole();refreshMeta();if(myRole==="owner")refreshAssetList();
   });
 }
 function openProject(id){
   if(!sb||!confirmLeave())return;
   msg("msg","جارٍ فتح المشروع…");
-  sb.from("game_projects").select("id,name,template,config").eq("id",id).maybeSingle().then(function(r){
+  sb.from("game_projects").select("id,name,template,config,user_id").eq("id",id).maybeSingle().then(function(r){
     if(r.error){msg("msg",dbErr(r.error),"err");return}
     if(!r.data){msg("msg","المشروع غير موجود أو لا تملك صلاحية الوصول إليه.","err");return}
-    var c=normCfg(Object.assign({},r.data.config,{name:r.data.name}),r.data.template);
-    curId=r.data.id;writeUI(c);setHash(curId);build();setDirty(false);msg("msg","تم فتح «"+c.name+"».","ok");loadList();refreshMeta();loadAssets();
+    var d=r.data,c=normCfg(Object.assign({},d.config,{name:d.name}),d.template);
+    function fin(role,mail){
+      myRole=role;ownerMail=mail||"";
+      curId=d.id;writeUI(c);setHash(curId);build();setDirty(false);msg("msg","تم فتح «"+c.name+"».","ok");
+      loadList();applyRole();
+      if(role==="owner"){refreshMeta();loadAssets();refreshMembers()}else{resetAssets();curMeta=null;versions=[]}
+    }
+    if(d.user_id===user.id){fin("owner");return}
+    sb.rpc("game_my_role",{p_project:d.id}).then(function(x){
+      var role=x&&x.data;if(role!=="editor"&&role!=="viewer"){msg("msg","لا تملك صلاحية الوصول إلى هذا المشروع.","err");return}
+      sb.rpc("game_shared_with_me").then(function(y){
+        var it=((y&&y.data)||[]).filter(function(z){return z.id===d.id})[0];
+        fin(role,it&&it.owner_email);
+      });
+    });
   });
 }
 function delProject(id){
@@ -358,14 +477,14 @@ function delProject(id){
     if(r.error){msg("pmsg",dbErr(r.error),"err");return}
     if(!r.data||!r.data.length){msg("pmsg","تعذّر الحذف: المشروع غير موجود أو لا تملك صلاحية حذفه.","err");return}
     if(id===curId){curId=null;setHash(null);setDirty(true)}
-    msg("pmsg","تم حذف المشروع.","ok");loadList();refreshMeta();
+    msg("pmsg","تم حذف المشروع.","ok");loadList();applyRole();refreshMeta();
   });
 }
 $("plist").onclick=function(ev){var b=ev.target.closest("button[data-a]");if(!b)return;var id=b.getAttribute("data-id");if(b.getAttribute("data-a")==="open")openProject(id);else delProject(id)};
 $("bSave").onclick=save;
 $("bNew").onclick=function(){
   if(!confirmLeave())return;
-  curId=null;setHash(null);writeUI(normCfg({},"city"));resetAssets();build();setDirty(false);msg("msg","مشروع جديد.","ok");loadList();refreshMeta();
+  curId=null;myRole="owner";ownerMail="";setHash(null);writeUI(normCfg({},"city"));resetAssets();build();setDirty(false);msg("msg","مشروع جديد.","ok");loadList();applyRole();refreshMeta();
 };
 
 /* ===== التصدير والاستيراد (الإعدادات فقط؛ لا بيانات حساب ولا معرّفات) ===== */
@@ -534,7 +653,7 @@ function renderStats(r){
   $("statTxt").textContent="مرات البدء: "+d.starts+"  |  مرات الإتمام: "+d.completes+"  |  أخطاء التشغيل: "+d.errors+(d.last_error?"  |  آخر خطأ: "+d.last_error:"");
 }
 function refreshMeta(){
-  if(!sb||!curId){curMeta=null;versions=[];showPanels(false);return}
+  if(!sb||!curId||myRole!=="owner"){curMeta=null;versions=[];showPanels(false);return}
   var id=curId;
   Promise.all([
     sb.from("game_projects").select("id,name,template,config,slug,visibility,published_version").eq("id",id).maybeSingle(),
