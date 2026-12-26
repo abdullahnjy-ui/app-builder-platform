@@ -3,10 +3,10 @@ import * as THREE from 'three';
 const root = document.querySelector('#game-root');
 const $ = (id) => document.getElementById(id);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x91b7cb);
-scene.fog = new THREE.Fog(0x91b7cb, 95, 260);
+scene.background = new THREE.Color(0x9cc4e4);
+scene.fog = new THREE.Fog(0xb9d3e6, 110, 520);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .1, 500);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 900);
 camera.position.set(0, 7, 13);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
@@ -16,23 +16,30 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 root.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xd8edff, 0x5a4930, 2.0));
-const sun = new THREE.DirectionalLight(0xffe2b4, 2.2);
-sun.position.set(-35, 60, 25); sun.castShadow = true;
+scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x4a5a3a, 1.9));
+const sun = new THREE.DirectionalLight(0xfff0d0, 2.6);
+sun.position.set(-70, 90, -40); sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-100; sun.shadow.camera.right=100; sun.shadow.camera.top=100; sun.shadow.camera.bottom=-100;
 scene.add(sun);
 
 const mat = (color, roughness=.8, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
-const sandMat=mat(0xc6a16a), roadMat=mat(0x303943), lineMat=mat(0xe9e6d9), darkMat=mat(0x111820), tireMat=mat(0x090b0e), glassMat=new THREE.MeshStandardMaterial({color:0x193344,metalness:.45,roughness:.2});
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(600,600),sandMat); ground.rotation.x=-Math.PI/2; ground.position.y=-.12; ground.receiveShadow=true; scene.add(ground);
+const sandMat=mat(0x56743d), roadMat=mat(0x353b43,.9), lineMat=mat(0xf2f0e6), yellowMat=mat(0xe8b923), darkMat=mat(0x111820), tireMat=mat(0x090b0e), glassMat=new THREE.MeshStandardMaterial({color:0x193344,metalness:.45,roughness:.2});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),sandMat); ground.rotation.x=-Math.PI/2; ground.position.y=-.12; ground.receiveShadow=true; scene.add(ground);
 
 // Closed oval circuit: elliptical centerline.
 const RX=48, RZ=31, ROAD_W=12, SEGMENTS=240;
-function pointAt(t, offset=0, y=0){
+function centerAt(t){
   const a=t*Math.PI*2;
-  const x=(RX+offset)*Math.cos(a), z=(RZ+offset)*Math.sin(a);
-  return new THREE.Vector3(x,y,z);
+  const w=1+.08*Math.sin(3*a+.6)+.04*Math.sin(5*a+1.9);
+  return {x:RX*w*Math.cos(a), z:RZ*w*Math.sin(a)};
 }
+// Offset is measured perpendicular to the road, so the road keeps a constant width in curves.
+function pointAt(t, offset=0, y=0){
+  const c=centerAt(t),c2=centerAt(t+.0005);
+  const dx=c2.x-c.x,dz=c2.z-c.z,l=Math.hypot(dx,dz)||1;
+  return new THREE.Vector3(c.x+(dz/l)*offset,y,c.z-(dx/l)*offset);
+}
+const TRACK_LEN=(()=>{let L=0,p=centerAt(0);for(let i=1;i<=720;i++){const q=centerAt(i/720);L+=Math.hypot(q.x-p.x,q.z-p.z);p=q;}return L;})();
 function makeRibbon(inner, outer, material, y=.02){
   const verts=[], idx=[];
   for(let i=0;i<=SEGMENTS;i++){
@@ -46,25 +53,83 @@ function makeRibbon(inner, outer, material, y=.02){
 }
 makeRibbon(-ROAD_W/2,ROAD_W/2,roadMat,.015);
 makeRibbon(-ROAD_W/2-.25,-ROAD_W/2+.05,lineMat,.035);
-makeRibbon(ROAD_W/2-.05,ROAD_W/2+.25,lineMat,.035);
-makeRibbon(-ROAD_W/2-1.2,-ROAD_W/2-.65,mat(0xb4b6b2),.025);
-makeRibbon(ROAD_W/2+.65,ROAD_W/2+1.2,mat(0xb4b6b2),.025);
+makeRibbon(ROAD_W/2-.05,ROAD_W/2+.25,yellowMat,.035);
+makeRibbon(-ROAD_W/2-1.2,-ROAD_W/2-.65,mat(0x8f9690),.025);
+makeRibbon(ROAD_W/2+.65,ROAD_W/2+1.2,mat(0x8f9690),.025);
 
 // Dashed center markers.
 for(let i=0;i<SEGMENTS;i+=6){const t=i/SEGMENTS;const p=pointAt(t,0,.045);const dash=new THREE.Mesh(new THREE.BoxGeometry(.22,.035,2.0),lineMat);dash.position.copy(p);dash.rotation.y=-t*Math.PI*2;scene.add(dash);}
 
-// Decorative desert rocks and low-poly shrubs.
-for(let i=0;i<115;i++){
-  const a=Math.random()*Math.PI*2, r=65+Math.random()*85;
-  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.5+Math.random()*1.8,0),mat(Math.random()>.5?0x8c7657:0x6d6658));
-  rock.position.set(Math.cos(a)*r,.1,Math.sin(a)*r);rock.scale.y=.45+Math.random()*.7;rock.rotation.set(Math.random(),Math.random(),Math.random());rock.castShadow=true;scene.add(rock);
+// Alpine environment: sky dome, snowy mountains, pine forest, rocks, guardrails, sun glare.
+(function sky(){
+  const g=new THREE.SphereGeometry(700,24,16),cols=[],pos=g.attributes.position;
+  const top=new THREE.Color(0x4f8fd0),mid=new THREE.Color(0xa9cdea),low=new THREE.Color(0xe4eef5);
+  for(let i=0;i<pos.count;i++){const h=Math.max(0,pos.getY(i)/700);const c=h<.25?low.clone().lerp(mid,h/.25):mid.clone().lerp(top,Math.min(1,(h-.25)/.6));cols.push(c.r,c.g,c.b);}
+  g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false}));scene.add(m);
+})();
+function rnd(a,b){return a+Math.random()*(b-a);}
+function makeMountain(x,z,radius,height){
+  const g=new THREE.ConeGeometry(radius,height,14,8),pos=g.attributes.position,cols=[];
+  for(let i=0;i<pos.count;i++){
+    const y=pos.getY(i),k=1-(y+height/2)/height;
+    if(y<height/2-.01){pos.setX(i,pos.getX(i)*(1+(Math.random()-.5)*.28*k));pos.setZ(i,pos.getZ(i)*(1+(Math.random()-.5)*.28*k));pos.setY(i,y+(Math.random()-.5)*height*.05);}
+  }
+  g.computeVertexNormals();
+  const n=g.toNonIndexed(),p2=n.attributes.position;
+  for(let i=0;i<p2.count;i++){const h=(p2.getY(i)+height/2)/height;const c=h>.62?new THREE.Color(0xf4f7fa):h>.45?new THREE.Color(0x8b8f94):new THREE.Color(0x4f6a3f).lerp(new THREE.Color(0x6f6f68),h*1.6);cols.push(c.r,c.g,c.b);}
+  n.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+  const m=new THREE.Mesh(n,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,flatShading:true}));
+  m.position.set(x,height/2-1,z);m.castShadow=false;scene.add(m);
 }
-for(let i=0;i<34;i++){
-  const a=i/34*Math.PI*2, p=pointAt(a/(Math.PI*2),ROAD_W/2+5);
-  const post=new THREE.Group();post.position.set(p.x,0,p.z);
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,1.8,6),mat(0xe5e0d2));pole.position.y=.9;post.add(pole);
-  const cap=new THREE.Mesh(new THREE.BoxGeometry(.55,.22,.3),mat(0xff633d));cap.position.y=1.7;post.add(cap);scene.add(post);
+for(let i=0;i<30;i++){
+  const a=i/30*Math.PI*2+rnd(-.08,.08),r=rnd(150,230);
+  makeMountain(Math.cos(a)*r*1.25,Math.sin(a)*r,rnd(45,80),rnd(70,150));
 }
+// Pine forest (instanced for speed).
+{
+  const N=520,trunkG=new THREE.CylinderGeometry(.25,.35,2.2,6),coneG=new THREE.ConeGeometry(2.1,6,8);
+  const trunks=new THREE.InstancedMesh(trunkG,mat(0x5a4330),N),cones=new THREE.InstancedMesh(coneG,mat(0x2f5a34,.9),N);
+  const d=new THREE.Object3D();let k=0;
+  while(k<N){
+    const a=Math.random()*Math.PI*2,r=rnd(.9,1.9);
+    const x=Math.cos(a)*RX*r*1.05,z=Math.sin(a)*RZ*r*1.05;
+    const t=((Math.atan2(z/RZ,x/RX)/(Math.PI*2))+1)%1;
+    const rd=pointAt(t,0,0);if(Math.hypot(x-rd.x,z-rd.z)<ROAD_W/2+7)continue;
+    const sc=rnd(.8,1.7);
+    d.position.set(x,1.1*sc,z);d.scale.set(sc,sc,sc);d.rotation.set(0,Math.random()*6,0);d.updateMatrix();trunks.setMatrixAt(k,d.matrix);
+    d.position.y=(2.2+3)*sc;d.updateMatrix();cones.setMatrixAt(k,d.matrix);k++;
+  }
+  trunks.castShadow=cones.castShadow=true;scene.add(trunks);scene.add(cones);
+}
+// Boulders near the road shoulder.
+for(let i=0;i<46;i++){
+  const t=Math.random(),side=Math.random()>.5?1:-1,p=pointAt(t,side*(ROAD_W/2+rnd(7,18)),.1);
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(.9,3.2),0),mat(Math.random()>.5?0x77736c:0x5f5d58,.95));
+  rock.position.copy(p);rock.scale.y=rnd(.55,1);rock.rotation.set(Math.random(),Math.random(),Math.random());rock.castShadow=true;scene.add(rock);
+}
+// Guardrails on both sides (instanced boxes following the road).
+{
+  const M=110,railG=new THREE.BoxGeometry(.18,.55,3.6),postG=new THREE.BoxGeometry(.14,.8,.14);
+  const rails=new THREE.InstancedMesh(railG,mat(0xb9bec3,.45,.6),M*2),posts=new THREE.InstancedMesh(postG,mat(0x6d7378),M*2);
+  const d=new THREE.Object3D();let k=0;
+  for(const side of [-1,1])for(let i=0;i<M;i++){
+    const t=i/M,p=pointAt(t,side*(ROAD_W/2+2.1),0),tan=tangentAt(t);
+    d.position.set(p.x,.62,p.z);d.rotation.set(0,Math.atan2(tan.x,tan.z),0);d.updateMatrix();rails.setMatrixAt(k,d.matrix);
+    d.position.y=.4;d.updateMatrix();posts.setMatrixAt(k,d.matrix);k++;
+  }
+  rails.castShadow=true;scene.add(rails);scene.add(posts);
+}
+// Sun glare sprite (soft additive flare toward the sun).
+(function glare(){
+  try{
+    const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');if(!x)return;
+    const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,250,225,.95)');g.addColorStop(.25,'rgba(255,235,170,.45)');g.addColorStop(1,'rgba(255,220,150,0)');
+    x.fillStyle=g;x.fillRect(0,0,128,128);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false}));
+    sp.position.copy(sun.position).normalize().multiplyScalar(560);sp.scale.set(190,190,1);scene.add(sp);
+  }catch(e){}
+})();
 
 // Start/finish gantry and checker stripe.
 const startP=pointAt(0,0);
@@ -88,13 +153,20 @@ function buildCar(color=0xff5636){
     const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.3,12),mat(0x9ba5ad,.3,.7));hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);car.add(hub);
   }
   const lights=mat(0xffe6a3,.3);for(const x of [-.72,.72]){const l=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.08),lights);l.position.set(x,.98,2.14);car.add(l);}
+  const tail=new THREE.MeshStandardMaterial({color:0xff2a1a,emissive:0xff2210,emissiveIntensity:1.6,roughness:.3});
+  for(const x of [-.78,.78]){const l=new THREE.Mesh(new THREE.BoxGeometry(.5,.2,.08),tail);l.position.set(x,1.0,-2.14);car.add(l);}
+  const wingMat=mat(0x14181d,.4,.3);
+  const wing=new THREE.Mesh(new THREE.BoxGeometry(2.3,.1,.62),wingMat);wing.position.set(0,1.78,-2.0);wing.castShadow=true;car.add(wing);
+  for(const x of [-.75,.75]){const st=new THREE.Mesh(new THREE.BoxGeometry(.1,.6,.18),wingMat);st.position.set(x,1.45,-1.95);car.add(st);}
+  for(const x of [-1.18,1.18]){const mr=new THREE.Mesh(new THREE.BoxGeometry(.18,.14,.3),mat(color,.3,.3));mr.position.set(x,1.3,.55);car.add(mr);}
+  const diff=new THREE.Mesh(new THREE.BoxGeometry(1.7,.22,.3),darkMat);diff.position.set(0,.55,-2.1);car.add(diff);
   car.userData.wheels=wheels;return car;
 }
-const player=buildCar(0xff5538);scene.add(player);
+const player=buildCar(0xd8242a);scene.add(player);
 const opponents=[
- {mesh:buildCar(0x28a7e8),progress:.012,speed:18,lane:-2.0},
- {mesh:buildCar(0xf2c230),progress:.025,speed:19,lane:2.0},
- {mesh:buildCar(0x9c70dc),progress:.04,speed:17,lane:0}
+ {mesh:buildCar(0xf0b323),progress:.012,speed:18,lane:-2.0},
+ {mesh:buildCar(0x17a05a),progress:.025,speed:19,lane:2.0},
+ {mesh:buildCar(0x2c7be0),progress:.04,speed:17,lane:0}
 ];
 opponents.forEach(o=>scene.add(o.mesh));
 
@@ -174,14 +246,14 @@ function update(dt){
     const steer=(input('left')?-1:0)+(input('right')?1:0);
     state.steer=THREE.MathUtils.damp(state.steer,steer,5,dt);
     const speedFactor=.25+state.speed/MAX_SPEED;
-    state.progress+=dt*(state.speed/(2*Math.PI*((RX+RZ)/2)))*.95;
+    state.progress+=dt*(state.speed/TRACK_LEN)*.95;
     const lane=clamp(state.steer*2.4*speedFactor,-4.1,4.1);
     placeCar(player,state.progress,lane);
     player.rotation.y+=-state.steer*.08*speedFactor;
     player.userData.wheels.forEach(w=>w.rotation.x-=state.speed*dt*1.7);
     opponents.forEach((o,i)=>{
       const targetSpeed=o.speed+(Math.sin(state.time*.7+i)*1.4);
-      o.progress+=dt*(targetSpeed/(2*Math.PI*((RX+RZ)/2)))*.95;
+      o.progress+=dt*(targetSpeed/TRACK_LEN)*.95;
       placeCar(o.mesh,o.progress,o.lane);
       o.mesh.userData.wheels.forEach(w=>w.rotation.x-=targetSpeed*dt*1.7);
     });
@@ -191,9 +263,9 @@ function update(dt){
   }
   const p=player.position;
   const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
-  desiredCam.copy(p).addScaledVector(forward,-11);desiredCam.y+=6.2;
+  desiredCam.copy(p).addScaledVector(forward,-9);desiredCam.y+=4.3;
   camera.position.lerp(desiredCam,1-Math.exp(-4*dt));
-  lookTarget.copy(p).add(new THREE.Vector3(0,1.3,0)).addScaledVector(forward,5);
+  lookTarget.copy(p).add(new THREE.Vector3(0,1.6,0)).addScaledVector(forward,7);
   camera.lookAt(lookTarget);
 }
 function animate(){
