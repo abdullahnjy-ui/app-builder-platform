@@ -211,6 +211,23 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
   <p class="hint">النسخة المنشورة لقطة مستقلة: تعديل المسودة لا يغيّرها حتى تضغط «نشر» من جديد. «إيقاف النشر» يعطّل الرابط في الحال، و«رابط جديد» يُبطل الرابط القديم.</p>
 </section>
 
+<section class="panel hidden" id="relPanel" style="margin-top:18px" aria-label="النسخة التجريبية والتراجع">
+  <h2>🧪 النسخة التجريبية والتراجع</h2>
+  <p class="hint">جرّب التعديل أولاً في رابط خاص بك، ثم رقّه للمنشور. لا يرى اللاعبون النسخة التجريبية أبداً.</p>
+  <p class="hint" id="relState"></p>
+  <input type="text" id="stgLink" readonly aria-label="رابط المعاينة التجريبية" style="margin-top:10px" placeholder="رابط المعاينة يظهر هنا بعد إنشاء نسخة تجريبية">
+  <label class="hint" for="relVis" id="relVisLbl" style="display:block;margin-top:10px">نوع النشر عند الترقية (يلزم إن كانت اللعبة غير منشورة):</label>
+  <select id="relVis" aria-label="نوع النشر عند الترقية"><option value="public">عام (لكل من يملك الرابط)</option><option value="members">لأعضاء المنصة فقط</option></select>
+  <div class="btns">
+    <button class="btn" id="bStage" type="button">🧪 إنشاء نسخة تجريبية من المسودة</button>
+    <button class="btn sec" id="bStgOpen" type="button">👁 فتح المعاينة</button>
+    <button class="btn" id="bPromote" type="button">🚀 ترقية التجريبية إلى المنشورة</button>
+    <button class="btn sec" id="bRollback" type="button">↩️ تراجع للنسخة المنشورة السابقة</button>
+  </div>
+  <p class="msg" id="relMsg" role="status"></p>
+  <ul class="plist" id="relLog"></ul>
+</section>
+
 <section class="panel hidden" id="sharePanel" style="margin-top:18px" aria-label="مشاركة اللعبة">
   <h2>مشاركة هذه اللعبة</h2>
   <div class="two">
@@ -662,7 +679,7 @@ var LBL={levels:"المراحل",name:"الاسم",w:"العرض",h:"الارت�
 var VAL={mode:{free:"حر",stars:"تحدي النجوم",time:"ضد الوقت",levels:"مراحل"},car:{red:"حمراء",blue:"زرقاء",yellow:"تاكسي أصفر",green:"خضراء"},sound:{"true":"مفعّلة","false":"مكتومة"},popts:{"true":"مسموحة","false":"مغلقة"}};
 function fv(k,v){if(Array.isArray(v))return v.map(function(l){return l.speed+"/"+l.goal+"/"+l.cones}).join(" | ")+" (سرعة/نجوم/عوائق)";if(v===undefined)return "—";return VAL[k]&&VAL[k][String(v)]!==undefined?VAL[k][String(v)]:String(v)}
 function playUrl(slug){return location.href.split("#")[0].split("?")[0].replace(/[^\/]*$/,"")+"play.html?g="+slug}
-function showPanels(on){["pubPanel","verPanel","statPanel"].forEach(function(i){$(i).classList.toggle("hidden",!on)})}
+function showPanels(on){["pubPanel","relPanel","verPanel","statPanel"].forEach(function(i){$(i).classList.toggle("hidden",!on)})}
 function vcfg(v){return normCfg(Object.assign({},v.config,{name:v.name}),v.template)}
 function renderPub(proj){
   var vis=proj.visibility,pv=versions.filter(function(v){return v.id===proj.published_version})[0],t=VIS[vis]||VIS.private;
@@ -681,8 +698,8 @@ function renderVers(proj){
   if(!versions.length){ul.innerHTML="<li><small>لا توجد لقطات بعد.</small></li>";return}
   ul.innerHTML=versions.map(function(v){
     var d="";try{d=new Date(v.created_at).toLocaleDateString("ar")}catch(e){}
-    var pub=v.id===proj.published_version;
-    return '<li><span>الإصدار '+v.version+(v.label?" — "+esc(v.label):"")+' <small style="color:var(--muted)">'+esc(d)+'</small>'+(pub?'<span class="badge">المنشور</span>':"")+'</span><span class="acts"><button class="link" type="button" data-a="restore" data-id="'+esc(v.id)+'">استرجاع</button><button class="link" type="button" data-a="diff" data-id="'+esc(v.id)+'">مقارنة</button>'+(pub?"":'<button class="link del" type="button" data-a="vdel" data-id="'+esc(v.id)+'">حذف</button>')+'</span></li>';
+    var pub=v.id===proj.published_version,stg=v.id===proj.staging_version,prv=v.id===proj.previous_version,lock=pub||stg||prv;
+    return '<li><span>الإصدار '+v.version+(v.label?" — "+esc(v.label):"")+' <small style="color:var(--muted)">'+esc(d)+'</small>'+(pub?'<span class="badge">المنشور</span>':"")+(stg?'<span class="badge">تجريبي</span>':"")+(prv?'<span class="badge">للتراجع</span>':"")+'</span><span class="acts"><button class="link" type="button" data-a="restore" data-id="'+esc(v.id)+'">استرجاع</button><button class="link" type="button" data-a="diff" data-id="'+esc(v.id)+'">مقارنة</button>'+(lock?"":'<button class="link del" type="button" data-a="vdel" data-id="'+esc(v.id)+'">حذف</button>')+'</span></li>';
   }).join("");
 }
 function renderStats(r){
@@ -694,7 +711,7 @@ function refreshMeta(){
   if(!sb||!curId||myRole!=="owner"){curMeta=null;versions=[];showPanels(false);return}
   var id=curId;
   Promise.all([
-    sb.from("game_projects").select("id,name,template,config,slug,visibility,published_version").eq("id",id).maybeSingle(),
+    sb.from("game_projects").select("id,name,template,config,slug,visibility,published_version,staging_version,previous_version").eq("id",id).maybeSingle(),
     sb.from("game_versions").select("id,version,label,created_at,name,template,config").eq("project_id",id).order("version",{ascending:false}),
     sb.rpc("game_stats",{p_project:id})
   ]).then(function(a){
@@ -702,10 +719,76 @@ function refreshMeta(){
     var p=a[0],v=a[1];
     if(p.error||!p.data){showPanels(false);msg("pmsg","تعذّر تحميل النشر والإصدارات: "+(p.error?dbErr(p.error):"المشروع غير موجود"),"err");return}
     curMeta=p.data;versions=v.error?[]:(v.data||[]);
-    showPanels(true);renderPub(curMeta);renderVers(curMeta);renderStats(a[2]);
+    showPanels(true);renderPub(curMeta);renderVers(curMeta);renderStats(a[2]);relLoad();
     if(v.error)msg("vmsg","تعذّر تحميل الإصدارات: "+dbErr(v.error),"err");
   }).catch(function(e){showPanels(false);msg("pmsg","تعذّر تحميل النشر والإصدارات: "+dbErr(e),"err")});
 }
+/* ===== النسخة التجريبية والتراجع (5ج) ===== */
+var relSt=null;
+function relErr(e){var m=(e&&e.message)||"";if(e&&(e.code==="PGRST202"||/Could not find the function|schema cache/i.test(m)))return "غير مفعّل بعد: شغّل ملف game-staging.sql في Supabase.";return dbErr(e)}
+function relRender(s){
+  relSt=s;
+  var st=s&&s.staging,pr=s&&s.production,pv=s&&s.previous,t=[];
+  t.push(pr?"المنشورة الآن: الإصدار "+pr.version+".":"لا توجد نسخة منشورة بعد.");
+  t.push(st?"التجريبية: الإصدار "+st.version+" جاهزة للمعاينة.":"لا توجد نسخة تجريبية.");
+  t.push(pv?"السابقة للتراجع: الإصدار "+pv.version+".":"لا توجد نسخة سابقة للتراجع.");
+  $("relState").textContent=t.join(" ");
+  var slug=curMeta&&curMeta.slug,vis=curMeta&&curMeta.visibility;
+  $("stgLink").value=st&&slug?playUrl(slug)+"&stage=1":"";
+  $("bStgOpen").disabled=!st;$("bPromote").disabled=!st;$("bRollback").disabled=!pv;
+  var need=!vis||vis==="private";
+  $("relVis").classList.toggle("hidden",!need);$("relVisLbl").classList.toggle("hidden",!need);
+  var ul=$("relLog");ul.textContent="";
+  var AN={stage:"إنشاء نسخة تجريبية",promote:"ترقية إلى المنشورة",rollback:"تراجع"};
+  ((s&&s.log)||[]).forEach(function(x){
+    var li=document.createElement("li"),sp=document.createElement("span"),d="";
+    try{d=new Date(x.created_at).toLocaleString("ar")}catch(e){}
+    sp.textContent=(AN[x.action]||"عملية")+" — الإصدار "+x.version_no+" — "+d;li.appendChild(sp);ul.appendChild(li);
+  });
+}
+function relLoad(){
+  if(!sb||!curId||myRole!=="owner")return;
+  var id=curId;
+  sb.rpc("game_release_state",{p_project:id}).then(function(r){
+    if(id!==curId)return;
+    if(r.error){msg("relMsg","تعذّر تحميل حالة الإصدارات: "+relErr(r.error),"err");return}
+    relRender(r.data);
+  },function(e){msg("relMsg","تعذّر تحميل حالة الإصدارات: "+relErr(e),"err")});
+}
+var relBusy=false;
+function relRun(call,okTxt){
+  if(relBusy)return;relBusy=true;
+  ["bStage","bPromote","bRollback"].forEach(function(i){$(i).disabled=true});
+  var fin=function(){relBusy=false;refreshMeta()};
+  call().then(function(r){
+    if(r.error){msg("relMsg",relErr(r.error),"err");fin();return}
+    msg("relMsg",okTxt(),"ok");fin();
+  },function(e){msg("relMsg",relErr(e),"err");fin()});
+}
+$("bStage").onclick=function(){
+  if(!needSaved("relMsg"))return;
+  msg("relMsg","جارٍ إنشاء النسخة التجريبية…");
+  relRun(function(){return sb.rpc("game_stage",{p_project:curId})},function(){return "تم إنشاء النسخة التجريبية. افتح المعاينة وجرّبها؛ اللاعبون لا يرونها."});
+};
+$("bStgOpen").onclick=function(){
+  var u=$("stgLink").value;if(!u)return;
+  window.open(u,"_blank","noopener");
+};
+$("bPromote").onclick=function(){
+  if(!curId||!relSt||!relSt.staging)return;
+  var vis=curMeta&&curMeta.visibility,need=!vis||vis==="private",pick=need?$("relVis").value:null;
+  var txt="ستحلّ النسخة التجريبية (الإصدار "+relSt.staging.version+") محل المنشورة فوراً"+(need?(pick==="public"?" ويصبح الرابط عاماً لكل من يملكه.":" ويصبح الرابط لأعضاء المنصة فقط."):".")+"\nيمكنك التراجع بزر «تراجع» بعدها.\n\nتأكد أن اللعبة مناسبة للأطفال. هل تريد الترقية؟";
+  if(!window.confirm(txt))return;
+  msg("relMsg","جارٍ الترقية…");
+  relRun(function(){return sb.rpc("game_promote",{p_project:curId,p_visibility:pick})},function(){return "تمت الترقية. اللاعبون يرون الآن النسخة الجديدة."});
+};
+$("bRollback").onclick=function(){
+  if(!curId||!relSt||!relSt.previous)return;
+  if(!window.confirm("سيعود الرابط المنشور فوراً إلى الإصدار "+relSt.previous.version+". متابعة؟"))return;
+  msg("relMsg","جارٍ التراجع…");
+  var pubd=curMeta&&curMeta.visibility&&curMeta.visibility!=="private";
+  relRun(function(){return sb.rpc("game_rollback",{p_project:curId})},function(){return pubd?"تم التراجع. اللاعبون يرون الآن الإصدار السابق.":"تم التراجع. اللعبة غير منشورة حالياً؛ الإصدار السابق جاهز عند النشر."});
+};
 function needSaved(id){
   if(!curId){msg(id,"احفظ المشروع أولاً.","err");return false}
   if(dirty){msg(id,"احفظ التعديلات أولاً حتى يطابق المنشور ما تراه.","err");return false}
