@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الفحص الذاتي لوحدة الألعاب — منصة بناء التطبيقات</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--surface:#131921;--ink:#eef1f5;--muted:#9aa5b4;--line:#242d3a;--accent:#f5b83d;--accent-ink:#1a1305;--ok:#4cc38a;--err:#ff7a7a}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.7}
+.wrap{max-width:760px;margin:0 auto;padding:22px 18px 60px}
+h1{font-size:1.5rem;margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 18px}
+.btn{font:inherit;font-weight:700;background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:10px 22px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.a{color:var(--muted);margin-inline-start:12px;font-size:.9rem}
+.group{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 16px 10px;margin-top:16px}
+.group h2{font-size:1rem;margin:12px 0 4px;color:var(--accent)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);align-items:flex-start}
+li:first-child{border-top:0}
+.ic{width:1.4em;text-align:center;flex:none}
+.ok .ic{color:var(--ok)} .bad .ic{color:var(--err)} .skip .ic{color:var(--muted)}
+.det{display:block;color:var(--muted);font-size:.85rem}
+#sum{margin:16px 0 0;font-weight:700;font-size:1.05rem}
+#sum.ok{color:var(--ok)} #sum.bad{color:var(--err)}
+#stage{position:absolute;inset-inline-start:-9999px;top:0;width:260px;height:150px}
+#stage iframe{width:260px;height:150px;border:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>الفحص الذاتي لوحدة الألعاب</h1>
+  <p class="lead">اضغط الزر فتُجرى الفحوص داخل متصفحك وتظهر النتيجة هنا. لا يُحفظ شيء ولا يتغير شيء في حسابك.</p>
+  <button class="btn" id="run" type="button">▶ شغّل الفحص</button><span class="a" id="who"></span>
+  <p id="sum" role="status"></p>
+  <div id="out"></div>
+  <p class="lead" style="margin-top:22px">هذا الفحص يغطي المحرك والعزل وتشغيل أوضاع اللعب والاتصال بقاعدة البيانات. لا يغني عن تجربتك للّعبة بنفسك على الجوال.</p>
+</div>
+<div id="stage" aria-hidden="true"></div>
+<script src="game-engine.js?v=8"></script>
+<script>
+(function(){
+"use strict";
+var K=window.GameKit,sb=null,$=function(i){return document.getElementById(i)};
+try{sb=window.supabase.createClient("https://tlcpbqdqngosrcxjmlff.supabase.co","sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg")}catch(e){}
+var wait=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+var results=[],groups={};
+
+function group(name){
+  if(groups[name])return groups[name];
+  var d=document.createElement("div");d.className="group";
+  var h=document.createElement("h2");h.textContent=name;var u=document.createElement("ul");
+  d.appendChild(h);d.appendChild(u);$("out").appendChild(d);groups[name]=u;return u;
+}
+function addRow(g,title){
+  var li=document.createElement("li");li.className="skip";
+  var ic=document.createElement("span");ic.className="ic";ic.textContent="⏳";
+  var tx=document.createElement("span");var t=document.createElement("span");t.textContent=title;
+  var d=document.createElement("span");d.className="det";tx.appendChild(t);tx.appendChild(d);
+  li.appendChild(ic);li.appendChild(tx);group(g).appendChild(li);
+  return function(state,detail){li.className=state;ic.textContent=state==="ok"?"✓":state==="bad"?"✗":"–";d.textContent=detail||""};
+}
+async function check(g,title,fn){
+  var set=addRow(g,title),r;
+  try{r=await fn()}catch(e){r={ok:false,msg:"حدث خطأ غير متوقع: "+(e&&e.message||e)}}
+  if(r&&r.skip){set("skip",r.msg);results.push("skip");return}
+  set(r&&r.ok?"ok":"bad",(r&&r.msg)||"");results.push(r&&r.ok?"ok":"bad");
+}
+
+/* تشغيل لعبة داخل إطار معزول كما تفعل الصفحات الحقيقية، ومراقبة رسائلها */
+function runGame(cfg,ms){
+  return new Promise(function(resolve){
+    var f=document.createElement("iframe"),seen=[],err=null;
+    f.setAttribute("sandbox","allow-scripts");f.srcdoc=K.gameDoc(K.normCfg(cfg,"city"));
+    function on(e){
+      if(e.source!==f.contentWindow)return;var d=e.data;if(!d||d.__game!==1)return;
+      seen.push(d.type);if(d.type==="error")err=d.msg;
+    }
+    window.addEventListener("message",on);
+    $("stage").appendChild(f);
+    var t0=Date.now();
+    (function poll(){
+      if(seen.indexOf("ready")>=0){
+        f.contentWindow.postMessage({__game:1,cmd:"play"},"*");
+        setTimeout(function(){window.removeEventListener("message",on);f.remove();resolve({ready:true,err:err,seen:seen})},ms);
+      }else if(Date.now()-t0>5000){window.removeEventListener("message",on);f.remove();resolve({ready:false,err:err,seen:seen})}
+      else setTimeout(poll,100);
+    })();
+  });
+}
+
+/* هل تستطيع اللعبة داخل الصندوق قراءة الصفحة الأم؟ يجب ألا تستطيع */
+function probeSandbox(){
+  return new Promise(function(resolve){
+    var f=document.createElement("iframe"),done=false;
+    f.setAttribute("sandbox","allow-scripts");
+    f.srcdoc="<script>var r={};try{r.doc=!!parent.document.title}catch(e){r.doc=false}try{r.ls=!!localStorage.length||localStorage.setItem('x','1')===undefined}catch(e){r.ls=false}try{r.ck=document.cookie.length>=0&&document.cookie!==undefined&&(document.cookie='a=1',document.cookie.indexOf('a=1')>=0)}catch(e){r.ck=false}parent.postMessage({__probe:1,r:r},'*')<\/script>";
+    function on(e){if(e.source!==f.contentWindow||!e.data||!e.data.__probe)return;done=true;window.removeEventListener("message",on);f.remove();resolve(e.data.r)}
+    window.addEventListener("message",on);$("stage").appendChild(f);
+    setTimeout(function(){if(!done){window.removeEventListener("message",on);f.remove();resolve(null)}},3000);
+  });
+}
+
+async function readText(u){var r=await fetch(u+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("تعذّر قراءة "+u+" ("+r.status+")");return r.text()}
+
+async function runAll(){
+  $("out").textContent="";groups={};results=[];$("sum").textContent="";$("sum").className="";
+  $("run").disabled=true;
+  var G1="١) المحرك والإعدادات",G2="٢) تشغيل أوضاع اللعب",G3="٣) العزل والأمان",G4="٤) قاعدة البيانات";
+
+  await check(G1,"المحرك محمَّل وفيه القوالب والأوضاع",async function(){
+    var ok=K&&K.TEMPLATES&&K.TEMPLATES.city&&K.MODES&&K.MODES.length===4&&K.MAXLV===8&&typeof K.gameDoc==="function";
+    return{ok:!!ok,msg:ok?"":"ملف game-engine.js قديم أو ناقص. حدّث الصفحة بـ Cmd+Shift+R."};
+  });
+  await check(G1,"القيم الخطرة تُقصّ إلى حدودها",async function(){
+    var c=K.normCfg({speed:99,goal:1,cones:999,duration:1},"city");
+    var ok=c.speed<=10&&c.goal>=5&&c.cones<=60&&c.duration>=15;
+    return{ok:ok,msg:ok?"":"normCfg لا يقصّ القيم: "+JSON.stringify([c.speed,c.goal,c.cones,c.duration])};
+  });
+  await check(G1,"عدد المراحل لا يتجاوز 8 وقيمها ضمن الحدود",async function(){
+    var lv=[];for(var i=0;i<20;i++)lv.push({speed:50,goal:999,cones:500});
+    var c=K.normCfg({mode:"levels",levels:lv},"city");
+    var ok=c.levels.length<=8&&c.levels.every(function(l){return l.speed<=10&&l.goal<=50&&l.cones<=60});
+    return{ok:ok,msg:ok?"":"المراحل خارج الحدود"};
+  });
+  await check(G1,"ربط الصور والأصوات: القيم الخطرة تُرفض",async function(){
+    var png="data:image/png;base64,iVBORw0KGgo=";
+    var d=K.cleanAssetData({car:png,star:"data:image/svg+xml;base64,AAAA",cone:"javascript:alert(1)",collect:png,crash:"data:audio/wav;base64,UklGRg=="});
+    var ok=d.car===png&&!d.star&&!d.cone&&!d.collect&&!!d.crash;
+    var c=K.normCfg({assets:{car:"not-a-uuid",star:"0fda5615-3c3c-4841-a02e-780b78962138",evil:"0fda5615-3c3c-4841-a02e-780b78962138"}},"city");
+    ok=ok&&c.assets&&!c.assets.car&&!!c.assets.star&&!c.assets.evil;
+    return{ok:ok,msg:ok?"":"تنقية الأصول لا تعمل كما يجب"};
+  });
+  await check(G1,"اسم اللعبة الخبيث لا يكسر صفحة اللعبة",async function(){
+    var bad="<"+"/script><script>window.__x=1<"+"/script>";
+    var doc=K.gameDoc(K.normCfg({name:bad},"city"));
+    var ok=doc.indexOf("<"+"/script><script>window.__x")<0;
+    return{ok:ok,msg:ok?"":"اسم اللعبة يدخل الصفحة بلا تعقيم"};
+  });
+
+  var modes=[["free","حر (بلا نهاية)"],["stars","جمع النجوم"],["time","ضد الوقت"],["levels","المراحل"]];
+  for(var i=0;i<modes.length;i++){
+    await (function(m){return check(G2,"وضع «"+m[1]+"» يعمل دون أخطاء",async function(){
+      var cfg={mode:m[0],speed:10,sound:false};
+      var r=await runGame(cfg,1500);
+      if(!r.ready)return{ok:false,msg:"اللعبة لم تبدأ خلال 5 ثوانٍ"};
+      if(r.err)return{ok:false,msg:"خطأ من اللعبة: "+r.err};
+      if(r.seen.indexOf("state")<0)return{ok:false,msg:"اللعبة لم ترد على أمر التشغيل"};
+      return{ok:true,msg:""};
+    })})(modes[i]);
+  }
+
+  await check(G3,"اللعبة داخل الصندوق لا تقرأ الصفحة الأم ولا التخزين ولا الكوكيز",async function(){
+    var r=await probeSandbox();
+    if(!r)return{ok:false,msg:"لم تصل نتيجة الفحص"};
+    var ok=r.doc===false&&r.ls===false&&r.ck===false;
+    return{ok:ok,msg:ok?"":"تنبيه: صلاحيات زائدة داخل الصندوق "+JSON.stringify(r)};
+  });
+  await check(G3,"سياسة CSP تمنع الاتصال بالخارج داخل اللعبة",async function(){
+    var doc=K.gameDoc(K.normCfg({},"city"));
+    var ok=/default-src 'none'/.test(doc)&&!/connect-src/.test(doc)&&/media-src data:/.test(doc);
+    return{ok:ok,msg:ok?"":"سياسة CSP ناقصة أو أُضعفت"};
+  });
+  var pages=["games.html","play.html","game-engine.js"];
+  for(var j=0;j<pages.length;j++){
+    await (function(p){return check(G3,"الملف "+p+" خالٍ من allow-same-origin",async function(){
+      var t=await readText(p);var ok=!/allow-same-origin/.test(t);
+      return{ok:ok,msg:ok?"":"وُجدت allow-same-origin في "+p+" وهذا يُضعف العزل"};
+    })})(pages[j]);
+  }
+
+  var user=null;
+  if(sb){try{var s=await sb.auth.getSession();user=s&&s.data&&s.data.session&&s.data.session.user||null}catch(e){}}
+  $("who").textContent=user?("مسجّل الدخول: "+(user.email||"")):"غير مسجّل الدخول";
+  var needLogin={skip:true,msg:"تخطّي: سجّل الدخول إلى المنصة في هذا المتصفح ثم أعد الفحص."};
+  await check(G4,"قراءة الحصة (game_quota)",async function(){
+    if(!user)return needLogin;
+    var r=await sb.rpc("game_quota",{p_project:null});
+    if(r.error)return{ok:false,msg:"فشل: "+r.error.message+" — هل شغّلت game-assets.sql؟"};
+    var q=r.data;return{ok:!!q&&q.projects_max===30,msg:q?("مشاريعك "+q.projects+" من "+q.projects_max):""};
+  });
+  await check(G4,"قراءة مشاريعك وملفاتها",async function(){
+    if(!user)return needLogin;
+    var a=await sb.from("game_projects").select("id").limit(1);
+    var b=await sb.from("game_assets").select("id,name,size").limit(1);
+    if(a.error)return{ok:false,msg:"المشاريع: "+a.error.message};
+    if(b.error)return{ok:false,msg:"الملفات: "+b.error.message};
+    return{ok:true,msg:""};
+  });
+  await check(G4,"محتوى الملفات الخام محمي من القراءة المباشرة",async function(){
+    if(!user)return needLogin;
+    var r=await sb.from("game_assets").select("data").limit(1);
+    var ok=!!r.error&&/permission|denied|not allowed|policy/i.test(r.error.message||"");return{ok:ok,msg:ok?"":(r.error?"رسالة غير متوقعة: "+r.error.message:"تحذير: يمكن قراءة عمود data مباشرة!")};
+  });
+  await check(G4,"لعبة غير موجودة لا تُرجع أي أصول",async function(){
+    var r=await sb.rpc("get_published_game_assets",{p_slug:"000000000000"});
+    var ok=!r.error&&(r.data===null||r.data===undefined);
+    return{ok:ok,msg:ok?"":(r.error?"فشل: "+r.error.message:"أُرجعت بيانات للعبة غير موجودة")};
+  });
+  await check(G4,"لا يمكن كتابة ملف مباشرة في الجدول",async function(){
+    if(!user)return needLogin;
+    var r=await sb.from("game_assets").insert({project_id:"00000000-0000-4000-8000-000000000000",name:"x",kind:"image",mime:"image/png",size:100,data:"AAAA"});
+    var ok=!!r.error&&/permission|denied|not allowed|policy/i.test(r.error.message||"");return{ok:ok,msg:ok?"":(r.error?"رسالة غير متوقعة: "+r.error.message:"تحذير: الإدخال المباشر مسموح!")};
+  });
+
+  var bad=results.filter(function(x){return x==="bad"}).length,ok=results.filter(function(x){return x==="ok"}).length,sk=results.filter(function(x){return x==="skip"}).length;
+  $("sum").textContent=bad?("✗ فشل "+bad+" فحص من "+results.length+". انسخ لي الأسطر الحمراء كما هي."):("✓ نجحت "+ok+" فحوص"+(sk?(" وتخطّينا "+sk+" (تحتاج تسجيل دخول)"):"")+".");
+  $("sum").className=bad?"bad":"ok";
+  $("run").disabled=false;
+}
+$("run").onclick=function(){runAll()};
+if(!K)$("sum").textContent="تعذّر تحميل game-engine.js. حدّث الصفحة بـ Cmd+Shift+R.";
+})();
+</script>
+</body>
+</html>
