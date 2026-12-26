@@ -194,6 +194,21 @@ async function runAll(){
     var r=await sb.from("game_assets").select("data").limit(1);
     var ok=!!r.error&&/permission|denied|not allowed|policy/i.test(r.error.message||"");return{ok:ok,msg:ok?"":(r.error?"رسالة غير متوقعة: "+r.error.message:"تحذير: يمكن قراءة عمود data مباشرة!")};
   });
+  await check(G4,"تنبيهات المدير: المشترك العادي لا يصل إليها",async function(){
+    if(!user)return needLogin;
+    var r=await sb.rpc("game_alerts_list",{p_all:false});
+    if(r.error&&/schema cache|does not exist|Could not find/i.test(r.error.message||""))return{ok:false,msg:"التنبيهات غير مفعّلة: شغّل game-alerts.sql في Supabase."};
+    var p=await sb.from("profiles").select("role,status").eq("id",user.id).maybeSingle();
+    var adm=p&&p.data&&p.data.status==="active"&&(p.data.role==="admin"||p.data.role==="super_admin");
+    if(adm)return{ok:!r.error&&!!r.data&&Array.isArray(r.data.items),msg:r.error?("فشل للمدير: "+r.error.message):"أنت مدير: قرأتَ "+r.data.items.length+" تنبيهاً"};
+    return{ok:!!r.error&&/للمدير فقط/.test(r.error.message||""),msg:r.error?"":"تحذير: مشترك عادي استطاع قراءة التنبيهات!"};
+  });
+  await check(G4,"تنبيهات المدير: الزائر غير المسجّل ممنوع",async function(){
+    var c=window.supabase.createClient("https://tlcpbqdqngosrcxjmlff.supabase.co","sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg",{auth:{persistSession:false,autoRefreshToken:false,storageKey:"gt-anon"}});
+    var r=await c.rpc("game_alerts_list",{p_all:false});
+    if(r.error&&/schema cache|does not exist|Could not find/i.test(r.error.message||""))return{ok:false,msg:"التنبيهات غير مفعّلة: شغّل game-alerts.sql في Supabase."};
+    return{ok:!!r.error&&!r.data,msg:r.error?"":"تحذير: الزائر استطاع قراءة التنبيهات!"};
+  });
   await check(G4,"لعبة غير موجودة لا تُرجع أي أصول",async function(){
     var r=await sb.rpc("get_published_game_assets",{p_slug:"000000000000"});
     var ok=!r.error&&(r.data===null||r.data===undefined);

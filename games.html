@@ -178,6 +178,23 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
   <p id="statTxt" style="margin:0 0 8px"></p>
   <p class="hint">نسجّل فقط عدد مرات البدء والإتمام والأخطاء. لا نجمع أسماء ولا عناوين IP ولا بيانات اللاعبين.</p>
 </section>
+
+<section class="panel hidden" id="alertPanel" style="margin-top:18px" aria-label="تنبيهات المنصة">
+  <h2>تنبيهات الألعاب <span class="badge hidden" id="alBadge"></span></h2>
+  <ul class="plist" id="alList"></ul>
+  <p class="hint" id="alEmpty">لا توجد تنبيهات جديدة.</p>
+  <div class="btns" style="margin-top:10px">
+    <button type="button" class="btn sec" id="alAll">تمت قراءة الكل</button>
+    <button type="button" class="btn sec" id="alToggle">إظهار المقروءة أيضاً</button>
+  </div>
+  <div class="two" style="margin-top:8px">
+    <div><label for="alStep">نبّهني كل (عدد ألعاب منشورة)</label><input type="number" id="alStep" min="1" max="100000" step="1"></div>
+    <div><label for="alErr">نبّهني عند (أخطاء في ساعة)</label><input type="number" id="alErr" min="1" max="1000" step="1"></div>
+  </div>
+  <div class="btns"><button type="button" class="btn" id="alSave">حفظ الإعدادات</button></div>
+  <p class="msg" id="alMsg" role="status"></p>
+  <p class="hint">تظهر هذه اللوحة للمدير فقط. التنبيهات: أول نشر للعبة، وبلوغ عدد معيّن من الألعاب المنشورة، وتكرار الأخطاء في لعبة منشورة.</p>
+</section>
 </main>
 </div>
 
@@ -600,6 +617,56 @@ $("vlist").onclick=function(ev){
   }
 };
 
+
+/* ===== تنبيهات المدير ===== */
+var alAll=false;
+function alKind(k){return k==="errors"?"⚠️ ":k==="milestone"?"🎉 ":"🆕 "}
+function alFriendly(e){var m=(e&&e.message)||"";
+  if(/game_alerts_list|schema cache|does not exist|42883/i.test(m+(e&&e.code||"")))return "ميزة التنبيهات غير مفعّلة بعد. شغّل ملف game-alerts.sql في Supabase.";
+  return m||"تعذّر تحميل التنبيهات."}
+function renderAlerts(d){
+  var items=(d&&d.items)||[],ul=$("alList");ul.textContent="";
+  items.forEach(function(it){
+    var li=document.createElement("li"),tx=document.createElement("span"),b=document.createElement("strong");
+    b.textContent=alKind(it.kind)+(it.title||"");tx.appendChild(b);
+    var sub=[];if(it.detail)sub.push(it.detail);if(it.owner_email)sub.push(it.owner_email);
+    try{sub.push(new Date(it.created_at).toLocaleString("ar"))}catch(e){}
+    var sm=document.createElement("span");sm.className="hint";sm.style.display="block";sm.textContent=sub.join(" · ");tx.appendChild(sm);
+    li.appendChild(tx);
+    if(!it.is_read){var bt=document.createElement("button");bt.type="button";bt.className="link";bt.textContent="تمت القراءة";
+      bt.onclick=function(){alMark(it.id)};li.appendChild(bt)}
+    ul.appendChild(li);
+  });
+  $("alEmpty").classList.toggle("hidden",items.length>0);
+  var n=(d&&d.unread)|0,bd=$("alBadge");bd.textContent=n;bd.classList.toggle("hidden",n===0);
+  if(d&&d.settings){$("alStep").value=d.settings.milestone_step;$("alErr").value=d.settings.err_threshold}
+}
+function loadAlerts(){
+  return sb.rpc("game_alerts_list",{p_all:alAll}).then(function(r){
+    if(r.error){msg("alMsg",alFriendly(r.error),"err");return}
+    msg("alMsg","");renderAlerts(r.data);
+  }).catch(function(){msg("alMsg","تعذّر تحميل التنبيهات.","err")});
+}
+function alMark(id){
+  sb.rpc("game_alerts_mark",{p_id:id}).then(function(r){if(r.error)msg("alMsg",alFriendly(r.error),"err");else loadAlerts()});
+}
+$("alAll").onclick=function(){alMark(null)};
+$("alToggle").onclick=function(){alAll=!alAll;$("alToggle").textContent=alAll?"إخفاء المقروءة":"إظهار المقروءة أيضاً";loadAlerts()};
+$("alSave").onclick=function(){
+  var a=parseInt($("alStep").value,10),b=parseInt($("alErr").value,10);
+  if(!(a>=1&&a<=100000)||!(b>=1&&b<=1000)){msg("alMsg","أدخل عدد ألعاب بين 1 و100000، وعدد أخطاء بين 1 و1000.","err");return}
+  sb.rpc("game_alert_settings_set",{p_step:a,p_err:b}).then(function(r){
+    if(r.error)msg("alMsg",alFriendly(r.error),"err");else msg("alMsg","تم حفظ الإعدادات.","ok");
+  });
+};
+function initAlerts(){
+  sb.from("profiles").select("role,status").eq("id",user.id).maybeSingle().then(function(r){
+    var p=r&&r.data;
+    if(!p||p.status!=="active"||(p.role!=="admin"&&p.role!=="super_admin"))return;
+    $("alertPanel").classList.remove("hidden");loadAlerts();
+  }).catch(function(){});
+}
+
 /* ===== الإقلاع ===== */
 Object.keys(TEMPLATES).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=TEMPLATES[k].label;$("tpl").appendChild(o)});
 writeUI(normCfg({},"city"));syncRows();setState();renderAssets();
@@ -609,7 +676,7 @@ else{
     var s=x&&x.data&&x.data.session;
     if(!s){gate(false);return}
     user=s.user;$("email").textContent=(user&&user.email)||"";
-    gate(true);build();loadList();
+    gate(true);build();loadList();initAlerts();
     var m=(location.hash||"").match(/^#p=([0-9a-f\-]{36})$/i);
     if(m)openProject(m[1]);
   }).catch(function(){gate(false,"تعذّر التحقق من الدخول. أعد المحاولة.")});
