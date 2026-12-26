@@ -245,6 +245,24 @@ async function runAll(){
     }
     return{ok:!bad,msg:out.join(" | ")};
   });
+  await check(G4,"الذكاء الاصطناعي: دوال الحصة غير متاحة للمتصفح",async function(){
+    if(!user)return needLogin;
+    var r=await sb.rpc("game_ai_take",{p_user:user.id,p_limit:1000});
+    if(r.error&&/schema cache|does not exist|Could not find/i.test(r.error.message||""))return{ok:false,msg:"غير مفعّل: شغّل game-ai.sql في Supabase."};
+    var ok=!!r.error&&/permission|denied|not allowed/i.test(r.error.message||"");
+    return{ok:ok,msg:ok?"":(r.error?"رسالة غير متوقعة: "+r.error.message:"تحذير: المتصفح يستطيع حجز حصة الذكاء الاصطناعي!")};
+  });
+  await check(G4,"الذكاء الاصطناعي: دالة game-ai منشورة وتحمي نفسها (لا تستهلك حصة)",async function(){
+    if(!user)return needLogin;
+    var url="https://tlcpbqdqngosrcxjmlff.supabase.co/functions/v1/game-ai",key="sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg";
+    var a;try{a=await fetch(url,{method:"POST",headers:{apikey:key,"content-type":"application/json"},body:"{}"})}catch(e){return{ok:false,msg:"تعذّر الوصول إلى الدالة: غالباً لم تُنشر دالة game-ai بعد."}}
+    if(a.status===404)return{ok:false,msg:"دالة game-ai غير منشورة بعد."};
+    if(a.status===503)return{ok:false,msg:"الدالة منشورة لكن ANTHROPIC_API_KEY غير مضبوط في Supabase Secrets."};
+    if(a.status!==401)return{ok:false,msg:"تحذير: الزائر غير المسجّل لم يُرفض (الحالة "+a.status+")."};
+    var r=await sb.functions.invoke("game-ai",{body:{prompt:"   "}});
+    var st=r.error&&r.error.context&&r.error.context.status;
+    return{ok:st===400,msg:st===400?"":("ردّ غير متوقع للوصف الفارغ (الحالة "+st+")")};
+  });
   await check(G4,"لعبة غير موجودة لا تُرجع أي أصول",async function(){
     var r=await sb.rpc("get_published_game_assets",{p_slug:"000000000000"});
     var ok=!r.error&&(r.data===null||r.data===undefined);

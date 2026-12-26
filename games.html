@@ -34,7 +34,7 @@ h2{font-size:1.05rem;margin:0 0 12px}
 @media(max-width:820px){.grid{grid-template-columns:1fr}}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
 label{font-weight:500;display:block;margin-bottom:6px}
-input[type=text],input[type=number],select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:14px}
+input[type=text],input[type=number],select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:14px}
 input[type=range]{width:100%;margin:0 0 4px;accent-color:var(--accent)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .chk{display:flex;align-items:center;gap:8px;margin:4px 0 14px;font-weight:500}
@@ -74,6 +74,22 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 <p class="lead">اختر قالباً، عدّل الإعدادات، واحفظ مشروعك في حسابك لتعود إليه لاحقاً. يمكنك تصدير اللعبة ملفاً مستقلاً يعمل في أي متصفح.</p>
 <div class="grid">
   <div>
+  <section class="panel" id="aiPanel" aria-label="اقتراح بالذكاء الاصطناعي" style="margin-bottom:18px">
+    <h2>✨ اقتراح بالذكاء الاصطناعي</h2>
+    <label for="aiText">صف اللعبة أو المراحل التي تريدها</label>
+    <textarea id="aiText" rows="3" maxlength="500" placeholder="مثال: لعبة سهلة لطفل عمره 5 سنوات بسيارة خضراء وسرعة بطيئة"></textarea>
+    <label for="aiWant">ماذا تريد؟</label>
+    <select id="aiWant"><option value="game">لعبة كاملة (تغيّر الإعدادات الحالية)</option><option value="levels">مراحل فقط (تحل محل المراحل الحالية)</option></select>
+    <div class="btns"><button type="button" class="btn" id="aiGo">✨ اقترح</button></div>
+    <div id="aiOut" class="hidden">
+      <p id="aiNote" style="margin:0 0 6px"></p>
+      <pre class="diff" id="aiSum"></pre>
+      <div class="btns" style="margin-top:10px"><button type="button" class="btn" id="aiApply">تطبيق على المحرر</button><button type="button" class="btn sec" id="aiDrop">تجاهل</button></div>
+    </div>
+    <p class="msg" id="aiMsg" role="status"></p>
+    <p class="hint">الاقتراح إعدادات فقط ولا يُحفظ إلا إذا ضغطت «حفظ». الحد 10 طلبات في اليوم لكل مشترك.</p>
+  </section>
+
   <section class="panel" aria-label="إعدادات اللعبة">
     <h2>إعدادات اللعبة</h2>
     <label for="tpl">القالب</label>
@@ -785,6 +801,51 @@ function initAlerts(){
     $("alertPanel").classList.remove("hidden");loadAlerts();
   }).catch(function(){});
 }
+
+
+/* ===== اقتراح بالذكاء الاصطناعي (إعدادات فقط) ===== */
+var AIR=null,AIW="game",MODE_AR={free:"حر (بلا نهاية)",stars:"جمع النجوم",time:"ضد الوقت",levels:"مراحل"},CAR_AR={red:"حمراء",blue:"زرقاء",yellow:"صفراء",green:"خضراء"};
+function aiSummary(c){
+  var l=["الاسم: "+c.name,"الوضع: "+(MODE_AR[c.mode]||c.mode),"السيارة: "+(CAR_AR[c.car]||c.car),"السرعة: "+c.speed,"الأصوات: "+(c.sound?"مفعّلة":"مغلقة")];
+  if(c.mode==="stars")l.push("هدف النجوم: "+c.goal);
+  if(c.mode==="time")l.push("المدة: "+c.duration+" ثانية");
+  if(c.mode==="levels")(c.levels||[]).forEach(function(v,i){l.push("المرحلة "+(i+1)+": سرعة "+v.speed+"، هدف "+v.goal+"، عوائق "+v.cones)});
+  return l.join("\n");
+}
+function aiShow(d){
+  AIR=normCfg(d.config,"city");AIW=$("aiWant").value;
+  if(AIW==="levels"&&AIR.mode!=="levels"){AIR=null;msg("aiMsg","لم يُنتج الاقتراح مراحل. أعد المحاولة بوصف أوضح.","err");return}
+  $("aiNote").textContent=d.note||"";$("aiSum").textContent=aiSummary(AIR);$("aiOut").classList.remove("hidden");
+  msg("aiMsg","هذا اقتراح. راجعه ثم اضغط «تطبيق على المحرر»."+(typeof d.left==="number"?(" المتبقي لك اليوم: "+d.left+" طلبات."):""),"ok");
+}
+function aiFail(e){
+  var NOFN="ميزة الذكاء الاصطناعي غير مفعّلة بعد: يجب نشر دالة game-ai في Supabase.";
+  function show(m){msg("aiMsg",m||"تعذّر التوليد الآن. حاول لاحقاً.","err")}
+  var st=e&&e.context&&e.context.status;
+  if(e&&e.context&&typeof e.context.json==="function"){
+    e.context.json().then(function(j){show((j&&typeof j.error==="string"&&j.error)||(st===404?NOFN:""))},function(){show(st===404?NOFN:"")});
+  }else show((e&&e.name==="FunctionsFetchError")||/Failed to (fetch|send)|NetworkError|Relay/i.test((e&&e.message)||"")?NOFN:"");
+}
+$("aiGo").onclick=function(){
+  if(!sb)return;
+  var t=$("aiText").value.trim();
+  if(!t){msg("aiMsg","اكتب وصفاً أولاً.","err");return}
+  $("aiGo").disabled=true;$("aiOut").classList.add("hidden");AIR=null;msg("aiMsg","جارٍ التوليد… قد يستغرق 10 ثوانٍ.");
+  sb.functions.invoke("game-ai",{body:{prompt:t,want:$("aiWant").value}}).then(function(r){
+    $("aiGo").disabled=false;
+    if(r.error){aiFail(r.error);return}
+    if(!r.data||!r.data.config){msg("aiMsg","ردّ غير متوقع. حاول مرة أخرى.","err");return}
+    aiShow(r.data);
+  }).catch(function(e){$("aiGo").disabled=false;aiFail(e)});
+};
+$("aiApply").onclick=function(){
+  if(!AIR)return;
+  var cur=readUI(),over=AIW==="levels"?{mode:"levels",levels:AIR.levels}:AIR;
+  var c=normCfg(Object.assign({},cur,over,{w:cur.w,h:cur.h,popts:cur.popts,assets:cur.assets}),cur.template);
+  writeUI(c);build();setDirty(true);$("aiOut").classList.add("hidden");AIR=null;
+  msg("aiMsg","طُبّق الاقتراح على المحرر. اضغط «حفظ المشروع» إن أعجبك.","ok");
+};
+$("aiDrop").onclick=function(){AIR=null;$("aiOut").classList.add("hidden");msg("aiMsg","")};
 
 /* ===== الإقلاع ===== */
 Object.keys(TEMPLATES).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=TEMPLATES[k].label;$("tpl").appendChild(o)});
