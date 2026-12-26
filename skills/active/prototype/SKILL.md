@@ -22,7 +22,7 @@ description: بناء نموذج أولي سريع ومعزول لاختبار �
 - لا تضع مفتاحاً أو سراً أو كلمة مرور في أي ملف. الأسرار في Supabase Secrets وGitHub Secrets فقط.
 - لا تعدّل دوال Supabase ولا قاعدة البيانات ولا سياسات الصلاحيات: اكتب SQL أو كوداً مقترحاً في وصف الـ PR ليراجعه المالك.
 - لا تلمس منطق الاشتراكات والفوترة وWebhooks وIdempotency وAudit Log وصلاحيات Super Admin / Admin وحالات المتاجر إلا بطلب صريح من المالك.
-- لا تدمج ولا تنشر: فرع جديد وPull Request فقط.
+- لا تدمج ولا تنشر: فرع جديد وPull Request فقط. قبل فتح الـ PR شغّل الحارس `node scripts/guard/check.js --base origin/main`، واستدعِ `platform-reviewer` و`security-auditor`، واكتب الوصف بقالب `pr-reporter` (الأدوار الأربعة وقسم «مراجعة الأمان»).
 - لا تُضعف عزل iframe (`sandbox="allow-scripts allow-forms"` للتطبيقات، و`allow-scripts` لمعاينة الألعاب).
 
 ## التحقق
