@@ -387,7 +387,7 @@ $("pf_save").onclick=function(){
   });
 };
 
-function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 var cache={},apps={};
 var PUBST={draft:"مسودة",published:"منشور",suspended:"موقوف",transferred:"منقول"};
 function siteLink(slug){return location.origin+location.pathname.replace(/[^\/]*$/,"")+"app.html?s="+slug}
