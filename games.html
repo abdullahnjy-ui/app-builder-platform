@@ -740,7 +740,7 @@ function relRender(s){
   $("relState").textContent=t.join(" ");
   var slug=curMeta&&curMeta.slug,vis=curMeta&&curMeta.visibility;
   $("stgLink").value=st&&slug?playUrl(slug)+"&stage=1":"";
-  $("bStgOpen").disabled=!st;$("bPromote").disabled=!st;$("bRollback").disabled=!pv;
+  $("bStage").disabled=false;$("bStgOpen").disabled=!st;$("bPromote").disabled=!st;$("bRollback").disabled=!pv;
   var need=!vis||vis==="private";
   $("relVis").classList.toggle("hidden",!need);$("relVisLbl").classList.toggle("hidden",!need);
   var ul=$("relLog");ul.textContent="";
@@ -764,7 +764,7 @@ var relBusy=false;
 function relRun(call,okTxt){
   if(relBusy)return;relBusy=true;
   ["bStage","bPromote","bRollback"].forEach(function(i){$(i).disabled=true});
-  var fin=function(){relBusy=false;refreshMeta()};
+  var fin=function(){relBusy=false;$("bStage").disabled=false;refreshMeta()};
   call().then(function(r){
     if(r.error){msg("relMsg",relErr(r.error),"err");fin();return}
     msg("relMsg",okTxt(),"ok");fin();
