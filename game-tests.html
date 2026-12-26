@@ -292,6 +292,20 @@ async function runAll(){
     var ok=!r.error&&(r.data===null||r.data===undefined);
     return{ok:ok,msg:ok?"":(r.error?"فشل: "+r.error.message:"أُرجعت بيانات للعبة غير موجودة")};
   });
+  await check(G4,"الأرشفة: الدالة مفعّلة وترفض مشروعاً ليس لك",async function(){
+    if(!user)return needLogin;
+    var r=await sb.rpc("game_archive",{p_project:"00000000-0000-4000-8000-000000000000",p_archived:false});
+    if(r.error&&/schema cache|does not exist|Could not find/i.test(r.error.message||""))return{ok:false,msg:"غير مفعّل: شغّل game-monitor.sql في Supabase."};
+    var ok=!!r.error&&/غير موجود/.test(r.error.message||"");
+    return{ok:ok,msg:ok?"":(r.error?"رسالة غير متوقعة: "+r.error.message:"تحذير: قبلت الدالة مشروعاً غير موجود")};
+  });
+  await check(G4,"تقرير المدير: يُرجَع للمدير فقط ويُرفض لغيره",async function(){
+    if(!user)return needLogin;
+    var r=await sb.rpc("game_admin_report");
+    if(r.error&&/schema cache|does not exist|Could not find/i.test(r.error.message||""))return{ok:false,msg:"غير مفعّل: شغّل game-monitor.sql في Supabase."};
+    var ok=r.error?/غير مصرّح/.test(r.error.message||""):(!!r.data&&!!r.data.ai&&!!r.data.games);
+    return{ok:ok,msg:ok?"":(r.error?"رسالة غير متوقعة: "+r.error.message:"ردّ غير متوقع")};
+  });
   await check(G4,"لعبة غير موجودة لا تُرجع أي أصول",async function(){
     var r=await sb.rpc("get_published_game_assets",{p_slug:"000000000000"});
     var ok=!r.error&&(r.data===null||r.data===undefined);
