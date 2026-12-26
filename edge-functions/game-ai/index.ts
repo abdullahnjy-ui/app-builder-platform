@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
       if (!g.ok) console.error("gemini failed", g.status);
       if (g.ok) {
         const out = await g.json();
-        const txt = String((out?.candidates?.[0]?.content?.parts ?? []).find((x: any) => !x?.thought && typeof x?.text === "string")?.text ?? "").replace(/^\s*```(?:json)?|```\s*$/g, "").trim();
+        const txt = String((out?.candidates?.[0]?.content?.parts ?? []).find((x: any) => !x?.thought && typeof x?.text === "string")?.text ?? "").replace(/^\s*\x60{3}(?:json)?|\x60{3}\s*$/g, "").trim();
         const parsed = JSON.parse(txt);
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && (want !== "levels" || (Array.isArray(parsed.levels) && parsed.levels.length))) { input = parsed; backup = true; }
       }
