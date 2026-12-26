@@ -139,6 +139,17 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
   </section>
 </div>
 
+<section class="panel" id="assetPanel" style="margin-top:18px" aria-label="الصور والأصوات">
+  <h2 style="margin-top:0">الصور والأصوات</h2>
+  <p class="hint" id="astHint">غيّر شكل السيارة والنجمة والمخروط، وأصوات الجمع والاصطدام. المسموح: PNG وJPG وWebP وMP3 وWAV، حتى 1 ميجابايت للملف.</p>
+  <p class="hint" id="astQuota" style="margin:6px 0 12px"></p>
+  <div id="astSlots"></div>
+  <h3 style="margin:16px 0 6px;font-size:1rem">ملفات المشروع</h3>
+  <ul class="plist" id="astList"></ul>
+  <input type="file" id="astFile" hidden>
+  <p class="msg" id="astMsg" role="status"></p>
+</section>
+
 <section class="panel hidden" id="pubPanel" style="margin-top:18px" aria-label="النشر والمشاركة">
   <h2>النشر والمشاركة</h2>
   <p class="hint" id="pubState"></p>
@@ -170,7 +181,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 </main>
 </div>
 
-<script src="game-engine.js?v=7"></script>
+<script src="game-engine.js?v=8"></script>
 
 <script>
 (function(){
@@ -220,14 +231,15 @@ $("bAddLv").onclick=function(){
 };
 
 /* ===== الواجهة <-> الإعدادات ===== */
+var AS={},AD={},ADID={},LA=[];
 function readUI(){
   var p=$("gpreset").value,w,h;
   if(p==="custom"){w=$("gw").value;h=$("gh").value}else{var a=p.split("x");w=a[0];h=a[1]}
-  return normCfg({name:$("gname").value,w:w,h:h,speed:$("gspeed").value,sound:$("gsound").checked,popts:$("gpopts").checked,mode:$("gmode").value,car:$("gcar").value,goal:$("ggoal").value,duration:$("gdur").value,levels:LV},$("tpl").value);
+  return normCfg({name:$("gname").value,w:w,h:h,speed:$("gspeed").value,sound:$("gsound").checked,popts:$("gpopts").checked,mode:$("gmode").value,car:$("gcar").value,goal:$("ggoal").value,duration:$("gdur").value,levels:LV,assets:AS},$("tpl").value);
 }
 function writeUI(c){
   $("tpl").value=c.template;$("gname").value=c.name;$("gmode").value=c.mode;$("gcar").value=c.car;
-  $("ggoal").value=c.goal;$("gdur").value=c.duration;LV=(c.levels||K.defaultLevels()).map(function(l){return{speed:l.speed,goal:l.goal,cones:l.cones}});renderLv();$("gspeed").value=c.speed;$("gsound").checked=c.sound;$("gpopts").checked=!!c.popts;
+  $("ggoal").value=c.goal;$("gdur").value=c.duration;LV=(c.levels||K.defaultLevels()).map(function(l){return{speed:l.speed,goal:l.goal,cones:l.cones}});renderLv();$("gspeed").value=c.speed;$("gsound").checked=c.sound;$("gpopts").checked=!!c.popts;AS=Object.assign({},c.assets||{});
   var key=c.w+"x"+c.h,pre=$("gpreset"),has=false;
   for(var i=0;i<pre.options.length;i++)if(pre.options[i].value===key)has=true;
   pre.value=has?key:"custom";$("gw").value=c.w;$("gh").value=c.h;
@@ -252,7 +264,7 @@ function build(){
   var f=document.createElement("iframe");
   f.setAttribute("sandbox","allow-scripts");f.setAttribute("allow","autoplay");f.title="معاينة اللعبة";
   f.style.aspectRatio=c.w+" / "+c.h;
-  f.srcdoc=gameDoc(c);
+  f.srcdoc=gameDoc(c,adFor(c));
   setBtns(false);frame=f;wrap.appendChild(f);
   f.addEventListener("load",function(){try{f.focus()}catch(e){}});
 }
@@ -310,7 +322,7 @@ function save(){
   q.then(function(r){
     $("bSave").disabled=false;
     if(r.error){msg("msg",dbErr(r.error),"err");return}
-    curId=r.data.id;setHash(curId);setDirty(false);msg("msg","تم حفظ المشروع في حسابك.","ok");loadList();refreshMeta();
+    curId=r.data.id;setHash(curId);setDirty(false);msg("msg","تم حفظ المشروع في حسابك.","ok");loadList();refreshMeta();refreshAssetList();
   });
 }
 function openProject(id){
@@ -320,7 +332,7 @@ function openProject(id){
     if(r.error){msg("msg",dbErr(r.error),"err");return}
     if(!r.data){msg("msg","المشروع غير موجود أو لا تملك صلاحية الوصول إليه.","err");return}
     var c=normCfg(Object.assign({},r.data.config,{name:r.data.name}),r.data.template);
-    curId=r.data.id;writeUI(c);setHash(curId);build();setDirty(false);msg("msg","تم فتح «"+c.name+"».","ok");loadList();refreshMeta();
+    curId=r.data.id;writeUI(c);setHash(curId);build();setDirty(false);msg("msg","تم فتح «"+c.name+"».","ok");loadList();refreshMeta();loadAssets();
   });
 }
 function delProject(id){
@@ -336,13 +348,13 @@ $("plist").onclick=function(ev){var b=ev.target.closest("button[data-a]");if(!b)
 $("bSave").onclick=save;
 $("bNew").onclick=function(){
   if(!confirmLeave())return;
-  curId=null;setHash(null);writeUI(normCfg({},"city"));build();setDirty(false);msg("msg","مشروع جديد.","ok");loadList();refreshMeta();
+  curId=null;setHash(null);writeUI(normCfg({},"city"));resetAssets();build();setDirty(false);msg("msg","مشروع جديد.","ok");loadList();refreshMeta();
 };
 
 /* ===== التصدير والاستيراد (الإعدادات فقط؛ لا بيانات حساب ولا معرّفات) ===== */
-$("bExport").onclick=function(){var c=readUI();download(fname(c,".html"),gameDoc(c),"text/html;charset=utf-8");msg("msg","تم تنزيل اللعبة ملفاً واحداً يعمل وحده.","ok")};
+$("bExport").onclick=function(){var c=readUI();download(fname(c,".html"),gameDoc(c,adFor(c)),"text/html;charset=utf-8");msg("msg","تم تنزيل اللعبة ملفاً واحداً يعمل وحده.","ok")};
 $("bJson").onclick=function(){
-  var c=readUI(),o={app:"game-builder",version:1,template:c.template,config:cfgBody(c)};
+  var c=readUI(),bd=cfgBody(c);delete bd.assets;var o={app:"game-builder",version:1,template:c.template,config:bd};
   download(fname(c,".game.json"),JSON.stringify(o,null,2),"application/json;charset=utf-8");msg("msg","تم تصدير ملف المشروع.","ok");
 };
 $("bImport").onclick=function(){$("fImport").click()};
@@ -355,8 +367,9 @@ $("fImport").onchange=function(){
     var o;try{o=JSON.parse(String(rd.result))}catch(e){msg("msg","الملف ليس JSON صالحاً.","err");return}
     if(!o||o.app!=="game-builder"||o.version!==1||!TEMPLATES[o.template]){msg("msg","هذا ليس ملف مشروع لعبة من هذه المنصة.","err");return}
     if(!confirmLeave())return;
+    if(o.config&&typeof o.config==="object")delete o.config.assets;
     var c=normCfg(o.config,o.template);
-    curId=null;setHash(null);writeUI(c);build();setDirty(true);refreshMeta();msg("msg","تم استيراد «"+c.name+"». احفظه ليبقى في حسابك.","ok");
+    curId=null;resetAssets();setHash(null);writeUI(c);build();setDirty(true);refreshMeta();msg("msg","تم استيراد «"+c.name+"». احفظه ليبقى في حسابك.","ok");
   };
   rd.readAsText(f);
 };
@@ -367,6 +380,106 @@ function now(){setDirty(true);build()}
 ["gname","gw","gh","ggoal","gdur"].forEach(function(i){$(i).addEventListener("input",later)});
 ["gpreset","gsound","gpopts","tpl","gmode","gcar"].forEach(function(i){$(i).addEventListener("change",now)});
 $("gspeed").addEventListener("input",later);
+
+
+/* ===== الصور والأصوات ===== */
+var SLOTS=[["car","السيارة","image"],["star","النجمة","image"],["cone","المخروط (العائق)","image"],["collect","صوت جمع النجمة","audio"],["crash","صوت الاصطدام","audio"]];
+var ACC={image:"image/png,image/jpeg,image/webp",audio:"audio/mpeg,audio/wav"};
+var EXT={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",mp3:"audio/mpeg",wav:"audio/wav"};
+var assetSlot=null,quotaInfo=null;
+function adFor(c){var o={};Object.keys(c.assets||{}).forEach(function(k){if(AD[k])o[k]=AD[k]});return o}
+function mb(b){return (b/1048576).toFixed(1)}
+function assetById(id){for(var i=0;i<LA.length;i++)if(LA[i].id===id)return LA[i];return null}
+function resetAssets(){LA=[];AD={};ADID={};quotaInfo=null;renderAssets()}
+function renderAssets(){
+  var q=quotaInfo;
+  $("astQuota").textContent=curId?(q?("الملفات في هذا المشروع: "+q.files_in_project+" من "+q.files_max+" · المساحة المستخدمة: "+mb(q.bytes)+" من "+mb(q.bytes_max)+" ميجابايت · مشاريعك: "+q.projects+" من "+q.projects_max):"جارٍ قراءة الحصة…"):"احفظ المشروع أولاً ثم ارفع ملفاتك.";
+  var h="";
+  SLOTS.forEach(function(sl){
+    var id=AS[sl[0]],a=id?assetById(id):null;
+    var cur=id?(a?esc(a.name):"ملف غير متاح (سيُستعمل الشكل الافتراضي)"):"الشكل الافتراضي";
+    h+='<div class="lvr" style="grid-template-columns:1fr auto auto;margin-bottom:6px"><span><b>'+esc(sl[1])+'</b><br><small style="color:var(--muted)">'+cur+'</small></span>'
+      +'<button class="btn sec" type="button" data-up="'+sl[0]+'"'+(curId?"":" disabled")+'>رفع</button>'
+      +'<button class="btn sec" type="button" data-clr="'+sl[0]+'"'+(id?"":" disabled")+'>إزالة</button></div>';
+  });
+  $("astSlots").innerHTML=h;
+  var l="";
+  LA.forEach(function(a){l+='<li><span>'+(a.kind==="image"?"🖼️ ":"🔊 ")+esc(a.name)+' <small style="color:var(--muted)">'+Math.max(1,Math.round(a.size/1024))+' ك.ب</small></span><span class="acts"><button class="btn sec" type="button" data-del="'+esc(a.id)+'">حذف</button></span></li>'});
+  $("astList").innerHTML=l||'<li><span class="hint">لا توجد ملفات مرفوعة.</span></li>';
+}
+function refreshAssetList(){
+  if(!sb||!curId){renderAssets();return Promise.resolve()}
+  var id=curId;
+  return Promise.all([
+    sb.from("game_assets").select("id,name,kind,mime,size").eq("project_id",id).order("created_at"),
+    sb.rpc("game_quota",{p_project:id})
+  ]).then(function(r){
+    if(id!==curId)return;
+    if(r[0].error){msg("astMsg","ميزة الصور والأصوات غير مفعّلة بعد في قاعدة البيانات (شغّل ملف game-assets.sql).","err");return}
+    LA=r[0].data||[];quotaInfo=r[1].error?null:r[1].data;renderAssets();
+  }).catch(function(){msg("astMsg","تعذّر قراءة الملفات الآن.","err")});
+}
+function fetchSlotData(){
+  if(!sb||!curId)return Promise.resolve();
+  var id=curId,jobs=[];
+  SLOTS.forEach(function(sl){
+    var k=sl[0],aid=AS[k];
+    if(!aid||ADID[k]===aid)return;
+    jobs.push(sb.rpc("get_game_asset",{p_id:aid}).then(function(r){
+      if(id!==curId||AS[k]!==aid)return;
+      var one={};one[k]=r.error?"":r.data;var cl=K.cleanAssetData(one);
+      if(cl[k]){AD[k]=cl[k];ADID[k]=aid}else{delete AD[k];delete ADID[k]}
+    }));
+  });
+  return Promise.all(jobs);
+}
+function loadAssets(){
+  AD={};ADID={};
+  return refreshAssetList().then(fetchSlotData).then(function(){build()}).catch(function(){});
+}
+function pickMime(f,kind){
+  var ext=(f.name.split(".").pop()||"").toLowerCase(),m=EXT[ext]||"";
+  if(f.type==="audio/mp3")m="audio/mpeg";else if(f.type==="audio/x-wav"||f.type==="audio/wave")m="audio/wav";else if(f.type&&EXT[ext]&&f.type===EXT[ext])m=f.type;
+  return (m&&K.ASSET_KIND&&ACC[kind].split(",").indexOf(m)>=0)?m:"";
+}
+$("astSlots").onclick=function(ev){
+  var u=ev.target.closest("button[data-up]"),c=ev.target.closest("button[data-clr]");
+  if(u){if(!curId){msg("astMsg","احفظ المشروع أولاً.","err");return}assetSlot=u.getAttribute("data-up");var kind=K.ASSET_KIND[assetSlot];$("astFile").accept=ACC[kind];$("astFile").value="";$("astFile").click()}
+  else if(c){var k=c.getAttribute("data-clr");delete AS[k];delete AD[k];delete ADID[k];setDirty(true);renderAssets();build();msg("astMsg","أُزيل الملف من هذا الاستعمال. اضغط «حفظ» لتثبيت التغيير.","ok")}
+};
+$("astFile").onchange=function(){
+  var f=this.files&&this.files[0],slot=assetSlot;if(!f||!slot||!curId)return;
+  var kind=K.ASSET_KIND[slot],mime=pickMime(f,kind);
+  if(!mime){msg("astMsg","نوع الملف غير مناسب لهذا الاستعمال. المسموح: "+(kind==="image"?"PNG وJPG وWebP":"MP3 وWAV")+".","err");return}
+  if(f.size>1048576){msg("astMsg","الملف أكبر من 1 ميجابايت.","err");return}
+  if(f.size<16){msg("astMsg","الملف فارغ أو صغير جداً.","err");return}
+  msg("astMsg","جارٍ الرفع…");
+  var rd=new FileReader(),pid=curId;
+  rd.onerror=function(){msg("astMsg","تعذّرت قراءة الملف.","err")};
+  rd.onload=function(){
+    var url=String(rd.result),i=url.indexOf("base64,");if(i<0){msg("astMsg","تعذّرت قراءة الملف.","err");return}
+    var b64=url.slice(i+7);
+    sb.rpc("add_game_asset",{p_project:pid,p_name:f.name.replace(/\.[^.]*$/,""),p_mime:mime,p_data:b64}).then(function(r){
+      if(r.error){msg("astMsg",dbErr(r.error),"err");return}
+      if(pid!==curId)return;
+      var a=r.data,one={};one[slot]="data:"+mime+";base64,"+b64;var cl=K.cleanAssetData(one);
+      AS[slot]=a.id;if(cl[slot]){AD[slot]=cl[slot];ADID[slot]=a.id}
+      setDirty(true);build();refreshAssetList();
+      msg("astMsg","تم رفع «"+a.name+"». اضغط «حفظ» لتثبيته في اللعبة.","ok");
+    });
+  };
+  rd.readAsDataURL(f);
+};
+$("astList").onclick=function(ev){
+  var b=ev.target.closest("button[data-del]");if(!b)return;
+  var id=b.getAttribute("data-del");
+  if(!window.confirm("سيُحذف الملف نهائياً. إن كانت لعبة منشورة تستعمله فستعود لهذا الاستعمال إلى الشكل الافتراضي. هل تريد المتابعة؟"))return;
+  sb.rpc("delete_game_asset",{p_id:id}).then(function(r){
+    if(r.error){msg("astMsg",dbErr(r.error),"err");return}
+    var changed=false;Object.keys(AS).forEach(function(k){if(AS[k]===id){delete AS[k];delete AD[k];delete ADID[k];changed=true}});
+    if(changed)setDirty(true);build();refreshAssetList();msg("astMsg","تم حذف الملف.","ok");
+  });
+};
 
 /* ===== النشر والإصدارات والإحصاءات ===== */
 var curMeta=null,versions=[];
@@ -470,7 +583,7 @@ $("vlist").onclick=function(ev){
   if(!v)return;
   if(a==="restore"){
     if(!confirmLeave())return;
-    writeUI(vcfg(v));build();setDirty(true);$("diffBox").classList.add("hidden");
+    writeUI(vcfg(v));build();setDirty(true);loadAssets();$("diffBox").classList.add("hidden");
     msg("vmsg","تم استرجاع الإصدار "+v.version+" كمسودة. اضغط «حفظ المشروع» لتثبيتها؛ النسخة المنشورة لم تتغيّر.","ok");
   }else if(a==="diff"){
     var o=vcfg(v),n=readUI(),lines=[];
@@ -489,7 +602,7 @@ $("vlist").onclick=function(ev){
 
 /* ===== الإقلاع ===== */
 Object.keys(TEMPLATES).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=TEMPLATES[k].label;$("tpl").appendChild(o)});
-writeUI(normCfg({},"city"));syncRows();setState();
+writeUI(normCfg({},"city"));syncRows();setState();renderAssets();
 if(!sb){gate(false,"تعذّر تحميل نظام الدخول. أعد تحميل الصفحة.")}
 else{
   sb.auth.getSession().then(function(x){
