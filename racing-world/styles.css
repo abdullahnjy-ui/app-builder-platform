@@ -10,3 +10,15 @@
 .mobile-controls{display:none;position:fixed;z-index:4;bottom:25px;left:0;right:0;justify-content:space-between;align-items:end;padding:0 22px;direction:ltr}.steering,.pedals{display:flex;gap:10px;align-items:end}.mobile-controls button{width:62px;height:62px;border:1px solid #ffffff55;border-radius:18px;background:#071321b8;color:#fff;font-size:22px;font-weight:700;backdrop-filter:blur(8px);touch-action:none;user-select:none}.mobile-controls .accelerate{height:76px;width:76px;border-radius:22px;background:#ff6035dd;font-size:14px}.mobile-controls .brake{font-size:13px;background:#17283ddd}
 @media(max-width:700px){.topbar{padding:10px}.brand{display:none}.hud{gap:5px;flex:1;justify-content:center}.hud>div{min-width:60px;padding:5px 7px}.hud strong{font-size:15px}.track-label{top:75px;left:12px;font-size:9px}.mobile-controls{display:flex}.bottom-tip{bottom:112px;font-size:10px;white-space:nowrap}.menu-card{padding:25px}.menu-card p{font-size:13px}}
 @media(min-width:701px){.mobile-controls{display:flex;max-width:640px;margin:0 auto}.bottom-tip{bottom:112px}}
+
+.top-actions{display:flex;gap:8px;pointer-events:auto}
+.menu-card{max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow:auto}
+.opt{margin:14px 0}.opt-title{font-size:12px;color:#ff9a7e;font-weight:700;margin-bottom:7px;letter-spacing:.5px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:8px 13px;border:1px solid #ffffff30;border-radius:999px;background:#ffffff0d;color:#e6eef7;font-weight:600;font-size:13px;font-family:inherit;cursor:pointer}
+.chip.on{background:linear-gradient(90deg,#ff5c37,#ff8b45);border-color:transparent;color:#fff}
+.swatch{width:34px;height:34px;border-radius:50%;border:2px solid #ffffff55;cursor:pointer;padding:0}
+.swatch.on{outline:3px solid #fff;outline-offset:2px}
+.car-desc{margin:10px 0 6px;font-size:12px;color:#c3d0de}
+.stat-row{display:flex;align-items:center;gap:10px;margin:5px 0;font-size:11px;color:#a9b8c9}
+.stat-label{width:92px}.stat-track{flex:1;height:7px;border-radius:5px;background:#ffffff18;overflow:hidden}.stat-fill{display:block;height:100%;background:linear-gradient(90deg,#ff5c37,#ffb347)}
