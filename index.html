@@ -353,7 +353,15 @@ $("login").onclick=function(){
     if(r.error)msg($("authMsg"),arErr(r.error),"err");else msg($("authMsg"),"");
   });
 };
+var SIGNUP_OPEN=false; // إنشاء الحسابات مغلق حالياً (اجعلها true لإعادة فتحه)
+if(!SIGNUP_OPEN){
+  var sg=$("signup"),ag=$("agree");
+  sg.disabled=true;sg.title="إنشاء الحسابات مغلق حالياً";sg.style.opacity=".4";sg.style.cursor="not-allowed";
+  ag.disabled=true;ag.parentNode.style.opacity=".4";
+  msg($("authMsg"),"إنشاء الحسابات مغلق حالياً. سجّل الدخول بحسابك.");
+}
 $("signup").onclick=function(){
+  if(!SIGNUP_OPEN)return;
   var c=creds();
   if(!c.email||!c.password){msg($("authMsg"),"اكتب البريد وكلمة المرور.","err");return}
   if(!$("agree").checked){msg($("authMsg"),"وافق على شروط الاستخدام لإنشاء حساب.","err");return}
