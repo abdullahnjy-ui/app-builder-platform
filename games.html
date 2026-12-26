@@ -157,6 +157,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 
   <section class="panel" aria-label="مشاريعي" style="margin-top:18px">
     <h2>مشاريعي المحفوظة</h2>
+    <label class="chk hidden" id="archShowLbl"><input type="checkbox" id="archShow"> <span id="archShowTxt">إظهار المؤرشفة</span></label>
     <ul class="plist" id="plist"><li><small>جارٍ التحميل…</small></li></ul>
     <p class="msg" id="pmsg" role="status"></p>
   </section>
@@ -259,6 +260,14 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
   <h2>إحصاءات اللعب (مجهولة)</h2>
   <p id="statTxt" style="margin:0 0 8px"></p>
   <p class="hint">نسجّل فقط عدد مرات البدء والإتمام والأخطاء. لا نجمع أسماء ولا عناوين IP ولا بيانات اللاعبين.</p>
+</section>
+
+<section class="panel hidden" id="repPanel" style="margin-top:18px" aria-label="تقرير الاستهلاك">
+  <h2>📊 تقرير الاستهلاك (للمدير)</h2>
+  <p class="hint">أرقام مجمّعة: استهلاك الذكاء الاصطناعي، وعدد الألعاب، وأحداث اللعب آخر 7 أيام، مع بريد أكثر 5 مستخدمين استهلاكاً. لا يعرض محتوى ألعاب أحد.</p>
+  <div class="btns"><button type="button" class="btn sec" id="repGo">تحديث التقرير</button></div>
+  <p class="msg" id="repMsg" role="status"></p>
+  <ul class="plist" id="repOut"></ul>
 </section>
 
 <section class="panel hidden" id="alertPanel" style="margin-top:18px" aria-label="تنبيهات المنصة">
@@ -488,17 +497,26 @@ $("bInvite").onclick=function(){
 function loadList(){
   if(!sb)return;
   loadShared();
-  sb.from("game_projects").select("id,name,updated_at").eq("user_id",user.id).order("updated_at",{ascending:false}).then(function(r){
+  var q=function(cols){return sb.from("game_projects").select(cols).eq("user_id",user.id).order("updated_at",{ascending:false})};
+  q("id,name,updated_at,archived_at").then(function(r){
+    if(r.error&&/archived_at/.test(r.error.message||"")){archOK=false;return q("id,name,updated_at")}
+    return r;
+  }).then(function(r){
     var ul=$("plist");
     if(r.error){ul.innerHTML="";msg("pmsg",dbErr(r.error),"err");return}
-    msg("pmsg","");
-    if(!r.data||!r.data.length){ul.innerHTML="<li><small>لا توجد مشاريع محفوظة بعد.</small></li>";return}
-    ul.innerHTML=r.data.map(function(p){
+    msg("pmsg",archNote,archNote?"ok":"");archNote="";
+    $("archShowLbl").classList.toggle("hidden",!archOK);
+    var all=r.data||[],nArch=all.filter(function(p){return p.archived_at}).length;
+    var rows=all.filter(function(p){return !p.archived_at||$("archShow").checked});
+    $("archShowTxt").textContent="إظهار المؤرشفة ("+nArch+")";
+    if(!rows.length){ul.innerHTML="<li><small>"+(all.length?"كل مشاريعك مؤرشفة. فعّل «إظهار المؤرشفة» لرؤيتها.":"لا توجد مشاريع محفوظة بعد.")+"</small></li>";return}
+    ul.innerHTML=rows.map(function(p){
       var d="";try{d=new Date(p.updated_at).toLocaleDateString("ar")}catch(e){}
-      return '<li><span class="'+(p.id===curId?"cur":"")+'">'+esc(p.name)+' <small style="color:var(--muted)">'+esc(d)+'</small></span><span class="acts"><button class="link" type="button" data-a="open" data-id="'+esc(p.id)+'">فتح</button><button class="link del" type="button" data-a="del" data-id="'+esc(p.id)+'">حذف</button></span></li>';
+      return '<li><span class="'+(p.id===curId?"cur":"")+'">'+esc(p.name)+' <small style="color:var(--muted)">'+esc(d)+'</small></span><span class="acts"><button class="link" type="button" data-a="open" data-id="'+esc(p.id)+'">فتح</button><button class="link" type="button" data-a="arch" data-id="'+esc(p.id)+'" data-v="'+(p.archived_at?"0":"1")+'"'+(archOK?"":" hidden")+'>'+(p.archived_at?"إلغاء الأرشفة":"أرشفة")+'</button><button class="link del" type="button" data-a="del" data-id="'+esc(p.id)+'">حذف</button></span></li>';
     }).join("");
-  });
+  }).catch(function(e){msg("pmsg",dbErr(e),"err")});
 }
+var archOK=true,archNote="";
 function save(){
   if(!sb||myRole==="viewer")return;
   var c=readUI(),payload={name:c.name,template:c.template,config:cfgBody(c)};
@@ -542,7 +560,22 @@ function delProject(id){
     msg("pmsg","تم حذف المشروع.","ok");loadList();applyRole();refreshMeta();
   });
 }
-$("plist").onclick=function(ev){var b=ev.target.closest("button[data-a]");if(!b)return;var id=b.getAttribute("data-id");if(b.getAttribute("data-a")==="open")openProject(id);else delProject(id)};
+$("plist").onclick=function(ev){
+  var b=ev.target.closest("button[data-a]");if(!b)return;var id=b.getAttribute("data-id"),a=b.getAttribute("data-a");
+  if(a==="open")openProject(id);
+  else if(a==="arch")archProject(id,b.getAttribute("data-v")==="1");
+  else delProject(id);
+};
+$("archShow").onchange=loadList;
+function archProject(id,on){
+  if(!sb)return;
+  if(on&&!window.confirm("ستُخفى هذه اللعبة من قائمة مشاريعك (لا تُحذف) ويمكنك إرجاعها لاحقاً. متابعة؟"))return;
+  msg("pmsg",on?"جارٍ الأرشفة…":"جارٍ الإرجاع…");
+  sb.rpc("game_archive",{p_project:id,p_archived:on}).then(function(r){
+    if(r.error){var m=(r.error.message||"");msg("pmsg",(r.error.code==="PGRST202"||/Could not find the function|schema cache/i.test(m))?"غير مفعّل بعد: شغّل ملف game-monitor.sql في Supabase.":dbErr(r.error),"err");return}
+    archNote=on?"تمت الأرشفة.":"أُلغيت الأرشفة.";loadList();
+  },function(e){msg("pmsg",dbErr(e),"err")});
+}
 $("bSave").onclick=save;
 $("bNew").onclick=function(){
   if(!confirmLeave())return;
@@ -929,12 +962,34 @@ $("alSave").onclick=function(){
     if(r.error)msg("alMsg",alFriendly(r.error),"err");else msg("alMsg","تم حفظ الإعدادات.","ok");
   });
 };
+/* ===== تقرير الاستهلاك للمدير (5د) ===== */
+function repLine(t,v){var li=document.createElement("li"),a=document.createElement("span"),b=document.createElement("span");a.textContent=t;b.textContent=v;li.appendChild(a);li.appendChild(b);$("repOut").appendChild(li)}
+function repNum(n){return Number(n||0).toLocaleString("ar")}
+function repUsd(n){return "$"+Number(n||0).toFixed(3)}
+function repMB(b){return (Number(b||0)/1048576).toFixed(1)+" م.ب"}
+$("repGo").onclick=function(){
+  msg("repMsg","جارٍ التحميل…");
+  sb.rpc("game_admin_report").then(function(r){
+    if(r.error){var m=r.error.message||"";msg("repMsg",(r.error.code==="PGRST202"||/Could not find the function|schema cache/i.test(m))?"غير مفعّل بعد: شغّل ملف game-monitor.sql في Supabase.":(/غير مصرّح/.test(m)?"هذا التقرير للمدير فقط.":dbErr(r.error)),"err");return}
+    var d=r.data||{},ai=d.ai||{},gm=d.games||{},ev=d.events_7d||{};
+    $("repOut").textContent="";
+    repLine("طلبات الذكاء الاصطناعي آخر 24 ساعة",repNum(ai.calls_24h)+" من "+repNum(ai.users_24h)+" مستخدم");
+    repLine("طلبات الذكاء الاصطناعي آخر 7 أيام",repNum(ai.calls_7d));
+    repLine("التكلفة آخر 7 أيام / الإجمالي",repUsd(ai.cost_7d)+" / "+repUsd(ai.cost_total));
+    (ai.by_day||[]).forEach(function(x){repLine("يوم "+String(x.day).slice(0,10),repNum(x.calls)+" طلب — "+repUsd(x.cost))});
+    (ai.top_users||[]).forEach(function(x,i){repLine("الأكثر استخداماً "+(i+1),String(x.email)+" — "+repNum(x.calls)+" طلب")});
+    repLine("الألعاب: الكل / المنشورة / المؤرشفة",repNum(gm.projects)+" / "+repNum(gm.published)+" / "+repNum(gm.archived));
+    repLine("اللقطات المحفوظة / حجم الصور والأصوات",repNum(gm.versions)+" / "+repMB(gm.assets_bytes));
+    repLine("اللعب آخر 7 أيام: بدايات / إكمال / أخطاء",repNum(ev.starts)+" / "+repNum(ev.completes)+" / "+repNum(ev.errors));
+    msg("repMsg","تم التحديث.","ok");
+  },function(e){msg("repMsg",dbErr(e),"err")});
+};
 function initAlerts(){
   sb.from("profiles").select("role,status").eq("id",user.id).maybeSingle().then(function(r){
     var p=r&&r.data;
     if(!p||p.status!=="active"||(p.role!=="admin"&&p.role!=="super_admin"))return;
     isGameAdmin=true;$("tplPlatLbl").classList.remove("hidden");
-    $("alertPanel").classList.remove("hidden");loadAlerts();
+    $("alertPanel").classList.remove("hidden");$("repPanel").classList.remove("hidden");loadAlerts();
   }).catch(function(){});
 }
 
