@@ -98,7 +98,7 @@ function gameMain(cfg){
     spawnT-=dt;
     if(spawnT<=0){
       spawnT=(0.55+Math.random()*0.5)*(260/(160+sp));
-      var star=mode==="levels"?Math.random()>=lv().cones/100:Math.random()<0.7;
+      var star=mode==="levels"?Math.random()>=lv().cones/100:Math.random()>=(cfg.cones==null?30:cfg.cones)/100;
       items.push({t:star?"s":"c",x:roadL+30+Math.random()*(roadW-60),y:-30});
     }
     for(var i=items.length-1;i>=0;i--){
@@ -227,7 +227,7 @@ function normCfg(o,tpl){
   var name=String(o.name==null?d.name:o.name).replace(/[\u0000-\u001f]/g,"").trim().slice(0,40)||d.name;
   var out={template:id,name:name,w:clamp(o.w,240,1000,d.w),h:clamp(o.h,240,1000,d.h),speed:clamp(o.speed,1,10,d.speed),
     sound:o.sound===undefined?d.sound:!!o.sound,mode:pick(o.mode,MODES,d.mode),car:pick(o.car,CARS,d.car),
-    goal:clamp(o.goal,5,100,d.goal),duration:clamp(o.duration,15,180,d.duration)};
+    goal:clamp(o.goal,5,100,d.goal),duration:clamp(o.duration,15,180,d.duration),cones:clamp(o.cones,0,60,30),popts:!!o.popts};
   if(out.mode==="levels")out.levels=normLevels(o.levels,out.speed);
   return out;
 }

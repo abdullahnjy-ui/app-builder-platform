@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="game-engine.js?v=6"></script>
+<script src="game-engine.js?v=7"></script>
 <style>
 :root{--bg:#fff7e6;--ink:#1f2937;--muted:#5b6472;--btn:#0d9488;--btn2:#1e3a8a;--line:#f1d9a6}
 *,*::before,*::after{box-sizing:border-box}
@@ -42,6 +42,16 @@ footer{padding:12px 14px 22px;text-align:center;color:var(--muted);font-size:.85
     </div>
     <p class="note">حرّك السيارة بالأسهم أو بإصبعك، واجمع النجوم ⭐ وتجنّب المخاريط 🔶</p>
     <p class="err hidden" id="errTxt" role="alert"></p>
+    <div class="card hidden" id="optCard" style="margin-top:12px">
+      <p style="margin:0 0 10px;font-weight:700">خيارات اللاعب</p>
+      <label for="oSpeed">السرعة: <b id="vSpeed"></b></label>
+      <input type="range" id="oSpeed" min="1" max="10" step="1" style="width:100%">
+      <label for="oGoal">عدد النجوم المطلوب: <b id="vGoal"></b></label>
+      <input type="range" id="oGoal" min="5" max="50" step="1" style="width:100%">
+      <label for="oCones">العوائق: <b id="vCones"></b></label>
+      <input type="range" id="oCones" min="0" max="60" step="5" style="width:100%">
+      <p class="note" id="optHint" style="margin:8px 0 0"></p>
+    </div>
   </div>
 </div>
 <footer>هذه اللعبة لا تجمع أي بيانات شخصية. نسجّل فقط عدد مرات التشغيل وأخطاء التشغيل دون معرفة هوية أحد. · <a href="index.html">منصة بناء التطبيقات</a></footer>
@@ -71,16 +81,41 @@ window.addEventListener("error",function(e){logEv("error","page: "+(e.message||"
 
 var frame=null,muted=false;
 function ctl(cmd){if(frame&&frame.contentWindow)frame.contentWindow.postMessage({__game:1,cmd:cmd},"*")}
-function start(cfg){
-  var c=K.normCfg(Object.assign({},cfg.config,{name:cfg.name}),cfg.template);
+var base=null,tplId="city";
+function build(c){
   document.title=c.name;$("title").textContent=c.name;
   $("stage").classList.remove("hidden");$("msgCard").classList.add("hidden");
   var wrap=$("fwrap");wrap.style.maxWidth="min("+c.w+"px, calc(68vh * "+(c.w/c.h).toFixed(4)+"))";
+  while(wrap.firstChild)wrap.removeChild(wrap.firstChild);
   var f=document.createElement("iframe");
   f.setAttribute("sandbox","allow-scripts");f.setAttribute("allow","autoplay");f.title=c.name;
   f.style.aspectRatio=c.w+" / "+c.h;f.srcdoc=K.gameDoc(c);
   frame=f;wrap.appendChild(f);
   f.addEventListener("load",function(){try{f.focus()}catch(e){}});
+}
+/* خيارات اللاعب: كل القيم تمر عبر normCfg فتُقصّ إلى حدودها الآمنة */
+function applyOpts(){
+  var sp=+$("oSpeed").value,gl=+$("oGoal").value,cn=+$("oCones").value;
+  $("vSpeed").textContent=sp;$("vGoal").textContent=gl;$("vCones").textContent=cn+"٪";
+  var o=Object.assign({},base,{speed:sp,goal:gl,cones:cn});
+  if(base.mode==="levels"&&base.levels)o.levels=base.levels.map(function(){return{speed:sp,goal:Math.min(gl,50),cones:cn}});
+  build(K.normCfg(o,tplId));
+  $("bPlay").disabled=true;$("bPause").disabled=true;$("bRestart").disabled=true;
+}
+function start(cfg){
+  tplId=cfg.template;
+  var c=K.normCfg(Object.assign({},cfg.config,{name:cfg.name}),cfg.template);
+  base=c;
+  build(c);
+  if(c.popts){
+    $("oSpeed").value=c.speed;$("oGoal").value=Math.min(50,c.goal);$("oCones").value=c.mode==="levels"&&c.levels?c.levels[0].cones:c.cones;
+    $("vSpeed").textContent=$("oSpeed").value;$("vGoal").textContent=$("oGoal").value;$("vCones").textContent=$("oCones").value+"٪";
+    $("optHint").textContent=c.mode==="levels"?"في هذه اللعبة تُطبَّق القيم على كل المراحل. تغيير أي خيار يعيد اللعبة من البداية.":"تغيير أي خيار يعيد اللعبة من البداية.";
+    $("oGoal").parentNode.querySelector("label[for=oGoal]").style.display=(c.mode==="stars"||c.mode==="levels")?"":"none";
+    $("oGoal").style.display=(c.mode==="stars"||c.mode==="levels")?"":"none";
+    ["oSpeed","oGoal","oCones"].forEach(function(i){$(i).addEventListener("change",applyOpts);$(i).addEventListener("input",function(){$("vSpeed").textContent=$("oSpeed").value;$("vGoal").textContent=$("oGoal").value;$("vCones").textContent=$("oCones").value+"٪"})});
+    $("optCard").classList.remove("hidden");
+  }
 }
 window.addEventListener("message",function(e){
   if(!frame||e.source!==frame.contentWindow)return;

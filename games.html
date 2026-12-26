@@ -106,6 +106,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
     <label for="gspeed">السرعة: <span class="val" id="gspeedV">5</span></label>
     <input type="range" id="gspeed" min="1" max="10" step="1" value="5">
     <label class="chk"><input type="checkbox" id="gsound"> تفعيل الأصوات</label>
+    <label class="chk"><input type="checkbox" id="gpopts"> اسمح للاعب بتعديل السرعة والنجوم والعوائق</label>
     <p class="hint">التحكم: الأسهم أو A / D، أو السحب بالإصبع، أو الضغط على أزرار ◀ ▶ أسفل اللعبة. اضغط داخل اللعبة أولاً لتفعيل لوحة المفاتيح.</p>
   </section>
 
@@ -169,17 +170,12 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 </main>
 </div>
 
-<div id="trace" style="direction:ltr;text-align:left;background:#fff3cd;color:#000;font:13px/1.5 monospace;padding:8px 12px;margin:8px;border:1px solid #c90;white-space:pre-wrap">TRACE: html loaded</div>
-<script>window.T=function(t){var e=document.getElementById("trace");if(e)e.textContent+="\n"+t};
-window.addEventListener("error",function(e){T("ERR: "+(e.message||"resource")+" @"+((e.filename||(e.target&&(e.target.src||e.target.href)))||"")+":"+(e.lineno||""))},true);</script>
-<script src="game-engine.js?v=6"></script>
-<script>T("after engine tag: typeof GameKit="+typeof window.GameKit);
-try{fetch("game-engine.js?v=6",{cache:"no-store"}).then(function(r){return r.text().then(function(t){T("fetch status="+r.status+" len="+t.length+" tail="+JSON.stringify(t.slice(-30)));try{(0,eval)(t);T("manual eval ok; typeof GameKit="+typeof window.GameKit)}catch(e){T("manual eval ERROR: "+e.message)}})}).catch(function(e){T("fetch failed: "+e.message)})}catch(e){T("fetch exc: "+e.message)}</script>
+<script src="game-engine.js?v=7"></script>
 
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var K=window.GameKit;T("engine="+(K?"ok":"MISSING")+" defaultLevels="+(K&&K.defaultLevels?"ok":"no"));
+var K=window.GameKit;
 if(!K||!K.defaultLevels||!K.MAXLV){document.addEventListener("DOMContentLoaded",function(){var g=document.getElementById("gate");g.classList.remove("hidden");document.getElementById("gateMsg").textContent="نسخة ملف game-engine.js قديمة أو غير موجودة. حدّث الصفحة بالضغط على Cmd+Shift+R، وتأكد من رفع الملف الجديد."});return}
 var esc=K.esc,clamp=K.clamp,TEMPLATES=K.TEMPLATES,normCfg=K.normCfg,cfgBody=K.cfgBody,gameDoc=K.gameDoc;
 
@@ -227,11 +223,11 @@ $("bAddLv").onclick=function(){
 function readUI(){
   var p=$("gpreset").value,w,h;
   if(p==="custom"){w=$("gw").value;h=$("gh").value}else{var a=p.split("x");w=a[0];h=a[1]}
-  return normCfg({name:$("gname").value,w:w,h:h,speed:$("gspeed").value,sound:$("gsound").checked,mode:$("gmode").value,car:$("gcar").value,goal:$("ggoal").value,duration:$("gdur").value,levels:LV},$("tpl").value);
+  return normCfg({name:$("gname").value,w:w,h:h,speed:$("gspeed").value,sound:$("gsound").checked,popts:$("gpopts").checked,mode:$("gmode").value,car:$("gcar").value,goal:$("ggoal").value,duration:$("gdur").value,levels:LV},$("tpl").value);
 }
 function writeUI(c){
   $("tpl").value=c.template;$("gname").value=c.name;$("gmode").value=c.mode;$("gcar").value=c.car;
-  $("ggoal").value=c.goal;$("gdur").value=c.duration;LV=(c.levels||K.defaultLevels()).map(function(l){return{speed:l.speed,goal:l.goal,cones:l.cones}});renderLv();$("gspeed").value=c.speed;$("gsound").checked=c.sound;
+  $("ggoal").value=c.goal;$("gdur").value=c.duration;LV=(c.levels||K.defaultLevels()).map(function(l){return{speed:l.speed,goal:l.goal,cones:l.cones}});renderLv();$("gspeed").value=c.speed;$("gsound").checked=c.sound;$("gpopts").checked=!!c.popts;
   var key=c.w+"x"+c.h,pre=$("gpreset"),has=false;
   for(var i=0;i<pre.options.length;i++)if(pre.options[i].value===key)has=true;
   pre.value=has?key:"custom";$("gw").value=c.w;$("gh").value=c.h;
@@ -369,14 +365,14 @@ $("fImport").onchange=function(){
 function later(){setDirty(true);clearTimeout(tmr);tmr=setTimeout(build,350)}
 function now(){setDirty(true);build()}
 ["gname","gw","gh","ggoal","gdur"].forEach(function(i){$(i).addEventListener("input",later)});
-["gpreset","gsound","tpl","gmode","gcar"].forEach(function(i){$(i).addEventListener("change",now)});
+["gpreset","gsound","gpopts","tpl","gmode","gcar"].forEach(function(i){$(i).addEventListener("change",now)});
 $("gspeed").addEventListener("input",later);
 
 /* ===== النشر والإصدارات والإحصاءات ===== */
 var curMeta=null,versions=[];
 var VIS={private:"غير منشورة (خاصة)",public:"منشورة للعموم لكل من يملك الرابط",members:"منشورة لأعضاء المنصة فقط"};
-var LBL={levels:"المراحل",name:"الاسم",w:"العرض",h:"الارتفاع",speed:"السرعة",sound:"الأصوات",mode:"وضع اللعب",car:"السيارة",goal:"عدد النجوم",duration:"المدة (ثانية)"};
-var VAL={mode:{free:"حر",stars:"تحدي النجوم",time:"ضد الوقت",levels:"مراحل"},car:{red:"حمراء",blue:"زرقاء",yellow:"تاكسي أصفر",green:"خضراء"},sound:{"true":"مفعّلة","false":"مكتومة"}};
+var LBL={levels:"المراحل",name:"الاسم",w:"العرض",h:"الارتفاع",speed:"السرعة",sound:"الأصوات",popts:"خيارات اللاعب",cones:"العوائق",mode:"وضع اللعب",car:"السيارة",goal:"عدد النجوم",duration:"المدة (ثانية)"};
+var VAL={mode:{free:"حر",stars:"تحدي النجوم",time:"ضد الوقت",levels:"مراحل"},car:{red:"حمراء",blue:"زرقاء",yellow:"تاكسي أصفر",green:"خضراء"},sound:{"true":"مفعّلة","false":"مكتومة"},popts:{"true":"مسموحة","false":"مغلقة"}};
 function fv(k,v){if(Array.isArray(v))return v.map(function(l){return l.speed+"/"+l.goal+"/"+l.cones}).join(" | ")+" (سرعة/نجوم/عوائق)";if(v===undefined)return "—";return VAL[k]&&VAL[k][String(v)]!==undefined?VAL[k][String(v)]:String(v)}
 function playUrl(slug){return location.href.split("#")[0].split("?")[0].replace(/[^\/]*$/,"")+"play.html?g="+slug}
 function showPanels(on){["pubPanel","verPanel","statPanel"].forEach(function(i){$(i).classList.toggle("hidden",!on)})}
@@ -493,17 +489,17 @@ $("vlist").onclick=function(ev){
 
 /* ===== الإقلاع ===== */
 Object.keys(TEMPLATES).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=TEMPLATES[k].label;$("tpl").appendChild(o)});
-T("boot: before writeUI");writeUI(normCfg({},"city"));syncRows();setState();T("boot: ui ok; sb="+(sb?"ok":"NULL"));
+writeUI(normCfg({},"city"));syncRows();setState();
 if(!sb){gate(false,"تعذّر تحميل نظام الدخول. أعد تحميل الصفحة.")}
 else{
   sb.auth.getSession().then(function(x){
-    var s=x&&x.data&&x.data.session;T("session="+(s?"yes":"NO"));
+    var s=x&&x.data&&x.data.session;
     if(!s){gate(false);return}
     user=s.user;$("email").textContent=(user&&user.email)||"";
-    gate(true);T("gate opened");build();T("build ok");loadList();T("loadList called");
+    gate(true);build();loadList();
     var m=(location.hash||"").match(/^#p=([0-9a-f\-]{36})$/i);
     if(m)openProject(m[1]);
-  }).catch(function(e){T("getSession/boot ERROR: "+(e&&e.message||e));gate(false,"تعذّر التحقق من الدخول. أعد المحاولة.")});
+  }).catch(function(){gate(false,"تعذّر التحقق من الدخول. أعد المحاولة.")});
 }
 })();
 </script>
