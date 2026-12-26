@@ -33,7 +33,7 @@ begin
   return coalesce((select json_agg(t order by t.scope desc, t.updated_at desc) from (
     select g.id, g.scope, g.name, g.description, g.tags, g.template, g.config, g.version, g.updated_at,
            (g.owner_id = uid) as is_mine,
-           (g.owner_id = uid or (g.scope = 'platform' and adm)) as can_edit
+           ((g.scope = 'personal' and g.owner_id = uid) or (g.scope = 'platform' and adm)) as can_edit
     from public.game_templates g
     where not g.archived and (g.scope = 'platform' or g.owner_id = uid)
     order by (g.scope = 'platform') desc, g.updated_at desc
@@ -50,6 +50,7 @@ declare uid uuid := auth.uid(); adm boolean; nm text; ds text; tg text[]; cfg js
 begin
   if uid is null then raise exception 'سجّل الدخول أولاً'; end if;
   adm := public.is_game_admin();
+  if coalesce(cardinality(p_tags), 0) > 50 or octet_length(coalesce(p_config::text, '')) > 200000 then raise exception 'مدخلات كبيرة جداً'; end if;
   nm := left(btrim(coalesce(p_name, '')), 60);
   if nm = '' then raise exception 'اكتب اسماً للقالب'; end if;
   ds := left(btrim(coalesce(p_description, '')), 200);
@@ -74,7 +75,7 @@ begin
       values (p_scope, uid, nm, ds, tg, p_template, cfg) returning * into r;
   else
     select * into r from public.game_templates where id = p_id for update;
-    if not found or r.archived or not (r.owner_id = uid or (r.scope = 'platform' and adm)) then
+    if not found or r.archived or not ((r.scope = 'personal' and r.owner_id = uid) or (r.scope = 'platform' and adm)) then
       raise exception 'لا يمكنك تعديل هذا القالب';
     end if;
     update public.game_templates set name = nm, description = ds, tags = tg, template = p_template, config = cfg,
@@ -91,7 +92,7 @@ begin
   if uid is null then raise exception 'سجّل الدخول أولاً'; end if;
   adm := public.is_game_admin();
   select * into r from public.game_templates where id = p_id for update;
-  if not found or r.archived or not (r.owner_id = uid or (r.scope = 'platform' and adm)) then
+  if not found or r.archived or not ((r.scope = 'personal' and r.owner_id = uid) or (r.scope = 'platform' and adm)) then
     raise exception 'لا يمكنك حذف هذا القالب';
   end if;
   if r.scope = 'personal' then delete from public.game_templates where id = p_id;

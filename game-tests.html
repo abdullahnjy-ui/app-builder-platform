@@ -274,7 +274,7 @@ async function runAll(){
     if(!user)return needLogin;
     var a=await sb.from("game_templates").select("id").limit(1);
     if(a.error&&/schema cache|does not exist|Could not find/i.test(a.error.message||""))return{ok:false,msg:"غير مفعّل: شغّل game-templates.sql في Supabase."};
-    var b=await sb.from("game_templates").insert({scope:"platform",owner_id:user.id,name:"x",template:"city",config:{}});
+    var b=await sb.from("game_templates").insert({scope:"personal",owner_id:"00000000-0000-4000-8000-000000000000",name:"x",template:"city",config:{}});
     var ok1=!!a.error&&/permission|denied|not allowed/i.test(a.error.message||""),ok2=!!b.error&&/permission|denied|not allowed|policy/i.test(b.error.message||"");
     return{ok:ok1&&ok2,msg:(ok1&&ok2)?"":"تحذير: "+(!ok1?"القراءة المباشرة ممكنة. ":"")+(!ok2?"الكتابة المباشرة ممكنة.":"")};
   });

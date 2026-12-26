@@ -831,7 +831,8 @@ var TPLS=[],isGameAdmin=false;
 function tplErr(e){
   var m=(e&&e.message)||"";
   if(/game_template|schema cache|does not exist|42883|42P01/i.test(m+(e&&e.code||"")))return "مكتبة القوالب غير مفعّلة بعد. شغّل ملف game-templates.sql في Supabase.";
-  return m||"تعذّر تنفيذ العملية الآن.";
+  if(!m||/Failed to fetch|NetworkError|Load failed|network/i.test(m))return "تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.";
+  return m;
 }
 function tplCur(){var id=$("tplList").value;for(var i=0;i<TPLS.length;i++)if(TPLS[i].id===id)return TPLS[i];return null}
 function tplShow(){
@@ -891,8 +892,8 @@ $("tplSave").onclick=function(){
 };
 $("tplUpd").onclick=function(){
   var t=tplCur();if(!t||!t.can_edit)return;
-  if(!window.confirm("تحديث «"+t.name+"» بالإعدادات الحالية؟ سيرتفع رقم الإصدار."))return;
   var p=tplPayload();
+  if(!window.confirm("تحديث «"+t.name+"» بالإعدادات الحالية؟ سيرتفع رقم الإصدار."+(p.c.template!==t.template?" سيتغيّر أيضاً نوع القالب.":"")))return;
   sb.rpc("game_template_save",{p_id:t.id,p_name:t.name,p_description:t.description||"",p_tags:t.tags||[],p_template:p.c.template,p_config:p.bd,p_scope:t.scope}).then(function(r){
     if(r.error){msg("tplMsg",tplErr(r.error),"err");return}
     msg("tplMsg","تم تحديث القالب إلى الإصدار "+(r.data&&r.data.version)+".","ok");loadTemplates(t.id);
