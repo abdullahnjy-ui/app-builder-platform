@@ -131,6 +131,7 @@ function reset(){
 placeCar(player,0);opponents.forEach(o=>placeCar(o.mesh,o.progress,o.lane));
 
 // Inputs: keyboard and touch buttons.
+addEventListener('pointerdown',grabFocus);
 addEventListener('keydown',e=>{state.keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();});
 addEventListener('keyup',e=>state.keys[e.code]=false);
 const touch={left:false,right:false,accelerate:false,brake:false};
@@ -154,8 +155,9 @@ function beginCountdown(){
   const tick=()=>{state.countdown--;if(state.countdown>0){el.textContent=String(state.countdown);setTimeout(tick,750);}else{el.textContent='انطلق!';state.running=true;setTimeout(()=>el.classList.add('hidden'),650);}};
   setTimeout(tick,750);
 }
-$('start').addEventListener('click',beginCountdown);
-$('restart').addEventListener('click',()=>{reset();beginCountdown();});
+function grabFocus(){try{window.focus();document.body.tabIndex=-1;document.body.focus({preventScroll:true})}catch(e){}}
+$('start').addEventListener('click',()=>{grabFocus();beginCountdown();});
+$('restart').addEventListener('click',()=>{grabFocus();reset();beginCountdown();});
 $('pause').addEventListener('click',()=>{if(!state.started||state.finished)return;state.paused=!state.paused;$('pause').textContent=state.paused?'▶':'Ⅱ';$('tip').textContent=state.paused?'اللعبة متوقفة مؤقتاً':'استخدم الأسهم أو WASD للقيادة';});
 addEventListener('blur',()=>{if(state.running){state.paused=true;$('pause').textContent='▶';}});
 
