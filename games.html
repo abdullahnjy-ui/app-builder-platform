@@ -818,8 +818,10 @@ function aiShow(d){
   $("aiNote").textContent=d.note||"";$("aiSum").textContent=aiSummary(AIR);$("aiOut").classList.remove("hidden");
   msg("aiMsg","هذا اقتراح. راجعه ثم اضغط «تطبيق على المحرر»."+(typeof d.left==="number"?(" المتبقي لك اليوم: "+d.left+" طلبات."):""),"ok");
 }
+// اسم الدالة المنشورة في Supabase لكود game-ai (سمّاها Supabase تلقائياً عند النشر)
+var GAME_AI_FN="dynamic-processor";
 function aiFail(e){
-  var NOFN="ميزة الذكاء الاصطناعي غير مفعّلة بعد: يجب نشر دالة game-ai في Supabase.";
+  var NOFN="ميزة الذكاء الاصطناعي غير مفعّلة بعد: دالة الاقتراح غير منشورة في Supabase.";
   function show(m){msg("aiMsg",m||"تعذّر التوليد الآن. حاول لاحقاً.","err")}
   var st=e&&e.context&&e.context.status;
   if(e&&e.context&&typeof e.context.json==="function"){
@@ -856,7 +858,7 @@ $("aiGo").onclick=function(){
   var t=$("aiText").value.trim();
   if(!t){msg("aiMsg","اكتب وصفاً أولاً.","err");return}
   $("aiGo").disabled=true;$("aiOut").classList.add("hidden");AIR=null;msg("aiMsg","جارٍ التوليد… قد يستغرق 10 ثوانٍ.");
-  sb.functions.invoke("game-ai",{body:{prompt:t,want:$("aiWant").value}}).then(function(r){
+  sb.functions.invoke(GAME_AI_FN,{body:{prompt:t,want:$("aiWant").value}}).then(function(r){
     $("aiGo").disabled=false;
     if(r.error){aiFail(r.error);return}
     if(!r.data||!r.data.config){msg("aiMsg","ردّ غير متوقع. حاول مرة أخرى.","err");return}
