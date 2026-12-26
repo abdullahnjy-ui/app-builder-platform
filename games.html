@@ -303,7 +303,7 @@ function build(){
   f.style.aspectRatio=c.w+" / "+c.h;
   f.srcdoc=gameDoc(c,adFor(c));
   setBtns(false);frame=f;wrap.appendChild(f);
-  f.addEventListener("load",function(){try{f.focus()}catch(e){}});
+  f.addEventListener("load",function(){var a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))return;try{f.focus()}catch(e){}});
 }
 function ctl(cmd){if(frame&&frame.contentWindow)frame.contentWindow.postMessage({__game:1,cmd:cmd},"*")}
 window.addEventListener("message",function(e){
