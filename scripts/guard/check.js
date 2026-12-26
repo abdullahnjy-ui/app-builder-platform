@@ -60,6 +60,7 @@ function inlineScripts(html) {
   return res;
 }
 function checkSyntax(label, code, isModule, line) {
+  code = code.replace(/^#!.*/, ''); // سطر #! في أول ملفات node
   try {
     if (esbuild) esbuild.transformSync(code, { loader: 'js', format: isModule ? 'esm' : 'iife', logLevel: 'silent' });
     else if (isModule) return; else new Function(code);

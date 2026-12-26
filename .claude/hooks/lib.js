@@ -13,6 +13,7 @@ exports.checkFile = (abs, root) => {
   const txt = fs.readFileSync(abs, 'utf8');
   const esb = tryRequire('esbuild', root);
   const test = (code, loader, label) => {
+    code = code.replace(/^#!.*/, '');
     try {
       if (esb) esb.transformSync(code, { loader, format: 'iife', logLevel: 'silent' });
       else if (loader === 'js') new Function(code);
