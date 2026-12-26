@@ -270,6 +270,13 @@ async function runAll(){
     var ok=!r.error&&Array.isArray(r.data);
     return{ok:ok,msg:ok?"":(r.error?"فشل: "+r.error.message:"ردّ غير متوقع")};
   });
+  await check(G4,"المكتبة: القائمة تعمل والجدول مغلق على المتصفح",async function(){
+    var r=await sb.rpc("game_library_list");
+    if(r.error&&/schema cache|does not exist|Could not find/i.test(r.error.message||""))return{ok:false,msg:"غير مفعّل: شغّل game-library.sql في Supabase."};
+    var d=await sb.from("game_library").select("key").limit(1);
+    var ok=!r.error&&Array.isArray(r.data)&&!!d.error;
+    return{ok:ok,msg:ok?"":(r.error?"فشل: "+r.error.message:(!d.error?"تحذير: القراءة المباشرة للجدول ممكنة.":"ردّ غير متوقع"))};
+  });
   await check(G4,"القوالب: الجدول مغلق على المتصفح (القراءة والكتابة المباشرة مرفوضة)",async function(){
     if(!user)return needLogin;
     var a=await sb.from("game_templates").select("id").limit(1);
