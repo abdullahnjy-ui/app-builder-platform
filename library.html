@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مكتبة الألعاب — منصة بناء التطبيقات</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--surface:#131921;--ink:#eef1f5;--muted:#9aa5b4;--line:#242d3a;--accent:#f5b83d;--accent-ink:#1a1305;--ok:#4cc38a;--err:#ff7a7a}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Segoe UI",sans-serif;line-height:1.7}
+.hidden{display:none!important}
+.wrap{max-width:1040px;margin:0 auto;padding:20px 18px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px}
+a.link,button{font:inherit;font-size:.9rem;background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:5px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button.main{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button.danger{border-color:var(--err);color:var(--err)}
+h1{font-size:clamp(1.4rem,4vw,2rem);margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 16px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card.off{opacity:.6;border-style:dashed}
+.card h3{margin:0;font-size:1.05rem}
+.tag{font-size:.75rem;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+#msg{min-height:1.5em;margin:8px 0;font-size:.92rem}
+#msg.err{color:var(--err)}#msg.ok{color:var(--ok)}
+#adm{margin-top:22px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+#adm input{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:4px 0;width:100%;max-width:380px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="link" href="games.html">← بناء الألعاب</a><button id="reload" type="button">تحديث</button></header>
+<h1>🎮 مكتبة الألعاب</h1>
+<p class="sub" id="sub">كل الألعاب في مكان واحد. اضغط «العب» لتجربة أي لعبة.</p>
+<div id="msg" role="status"></div>
+<div id="grid"></div>
+<section id="adm" class="hidden" aria-label="إدارة المكتبة">
+<strong>إدارة المكتبة (للمدير)</strong>
+<p class="sub">«إخفاء» يخفي اللعبة من هذه المكتبة فقط دون حذفها (رابطها المباشر يبقى يعمل لمن يعرفه). «إزالة» تخرج لعبة عضو من المكتبة فقط، ولا تحذفها من حساب صاحبها.</p>
+<div>رابط لعبة منشورة أو الرمز بعد <code>g=</code> :</div>
+<input id="addSlug" dir="ltr" placeholder="مثال: abc123def456" autocomplete="off">
+<div>اسمها في المكتبة:</div>
+<input id="addTitle" maxlength="60" autocomplete="off">
+<div><button id="addBtn" class="main" type="button">إضافة إلى المكتبة</button></div>
+</section>
+</div>
+<script>
+(function(){
+var BUILTIN=[{key:"b:racing",title:"Racing World 3D",url:"racing3d.html",desc:"سباق سيارات ثلاثي الأبعاد على طريق جبلي، بسيارات وألوان ومستويات صعوبة وموسيقى."}];
+var sb=null,isAdmin=false,rows=[];
+try{sb=window.supabase.createClient("https://tlcpbqdqngosrcxjmlff.supabase.co","sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg")}catch(e){}
+function $(i){return document.getElementById(i)}
+function msg(t,c){var m=$("msg");m.textContent=t||"";m.className=c||""}
+function playUrl(s){return location.href.split("#")[0].split("?")[0].replace(/[^\/]*$/,"")+"play.html?g="+encodeURIComponent(s)}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function err(e){var t=String((e&&e.message)||e||"");if(/Could not find the function|PGRST202/.test(t))return isAdmin?"المكتبة غير مفعّلة بعد: شغّل ملف game-library.sql":"تظهر الألعاب الجاهزة فقط حالياً.";if(/للمدير|منشورة|غير صالح|بين 1/.test(t))return t;return "تعذّر تنفيذ الطلب. حاول مرة أخرى."}
+function items(){
+  var by={};rows.forEach(function(r){by[r.key]=r});var out=[];
+  BUILTIN.forEach(function(b){var r=by[b.key];out.push({key:b.key,kind:"builtin",title:(r&&r.title)||b.title,url:b.url,desc:b.desc,hidden:!!(r&&r.hidden),live:true,sort:0})});
+  rows.forEach(function(r){if(r.kind==="project")out.push({key:r.key,kind:"project",title:r.title,url:playUrl(r.slug),slug:r.slug,hidden:!!r.hidden,live:r.live===true,desc:"لعبة من ألعاب الأعضاء."})});
+  return out.filter(function(x){return isAdmin||!x.hidden});
+}
+function act(fn,ok){return function(){msg("جارٍ التنفيذ…");fn().then(function(r){if(r&&r.error)throw r.error;msg(ok,"ok");load()}).catch(function(e){msg(err(e),"err")})}}
+function draw(){
+  var g=$("grid");g.textContent="";var list=items();
+  if(!list.length){g.appendChild(el("p","sub","لا توجد ألعاب ظاهرة الآن."));return}
+  list.forEach(function(x){
+    var c=el("div","card"+(x.hidden||!x.live?" off":""));
+    c.appendChild(el("h3","",x.title));
+    c.appendChild(el("div","tag",x.desc));
+    if(x.hidden)c.appendChild(el("div","tag","⚠ مخفية عن اللاعبين"));
+    else if(!x.live)c.appendChild(el("div","tag","⚠ لم تعد منشورة"));
+    var row=el("div","row");
+    var a=el("a","link","العب");a.href=x.url;if(x.kind==="project"){a.target="_blank";a.rel="noopener"}
+    row.appendChild(a);
+    if(isAdmin&&sb){
+      var h=el("button","",x.hidden?"إظهار":"إخفاء");h.type="button";
+      h.addEventListener("click",act(function(){return sb.rpc("game_library_set",{p_key:x.key,p_kind:x.kind,p_title:x.title,p_slug:x.slug||null,p_hidden:!x.hidden})},x.hidden?"تم الإظهار.":"تم الإخفاء."));
+      row.appendChild(h);
+      if(x.kind==="project"){var d=el("button","danger","إزالة");d.type="button";
+        d.addEventListener("click",function(){if(!confirm("إزالة «"+x.title+"» من المكتبة؟ لن تُحذف اللعبة من حساب صاحبها."))return;act(function(){return sb.rpc("game_library_remove",{p_key:x.key})},"تمت الإزالة.")()});
+        row.appendChild(d)}
+    }
+    c.appendChild(row);g.appendChild(c);
+  });
+}
+function load(){
+  if(!sb){rows=[];draw();msg("تعذّر الاتصال بالخادم، تظهر الألعاب الجاهزة فقط.","err");return}
+  sb.rpc("game_library_list").then(function(r){
+    if(r.error)throw r.error;rows=Array.isArray(r.data)?r.data:[];draw();
+  }).catch(function(e){rows=[];draw();msg(err(e),"err")});
+}
+function initAdmin(){
+  if(!sb)return;
+  sb.auth.getSession().then(function(s){
+    var u=s&&s.data&&s.data.session&&s.data.session.user;if(!u)return;
+    return sb.from("profiles").select("role,status").eq("id",u.id).maybeSingle().then(function(r){
+      var p=r&&r.data;if(p&&p.status==="active"&&(p.role==="admin"||p.role==="super_admin")){isAdmin=true;$("adm").classList.remove("hidden");draw()}
+    });
+  }).catch(function(){});
+}
+$("reload").addEventListener("click",load);
+$("addBtn").addEventListener("click",function(){
+  var raw=$("addSlug").value.trim(),m=raw.match(/[?&]g=([a-z0-9]{6,40})/i),slug=(m?m[1]:raw).toLowerCase(),t=$("addTitle").value.trim();
+  if(!/^[a-z0-9]{6,40}$/.test(slug)){msg("الرمز غير صالح.","err");return}
+  if(!t){msg("اكتب اسم اللعبة.","err");return}
+  act(function(){return sb.rpc("game_library_set",{p_key:"p:"+slug,p_kind:"project",p_title:t,p_slug:slug,p_hidden:false})},"تمت الإضافة.")();
+});
+draw();initAdmin();load();
+})();
+</script>
+</body>
+</html>
