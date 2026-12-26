@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="game-engine.js?v=7"></script>
+<script src="game-engine.js?v=8"></script>
 <style>
 :root{--bg:#fff7e6;--ink:#1f2937;--muted:#5b6472;--btn:#0d9488;--btn2:#1e3a8a;--line:#f1d9a6}
 *,*::before,*::after{box-sizing:border-box}
@@ -81,7 +81,7 @@ window.addEventListener("error",function(e){logEv("error","page: "+(e.message||"
 
 var frame=null,muted=false;
 function ctl(cmd){if(frame&&frame.contentWindow)frame.contentWindow.postMessage({__game:1,cmd:cmd},"*")}
-var base=null,tplId="city";
+var base=null,tplId="city",ADATA={};
 function build(c){
   document.title=c.name;$("title").textContent=c.name;
   $("stage").classList.remove("hidden");$("msgCard").classList.add("hidden");
@@ -89,7 +89,7 @@ function build(c){
   while(wrap.firstChild)wrap.removeChild(wrap.firstChild);
   var f=document.createElement("iframe");
   f.setAttribute("sandbox","allow-scripts");f.setAttribute("allow","autoplay");f.title=c.name;
-  f.style.aspectRatio=c.w+" / "+c.h;f.srcdoc=K.gameDoc(c);
+  f.style.aspectRatio=c.w+" / "+c.h;f.srcdoc=K.gameDoc(c,ADATA);
   frame=f;wrap.appendChild(f);
   f.addEventListener("load",function(){try{f.focus()}catch(e){}});
 }
@@ -138,7 +138,10 @@ sb.rpc("get_published_game",{p_slug:slug}).then(function(r){
   var d=r.data;
   if(!d){show("هذه اللعبة غير متاحة. ربما أوقف صاحبها نشرها أو تغيّر رابطها.");return}
   if(d.error==="login"){show("هذه اللعبة لأعضاء المنصة فقط. سجّل الدخول ثم افتح الرابط مرة أخرى.",true);return}
-  start(d);
+  /* أصول اللعبة (صور وأصوات) إن وُجدت؛ أي فشل هنا يعني فقط الشكل الافتراضي */
+  var go=function(a){try{ADATA=K.cleanAssetData((a&&a.data)||{})}catch(e){ADATA={}}start(d)};
+  var pr=sb.rpc("get_published_game_assets",{p_slug:slug});
+  if(pr&&pr.then)pr.then(go,function(){go(null)});else go(null);
 }).catch(function(){show("تعذّر تحميل اللعبة الآن. أعد المحاولة لاحقاً.")});
 })();
 </script>
