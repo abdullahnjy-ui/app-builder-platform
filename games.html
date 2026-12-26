@@ -80,14 +80,14 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
     <textarea id="aiText" rows="3" maxlength="500" placeholder="مثال: لعبة سهلة لطفل عمره 5 سنوات بسيارة خضراء وسرعة بطيئة"></textarea>
     <label for="aiWant">ماذا تريد؟</label>
     <select id="aiWant"><option value="game">لعبة كاملة (تغيّر الإعدادات الحالية)</option><option value="levels">مراحل فقط (تحل محل المراحل الحالية)</option></select>
-    <div class="btns"><button type="button" class="btn" id="aiGo">✨ اقترح</button></div>
+    <div class="btns"><button type="button" class="btn sec hidden" id="aiMic" aria-pressed="false">🎤 تحدّث بدل الكتابة</button><button type="button" class="btn" id="aiGo">✨ اقترح</button></div>
     <div id="aiOut" class="hidden">
       <p id="aiNote" style="margin:0 0 6px"></p>
       <pre class="diff" id="aiSum"></pre>
       <div class="btns" style="margin-top:10px"><button type="button" class="btn" id="aiApply">تطبيق على المحرر</button><button type="button" class="btn sec" id="aiDrop">تجاهل</button></div>
     </div>
     <p class="msg" id="aiMsg" role="status"></p>
-    <p class="hint">الاقتراح إعدادات فقط ولا يُحفظ إلا إذا ضغطت «حفظ». الحد 10 طلبات في اليوم لكل مشترك.</p>
+    <p class="hint">الاقتراح إعدادات فقط ولا يُحفظ إلا إذا ضغطت «حفظ». الحد 10 طلبات في اليوم لكل مشترك. زر الميكروفون يستخدم خدمة التعرّف على الكلام في متصفحك (Chrome يرسل الصوت إلى Google لتحويله إلى نص).</p>
   </section>
 
   <section class="panel" aria-label="إعدادات اللعبة">
@@ -826,8 +826,33 @@ function aiFail(e){
     e.context.json().then(function(j){show((j&&typeof j.error==="string"&&j.error)||(st===404?NOFN:""))},function(){show(st===404?NOFN:"")});
   }else show((e&&e.name==="FunctionsFetchError")||/Failed to (fetch|send)|NetworkError|Relay/i.test((e&&e.message)||"")?NOFN:"");
 }
+(function(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition,b=$("aiMic");
+  if(!SR||!b)return;
+  b.classList.remove("hidden");
+  var rec=null,base="";
+  function stop(){if(rec){try{rec.stop()}catch(e){}}}
+  function reset(){rec=null;b.textContent="🎤 تحدّث بدل الكتابة";b.setAttribute("aria-pressed","false")}
+  b.onclick=function(){
+    if(rec){stop();return}
+    var r=new SR();r.lang="ar-SA";r.interimResults=true;r.continuous=false;
+    base=$("aiText").value.trim();
+    r.onresult=function(ev){
+      var t="";for(var i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;
+      $("aiText").value=((base?base+" ":"")+t).replace(/[\u0000-\u001f<>]/g," ").slice(0,500);
+    };
+    r.onerror=function(ev){
+      var e=ev&&ev.error;
+      msg("aiMsg",e==="not-allowed"||e==="service-not-allowed"?"لم يُسمح باستخدام الميكروفون. اسمح به من أيقونة القفل بجانب عنوان الصفحة ثم أعد المحاولة.":e==="no-speech"?"لم أسمع صوتاً. حاول مرة أخرى.":"تعذّر استخدام الميكروفون الآن.","err");
+    };
+    r.onend=reset;
+    rec=r;b.textContent="⏹ إيقاف";b.setAttribute("aria-pressed","true");msg("aiMsg","");
+    try{r.start()}catch(e){reset()}
+  };
+})();
 $("aiGo").onclick=function(){
   if(!sb)return;
+  var mic=$("aiMic");if(mic&&mic.getAttribute("aria-pressed")==="true")mic.click();
   var t=$("aiText").value.trim();
   if(!t){msg("aiMsg","اكتب وصفاً أولاً.","err");return}
   $("aiGo").disabled=true;$("aiOut").classList.add("hidden");AIR=null;msg("aiMsg","جارٍ التوليد… قد يستغرق 10 ثوانٍ.");
