@@ -57,9 +57,10 @@ const SYSTEM_BASE = `أنت مهندس واجهات يبني تطبيقات وي
 - سلّم خطوط ثابت: 12 و14 و16 و20 و28 بكسل. المسافات من مضاعفات 4 بكسل. حواف مستديرة موحدة. أقل ارتفاع للأزرار 44px.
 - لكل قائمة أو شاشة بيانات حالة فارغة، ورسالة خطأ لطيفة، وحالة تحميل عند الحاجة. والنصوص الطويلة تلتف في أسطر ولا تكسر التصميم.
 - عناصر HTML دلالية، وكل خانة لها label، وتركيز لوحة المفاتيح ظاهر، وأزرار الأيقونات لها aria-label.
+- اكتب كوداً مختصراً: لا يتجاوز نحو 450 سطراً، بلا تعليقات ولا تكرار، مع إنجاز كل الوظائف المطلوبة. الإيجاز يجعل البناء أسرع.
 - أي تطبيق فيه خانة كتابة لمحادثة أو رسائل أو أسئلة (أو مايك) يجب أن يحوي زراً ظاهراً من نوع button نصه «إرسال»، ومفتاح Enter يرسل أيضاً. المايك يملأ الخانة فقط ولا يرسل تلقائياً أبداً.`;
 const TOTAL_MS = 140_000; // أقل من حد الدالة (150 ثانية) حتى نُرجع الرصيد بدل أن تُقتل الدالة
-Deno.serve(async (req) => {
+async function handle(req: Request, st: any): Promise<Response> {
   const t0 = Date.now();
   const left = () => TOTAL_MS - (Date.now() - t0);
   const cap = (max: number) => AbortSignal.timeout(Math.max(3000, Math.min(max, left() - 8000)));
@@ -70,6 +71,7 @@ Deno.serve(async (req) => {
   if (!key) return json({ error: "الذكاء الاصطناعي غير مفعّل بعد" }, 503);
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  st.sb = sb;
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: u } = await sb.auth.getUser(token);
   if (!u?.user) return json({ error: "سجّل الدخول أولاً" }, 401);
@@ -85,6 +87,8 @@ Deno.serve(async (req) => {
   const { data: rsv, error: rerr } = await sb.rpc("reserve_credits", { p_user: u.user.id, p_amount: 1, p_idem: idem, p_app: null });
   if (rerr) return json({ error: rerr.message.includes("غير كافٍ") ? "رصيد التوليد غير كافٍ" : rerr.message }, 402);
   const rid = rsv?.reservation_id;
+  if (!rid) return json({ error: "تعذّر حجز رصيد التوليد الآن. حاول مرة أخرى." }, 500);
+  st.rid = rid;
   let sk: any[] = [];
   try { const sr = await sb.from("skills").select("name,keywords,instructions").eq("enabled", true); sk = sr.data ?? []; } catch (_s) {}
   const dl = description.toLowerCase();
@@ -146,7 +150,7 @@ Deno.serve(async (req) => {
   const okey = Deno.env.get("OPENAI_API_KEY");
   const omodel = Deno.env.get("OPENAI_MODEL") ?? "gpt-5.4";
   const gmodel = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
-  let text = "", tin = 0, tout = 0, used = "claude", ok = false;
+  let text = "", tin = 0, tout = 0, used = "claude", ok = false, dbg = "";
   let pin = Number(Deno.env.get("PRICE_IN") ?? 3), pout = Number(Deno.env.get("PRICE_OUT") ?? 15);
   if (pick === "auto" || pick === "claude") {
     try {
@@ -165,7 +169,7 @@ Deno.serve(async (req) => {
       tin = out.usage?.input_tokens ?? 0; tout = out.usage?.output_tokens ?? 0;
       if (text.search(/<!doctype html/i) < 0 || out.stop_reason === "max_tokens") throw new Error("incomplete");
       ok = true;
-    } catch (_e1) { ok = false; (globalThis as any).__d = (_e1 as any)?.name === "TimeoutError" ? "timeout" : String(_e1) + " | len=" + text.length + " | tail=" + text.slice(-80); }
+    } catch (_e1) { ok = false; dbg = (_e1 as any)?.name === "TimeoutError" ? "timeout" : String(_e1) + " | len=" + text.length + " | tail=" + text.slice(-80); }
   }
   if (!ok && (pick === "auto" || pick === "gemini") && gkey && left() > 15_000) {
     try {
@@ -181,7 +185,7 @@ Deno.serve(async (req) => {
           generationConfig: { maxOutputTokens: 16000 },
         }),
       });
-      if (!g.ok) { const et = (await g.text()).slice(0, 300); (globalThis as any).__d = "HTTP " + g.status + " " + et; throw new Error("gemini"); }
+      if (!g.ok) { const et = (await g.text()).slice(0, 300); dbg = "HTTP " + g.status + " " + et; throw new Error("gemini"); }
       const go = await g.json();
       const cand = go.candidates?.[0];
       text = (cand?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
@@ -189,7 +193,7 @@ Deno.serve(async (req) => {
       pin = 0.3; pout = 2.5; used = "gemini";
       if (text.search(/<!doctype html/i) < 0 || cand?.finishReason === "MAX_TOKENS") throw new Error("incomplete");
       ok = true;
-    } catch (_e2) { ok = false; if (!(globalThis as any).__d) (globalThis as any).__d = String(_e2) + " | " + text.slice(0, 150); }
+    } catch (_e2) { ok = false; if (!dbg) dbg = String(_e2) + " | " + text.slice(0, 150); }
   }
   if (!ok && (pick === "auto" || pick === "gpt") && okey && left() > 15_000) {
     try {
@@ -218,12 +222,13 @@ Deno.serve(async (req) => {
     } catch (_e3) { ok = false; }
   }
     if (!ok) {
-    await sb.rpc("release_credits", { p_res: rid });
+    const rel = await sb.rpc("release_credits", { p_res: rid });
+    if (rel.error) console.log("release failed", rel.error.message); else st.rid = null;
     let why = "";
     if (pick !== "auto") {
       const info = pick === "gemini" ? (gkey ? "key-ok " + gmodel : "NO-KEY")
         : pick === "gpt" ? (okey ? "key-ok " + omodel : "NO-KEY") : model;
-      why = " [" + pick + ":" + info + " " + String((globalThis as any).__d ?? "") + "]";
+      why = " [" + pick + ":" + info + " " + String(dbg ?? "").replace(/(sk-[\w-]+|AIza[\w-]+|key=[^&\s"]+|Bearer\s+\S+)/gi, "***").slice(0, 300) + "]";
     }
     return json({ error: "تعذّر بناء التطبيق الآن. لم يُخصم من رصيدك." + why }, 502);
   }
@@ -232,11 +237,26 @@ Deno.serve(async (req) => {
   const html = text.slice(h).replace(/\x60{3}\s*$/, "").trim();
   const name = (m?.[1] ?? description.slice(0, 28)).trim().slice(0, 28);
   const cost = (tin * pin + tout * pout) / 1_000_000;
-  await sb.rpc("commit_credits", { p_res: rid, p_cost: cost, p_in: tin, p_out: tout });
+  st.rid = null; // من هنا لا يُرجَع الحجز تلقائياً: قد يكون الخصم نُفّذ فعلاً
+  try {
+    const com = await sb.rpc("commit_credits", { p_res: rid, p_cost: cost, p_in: tin, p_out: tout });
+    if (com.error) console.log("commit failed", com.error.message);
+  } catch (_c) { console.log("commit threw"); }
   let warnings: string[] = [];
   try { warnings = checkApp(html, description); } catch (_w) { /* الفحص ثانوي: لا يفسد النتيجة */ }
   if (warnings.length) console.log("app warnings", warnings.join(","));
   const skillNames = hit.map((x: any) => String(x.name));
   if (skillNames.length) console.log("skills used", skillNames.join(","));
   return json({ name, html, model: used, warnings });
+}
+Deno.serve(async (req) => {
+  const st: any = { sb: null, rid: null };
+  try {
+    return await handle(req, st);
+  } catch (e) {
+    // أي استثناء غير متوقع بعد حجز الرصيد: نُرجع الحجز بدل تركه معلّقاً
+    console.log("unhandled", String((e as any)?.message ?? e).slice(0, 200));
+    if (st.sb && st.rid) { try { await st.sb.rpc("release_credits", { p_res: st.rid }); } catch (_r) { console.log("release threw after unhandled error"); } }
+    return json({ error: "تعذّر بناء التطبيق الآن. لم يُخصم من رصيدك." }, 500);
+  }
 });
