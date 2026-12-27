@@ -103,12 +103,13 @@ Deno.serve(async (req) => {
     if (ierr) { dg = "rpc:" + String((ierr as any).code ?? "?").slice(0, 8); console.log("admin check error", String(ierr.message).slice(0, 120)); }
     else isAdmin = ia === true;
   } catch (_pe) { dg = "thr"; /* عند التعذّر يبقى الحد العادي */ }
+  if (dg) console.log("admin check issue", dg);
   const limit = isAdmin ? 100000 : Math.max(1, Number(Deno.env.get("DAILY_GAME_AI_LIMIT") ?? 10) || 10);
   const total = isAdmin ? 1000000 : Math.max(1, Number(Deno.env.get("DAILY_GAME_AI_TOTAL") ?? 300) || 300);
   const { data: slot, error: lerr } = await sb.rpc("game_ai_take", { p_user: u.user.id, p_limit: limit, p_total: total });
   if (lerr || !slot) return json({ error: "تعذّر التحقق من الحد اليومي" }, 500);
   if (slot.left === -2) return json({ error: "الخدمة مشغولة اليوم. حاول غداً." }, 429);
-  if (typeof slot.left !== "number" || slot.left < 0 || !slot.id) return json({ error: `وصلت إلى الحد اليومي (${limit} طلبات). حاول غداً.` + (dg ? ` [${dg}]` : "") }, 429);
+  if (typeof slot.left !== "number" || slot.left < 0 || !slot.id) return json({ error: `وصلت إلى الحد اليومي (${limit} طلبات). حاول غداً.` }, 429);
 
   // الاسترجاع فقط إن لم يصل ردّ من Anthropic ولا من الاحتياطي. ما بعد ذلك فقد كلّف رموزاً فيُحسب.
   const hint = want === "levels" ? "المطلوب: مراحل فقط، فاجعل mode = levels مع مصفوفة levels." : "المطلوب: لعبة كاملة.";
