@@ -295,6 +295,7 @@ function show(loggedIn){
   $("who").classList.toggle("hidden",!loggedIn);
 }
 function msg(el,text,kind){el.textContent=text;el.className="msg "+(kind||"")}
+function fmtDur(ms){var s=Math.max(1,Math.round(ms/1000));return s<60?s+" ثانية":Math.floor(s/60)+" دقيقة"+(s%60?" و"+(s%60)+" ثانية":"")}
 function arErr(e){
   var m=(e&&e.message)||"";
   if(/Invalid login/i.test(m))return "البريد أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد.";
@@ -547,7 +548,8 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape")setZoom(fals
 var curId=null,editBusy=false;window.getCurId=function(){return curId};
 (function(){
   var inp=$("editIn"),eg=$("editGo"),em=$("editMsg");
-  function endEdit(text,kind){msg(em,text,kind);editBusy=false;eg.disabled=false}
+  var eT=0,et0=0;
+  function endEdit(text,kind){clearInterval(eT);msg(em,text+(et0?" (استغرق "+fmtDur(Date.now()-et0)+")":""),kind);et0=0;editBusy=false;eg.disabled=false}
   eg.onclick=function(){
     if(editBusy)return;
     var t=inp.value.trim();
@@ -556,7 +558,7 @@ var curId=null,editBusy=false;window.getCurId=function(){return curId};
     var html=cache[curId];
     if(html.length>80000){msg(em,"التطبيق كبير جداً للتعديل بالذكاء الاصطناعي.","err");return}
     var id=curId,a=apps[id]||{};
-    editBusy=true;eg.disabled=true;msg(em,"جارٍ التعديل… (يُخصم رصيد توليد واحد)");
+    editBusy=true;eg.disabled=true;msg(em,"جارٍ التعديل… (يُخصم رصيد توليد واحد)");et0=Date.now();clearInterval(eT);eT=setInterval(function(){if(editBusy)msg(em,"جارٍ التعديل… مضى "+fmtDur(Date.now()-et0))},1000);
     sb.functions.invoke("dynamic-task",{body:{description:t,html:html,platform:a.platform||"android"}}).then(function(r){
       if(r.error&&r.error.context&&r.error.context.status){
         r.error.context.json().then(function(j){endEdit((j&&j.error)||"تعذّر التعديل الآن.","err")}).catch(function(){endEdit("تعذّر التعديل الآن.","err")});return}
@@ -566,8 +568,8 @@ var curId=null,editBusy=false;window.getCurId=function(){return curId};
         cache[id]=r.data.html;if(apps[id])apps[id].html=r.data.html;
         if(curId===id)showHtml(r.data.html);
         inp.value="";endEdit("تم التعديل وحفظه.","ok");
-      });
-    });
+      }).catch(function(){endEdit("تعذّر التعديل الآن.","err")});
+    }).catch(function(){endEdit("تعذّر التعديل الآن.","err")});
   };
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();eg.click()}});
 })();
@@ -638,9 +640,9 @@ var TLW={"no-send-button":"لا يوجد زر إرسال ظاهر","external-res
 function tlog(text,kind){var b=$("tlogBox"),l=$("tlogList");if(!b||!l)return;var d=new Date(),z=function(n){return(n<10?"0":"")+n},li=document.createElement("li");
   li.textContent=z(d.getHours())+":"+z(d.getMinutes())+":"+z(d.getSeconds())+" — "+text;if(kind==="err")li.style.color="var(--err,#c0392b)";
   l.appendChild(li);while(l.children.length>40)l.removeChild(l.firstChild);b.classList.remove("hidden");b.style.display="block";if(kind==="err")b.open=true}
-function tlDur(){return Math.max(1,Math.round((Date.now()-tlT0)/1000))+" ثانية"}
+function tlDur(){return fmtDur(Date.now()-tlT0)}
 function reset(){for(var i=0;i<steps.length;i++)steps[i].className="";msg($("saveMsg"),"")}
-function fail(text){tlog("فشل البناء بعد "+tlDur()+": "+String(text).slice(0,400),"err");reset();msg($("saveMsg"),text,"err");busy=false;go.disabled=false;setSnd(false)}
+function fail(text){clearInterval(bTick);tlog("فشل البناء بعد "+tlDur()+": "+String(text).slice(0,400),"err");reset();msg($("saveMsg"),text+" (بعد "+tlDur()+")","err");busy=false;go.disabled=false;setSnd(false)}
 function shell(name,color,body,js){
   return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+name+'</title><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f4f6fa;color:#14213d}h1{margin:0;padding:22px 14px 12px;background:'+color+';color:#fff;font-size:1.05rem}main{padding:12px}input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #cdd6e3}button{background:'+color+';color:#fff;border:0;cursor:pointer}.row{display:flex;gap:6px;margin-bottom:10px}.row input{flex:1;min-width:0}ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}li{background:#fff;border:1px solid #dde4ee;border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.9rem}li.done span{text-decoration:line-through;opacity:.55}.x{background:#fff;color:#b42318;border:1px solid #e6c3bf;padding:2px 8px}small{color:#5b6b82}</style></head><body><h1>'+name+'</h1><main>'+body+'</main><script>'+js+'<\/script></body></html>';
 }
@@ -688,14 +690,14 @@ function localBuild(t){
   }
   return {name:name,html:html};
 }
-function done(res,t,note){
+function done(res,t,note){var bDurG=tlDur();
   if(/مايك|ميكروفون|صوت|تحدث|تحدّث|إملاء|املاء|املا|mic|voice/i.test(t)&&res.html&&!/name=["']?mic/i.test(res.html))res.html=res.html.replace(/<head[^>]*>/i,function(m){return m+'<meta name="mic" content="1">'});
   for(var i=0;i<3;i++)steps[i].className="done";
   try{window.attReset()}catch(x){}
   showHtml(res.html);steps[3].className="run";
   sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).select("id").then(function(x){
     if(x.error){steps[3].className="";msg($("saveMsg"),"ظهر التطبيق لكن تعذّر الحفظ: "+x.error.message,"err")}
-    else{if(x.data&&x.data[0]){curId=String(x.data[0].id);cache[curId]=res.html;apps[curId]={platform:platform,html:res.html,description:t}}steps[3].className="done";msg($("saveMsg"),note+"تم حفظه في حسابك.","ok");loadMine();loadAccount()}
+    else{if(x.data&&x.data[0]){curId=String(x.data[0].id);cache[curId]=res.html;apps[curId]={platform:platform,html:res.html,description:t}}steps[3].className="done";msg($("saveMsg"),note+"استغرق البناء "+bDurG+". تم حفظه في حسابك.","ok");loadMine();loadAccount()}
     busy=false;go.disabled=false;setSnd(false);
   });
 }
@@ -811,9 +813,9 @@ var ATT=[];
     try{rec.start();tm.classList.add("on")}catch(x){rec=null}
   };
 })();
-var bTok=0,bT1,bT2,SENDSVG=$("snd").innerHTML,STOPSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+var bTok=0,bT1,bT2,bTick=0,SENDSVG=$("snd").innerHTML,STOPSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 function setSnd(b){var e=$("snd");e.classList.toggle("stop",b);e.innerHTML=b?STOPSVG:SENDSVG;e.title=b?"إيقاف البناء":"أرسل";e.setAttribute("aria-label",e.title)}
-function stopBuild(){tlog("أوقفتَ البناء بنفسك.");bTok++;clearTimeout(bT1);clearTimeout(bT2);reset();busy=false;go.disabled=false;setSnd(false);msg($("saveMsg"),"تم إيقاف البناء. إن كانت الخدمة قد بدأت العمل فقد يُخصم رصيد التوليد.")}
+function stopBuild(){tlog("أوقفتَ البناء بنفسك.");bTok++;clearTimeout(bT1);clearTimeout(bT2);clearInterval(bTick);reset();busy=false;go.disabled=false;setSnd(false);msg($("saveMsg"),"تم إيقاف البناء. إن كانت الخدمة قد بدأت العمل فقد يُخصم رصيد التوليد.")}
 $("buildNow").onclick=function(){if(busy)return;go.click()};
 try{new MutationObserver(function(){$("buildNow").disabled=go.disabled}).observe(go,{attributes:true,attributeFilter:["disabled"]})}catch(e){}
 $("snd").onclick=function(){if(busy){stopBuild();return}var m=$("mic");if(m.classList.contains("on")){m.click();return}window.talkSay()};
@@ -829,12 +831,12 @@ go.onclick=function(){
   if(sf&&t.length<120)t=(t?t+". ":"")+"ابنِ التطبيق كاملاً وفق المواصفات الكاملة الواردة في الملف المرفق «"+sf.name+"»، والتزم بكل ما فيه من أقسام ونصوص وألوان وتبويبات دون اختصار أو نصوص تجريبية.";
   if(!t){desc.focus();desc.placeholder="اكتب وصفًا قصيرًا لتطبيقك أولًا";return}
   busy=true;go.disabled=true;setSnd(true);var my=++bTok;reset();tlT0=Date.now();try{$("tlogList").textContent=""}catch(e){}tlog("بدأ البناء — النموذج: "+((($("mdl")||{}).value)||"auto"));
-  msg($("saveMsg"),"جارٍ البناء…");
+  msg($("saveMsg"),"جارٍ البناء…");clearInterval(bTick);bTick=setInterval(function(){if(busy)msg($("saveMsg"),"جارٍ البناء… مضى "+tlDur())},1000);
   steps[0].className="run";
   bT1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
   bT2=setTimeout(function(){steps[1].className="done";steps[2].className="run"},6000);
   sb.functions.invoke("dynamic-task",{body:{description:t,platform:platform,color:appColor||undefined,files:fl,html:hf?hf.text:undefined,model:($("mdl")||{}).value||"auto"}}).then(function(r){
-    if(my!==bTok)return;clearTimeout(bT1);clearTimeout(bT2);
+    if(my!==bTok)return;clearTimeout(bT1);clearTimeout(bT2);clearInterval(bTick);
     if(r.error&&r.error.context&&(r.error.context.status===402||r.error.context.status===502||r.error.context.status===429)){
       r.error.context.json().then(function(j){fail((j&&j.error)||"تعذّر البناء الآن.")}).catch(function(){fail("تعذّر البناء الآن.")});return}
     if(r.error||!r.data||!r.data.html){tlog("لم يردّ الخادم بتطبيق"+(r.error&&r.error.context&&r.error.context.status?" (رمز "+r.error.context.status+")":"")+" فاستُخدم النمط المبسّط بعد "+tlDur()+".","err");done(localBuild(t),t,"تم البناء بالنمط المبسّط (الذكاء الاصطناعي غير مفعّل بعد). ");return}

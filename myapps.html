@@ -110,7 +110,8 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape")setZoom(fals
 var curId=null,editBusy=false;
 (function(){
   var inp=$("editIn"),eg=$("editGo"),em=$("editMsg");
-  function endEdit(text,kind){msg(em,text,kind);editBusy=false;eg.disabled=false}
+  var eT=0,et0=0;
+  function endEdit(text,kind){clearInterval(eT);msg(em,text+(et0?" (استغرق "+fmtDur(Date.now()-et0)+")":""),kind);et0=0;editBusy=false;eg.disabled=false}
   eg.onclick=function(){
     if(editBusy)return;
     var t=inp.value.trim();
@@ -119,7 +120,7 @@ var curId=null,editBusy=false;
     var html=cache[curId];
     if(html.length>80000){msg(em,"التطبيق كبير جداً للتعديل بالذكاء الاصطناعي.","err");return}
     var id=curId,a=apps[id]||{};
-    editBusy=true;eg.disabled=true;msg(em,"جارٍ التعديل… (يُخصم رصيد توليد واحد)");
+    editBusy=true;eg.disabled=true;msg(em,"جارٍ التعديل… (يُخصم رصيد توليد واحد)");et0=Date.now();clearInterval(eT);eT=setInterval(function(){if(editBusy)msg(em,"جارٍ التعديل… مضى "+fmtDur(Date.now()-et0))},1000);
     sb.functions.invoke("dynamic-task",{body:{description:t,html:html,platform:a.platform||"android"}}).then(function(r){
       if(r.error&&r.error.context&&r.error.context.status){
         r.error.context.json().then(function(j){endEdit((j&&j.error)||"تعذّر التعديل الآن.","err")}).catch(function(){endEdit("تعذّر التعديل الآن.","err")});return}
@@ -129,8 +130,8 @@ var curId=null,editBusy=false;
         cache[id]=r.data.html;if(apps[id])apps[id].html=r.data.html;
         if(curId===id)showHtml(r.data.html);
         inp.value="";endEdit("تم التعديل وحفظه.","ok");
-      });
-    });
+      }).catch(function(){endEdit("تعذّر التعديل الآن.","err")});
+    }).catch(function(){endEdit("تعذّر التعديل الآن.","err")});
   };
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();eg.click()}});
 })();
@@ -152,6 +153,7 @@ var curId=null,editBusy=false;
 })();
 
 function msg(el,text,kind){el.textContent=text;el.className="msg "+(kind||"")}
+function fmtDur(ms){var s=Math.max(1,Math.round(ms/1000));return s<60?s+" ثانية":Math.floor(s/60)+" دقيقة"+(s%60?" و"+(s%60)+" ثانية":"")}
 function loadAccount(){}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 var cache={},apps={};
