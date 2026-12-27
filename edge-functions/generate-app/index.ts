@@ -88,10 +88,15 @@ Deno.serve(async (req) => {
   let sk: any[] = [];
   try { const sr = await sb.from("skills").select("name,keywords,instructions").eq("enabled", true); sk = sr.data ?? []; } catch (_s) {}
   const dl = description.toLowerCase();
-    const hit = sk.filter((x: any) => (x.keywords ?? []).some((k: string) => dl.includes(String(k).toLowerCase()))).slice(0, 2);
+  // اختيار المهارات تلقائياً: الأعلى مطابقة أولاً (الكلمة الأطول أثقل)، حتى 3 مهارات، وتقصير التعليمات الطويلة
+  const hit = sk.map((x: any, i: number) => {
+    const ks: string[] = Array.isArray(x.keywords) ? x.keywords : [];
+    const score = ks.reduce((a: number, k: string) => (k && dl.includes(String(k).toLowerCase()) ? a + Math.min(String(k).length, 10) : a), 0);
+    return { x, i, score };
+  }).filter((r: any) => r.score > 0).sort((a: any, b: any) => b.score - a.score || a.i - b.i).slice(0, 3).map((r: any) => r.x);
   const HDR = "\n\nمهارات مطابقة لهذا الطلب، اتبعها مع القواعد الصارمة أعلاه:\n";
-  const lines = hit.map((x: any) => "- [" + x.name + "] " + x.instructions);
-  const SYSTEM = hit.length ? SYSTEM_BASE + HDR + lines.join("\n") : SYSTEM_BASE;
+  const lines = hit.map((x: any) => "- [" + String(x.name ?? "").slice(0, 60) + "] " + String(x.instructions ?? "").slice(0, 1500));
+  const SYSTEM = hit.length ? SYSTEM_BASE + HDR + lines.join("\n") + "\nعند أي تعارض تتقدم القواعد الصارمة أعلاه على المهارات." : SYSTEM_BASE;
 
   let baseText = "";
   if (typeof b.html === "string" && b.html.length > 0) {
@@ -231,5 +236,7 @@ Deno.serve(async (req) => {
   let warnings: string[] = [];
   try { warnings = checkApp(html, description); } catch (_w) { /* الفحص ثانوي: لا يفسد النتيجة */ }
   if (warnings.length) console.log("app warnings", warnings.join(","));
+  const skillNames = hit.map((x: any) => String(x.name));
+  if (skillNames.length) console.log("skills used", skillNames.join(","));
   return json({ name, html, model: used, warnings });
 });
