@@ -820,7 +820,7 @@ $("snd").onclick=function(){if(busy){stopBuild();return}var m=$("mic");if(m.clas
 desc.addEventListener("keydown",function(e){if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();go.click()}});
 go.onclick=function(){
   if(busy||!user)return;
-  if(planMax!==null&&planUsed>=planMax){msg($("saveMsg"),"وصلت إلى حد باقتك في عدد التطبيقات ("+planMax+"). رقِّ باقتك للمتابعة.","err");return}
+  if(planMax!==null&&planUsed>=planMax&&window.__role!=="admin"&&window.__role!=="super_admin"){msg($("saveMsg"),"وصلت إلى حد باقتك في عدد التطبيقات ("+planMax+"). رقِّ باقتك للمتابعة.","err");return}
   var t=desc.value.trim();
   var fl=window.attFiles(),hf=null;
   for(var q=0;q<fl.length;q++){if(fl[q].kind==="html"){hf=fl[q];fl.splice(q,1);break}}
