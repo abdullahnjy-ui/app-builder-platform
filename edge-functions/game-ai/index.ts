@@ -95,8 +95,14 @@ Deno.serve(async (req) => {
   if (!prompt) return json({ error: "اكتب وصفاً للعبة" }, 400);
   const want = b?.want === "levels" ? "levels" : "game";
 
-  const limit = Math.max(1, Number(Deno.env.get("DAILY_GAME_AI_LIMIT") ?? 10) || 10);
-  const total = Math.max(1, Number(Deno.env.get("DAILY_GAME_AI_TOTAL") ?? 300) || 300);
+  // المدير (admin أو super_admin فعّال) بلا سقف يومي: يتوقف عمله عند نفاد رصيد Anthropic فقط
+  let isAdmin = false;
+  try {
+    const { data: pr } = await sb.from("profiles").select("role,status").eq("id", u.user.id).maybeSingle();
+    isAdmin = pr?.status === "active" && (pr?.role === "admin" || pr?.role === "super_admin");
+  } catch { /* عند التعذّر يبقى الحد العادي */ }
+  const limit = isAdmin ? 100000 : Math.max(1, Number(Deno.env.get("DAILY_GAME_AI_LIMIT") ?? 10) || 10);
+  const total = isAdmin ? 1000000 : Math.max(1, Number(Deno.env.get("DAILY_GAME_AI_TOTAL") ?? 300) || 300);
   const { data: slot, error: lerr } = await sb.rpc("game_ai_take", { p_user: u.user.id, p_limit: limit, p_total: total });
   if (lerr || !slot) return json({ error: "تعذّر التحقق من الحد اليومي" }, 500);
   if (slot.left === -2) return json({ error: "الخدمة مشغولة اليوم. حاول غداً." }, 429);
