@@ -271,7 +271,7 @@ header #menuBtn{padding:6px 14px;font-size:.9rem;margin-inline-end:auto}header:h
 </section>
 <section class="panel" aria-label="النشر">
 <h2>النشر والتنزيل</h2>
-<div class="out"><button type="button" id="curDl" class="curb">تنزيل التطبيق المعروض</button><button type="button" id="curCode" class="curb">عرض الكود</button><button type="button" id="curChk" class="curb">افحص التطبيق</button><button type="button" id="curPub" class="curb">نشر برابط</button><button type="button" id="curApk" class="curb">ملف أندرويد APK (تجريبي)</button></div>
+<div class="out"><button type="button" id="curDl" class="curb">تنزيل التطبيق المعروض</button><button type="button" id="curCode" class="curb">عرض الكود</button><button type="button" id="curChk" class="curb">افحص التطبيق</button><button type="button" id="curIp" class="curb">تقرير الأصالة</button><button type="button" id="curPub" class="curb">نشر برابط</button><button type="button" id="curApk" class="curb">ملف أندرويد APK (تجريبي)</button></div>
 <p class="msg" id="apkMsg" role="status"></p>
 <p class="note">يعمل على الجوال كتطبيق ويب. ملف الأندرويد تجريبي للتثبيت المباشر، والنشر على المتاجر مرحلة لاحقة.</p>
 </section>
@@ -405,7 +405,7 @@ var PUBST={draft:"مسودة",published:"منشور",suspended:"موقوف",tran
 function siteLink(slug){return location.origin+location.pathname.replace(/[^\/]*$/,"")+"app.html?s="+slug}
 var firstShown=false;
 function loadMine(){
-  sb.from("apps").select("id,name,platform,html,status,slug,export_purchased,description").eq("user_id",user.id).then(function(r){
+  sb.from("apps").select("id,name,platform,html,status,slug,export_purchased,description,created_at").eq("user_id",user.id).then(function(r){
     var ul=$("mine");$("selBar").classList.add("hidden");
     if(r.error){ul.innerHTML='<li><small>تعذّر تحميل التطبيقات: '+esc(r.error.message)+'</small></li>';return}
     if(!r.data||!r.data.length){ul.innerHTML='<li><small>لا توجد تطبيقات محفوظة بعد.</small></li>';return}
@@ -443,7 +443,7 @@ function curAct(act){var m=$("saveMsg");if(!curId||!apps[curId]){msg(m,"افتح
 $("curDl").onclick=function(){curAct("export")};
 $("curCode").onclick=function(){var m=$("saveMsg");if(!curId||!apps[curId]){msg(m,"افتح تطبيقاً من «تطبيقاتي» أو ابنِ تطبيقاً أولاً.","err");$("drawer").classList.add("hidden");return}
   var h=cache[curId]||apps[curId].html||"";if(!h){$("drawer").classList.add("hidden");msg(m,"لا يوجد كود لهذا التطبيق.","err");return}
-  $("drawer").classList.add("hidden");$("codeTxt").value=h;$("codeInfo").textContent="كود التطبيق — "+Math.max(1,Math.round(h.length/1024))+" ك.ب";msg($("codeMsg"),"");$("codeBox").style.display="flex";$("codeClose").focus()};
+  $("drawer").classList.add("hidden");var ct=$("codeTxt");window.__tc=window.__tc==null?ct.style.cssText:window.__tc;ct.dir="ltr";ct.style.cssText=window.__tc;ct.value=h;$("codeInfo").textContent="كود التطبيق — "+Math.max(1,Math.round(h.length/1024))+" ك.ب";msg($("codeMsg"),"");$("codeBox").style.display="flex";$("codeClose").focus()};
 var CHKFIX={"no-send-button":"أضف زر «إرسال» ظاهراً، ويعمل Enter أيضاً","external-resource":"احذف أي مورد خارجي (صور أو خطوط أو سكربتات من الإنترنت)","forbidden-api":"لا تستخدم localStorage ولا cookie ولا alert ولا confirm ولا prompt","no-viewport":"أضف وسم viewport للجوال","no-rtl":"اجعل الصفحة lang=ar و dir=rtl"};
 function chkApp(html,d){html=String(html).slice(0,200000);var w=[],btns=html.match(/<button\b[\s\S]*?<\/button>/gi)||[];
   var hasSend=btns.some(function(x){return /إرسال|ارسال|أرسل|ارسل|send|submit/i.test(x)})||/<input\b[^>]*type=["']?submit/i.test(html);
@@ -456,6 +456,38 @@ function chkApp(html,d){html=String(html).slice(0,200000);var w=[],btns=html.mat
   if(!/name=["']viewport["']/i.test(html))w.push("no-viewport");
   if(!/dir=["']rtl["']/i.test(html))w.push("no-rtl");
   return w}
+var IPB=["mario","nintendo","pokemon","pikachu","zelda","sonic","disney","mickey","minecraft","fortnite","roblox","pubg","fifa","google","facebook","instagram","whatsapp","tiktok","youtube","netflix","spotify","amazon","uber","snapchat","twitter","nike","adidas","starbucks","coca-cola","pepsi","apple","microsoft","playstation","xbox","ماريو","نينتندو","بوكيمون","بيكاتشو","ديزني","ميكي","ماينكرافت","فورتنايت","روبلوكس","ببجي","فيفا","جوجل","قوقل","فيسبوك","انستغرام","إنستغرام","واتساب","تيك توك","يوتيوب","نتفليكس","سبوتيفاي","أمازون","اوبر","أوبر","سناب شات","تويتر","نايكي","ستاربكس","بلايستيشن","إكس بوكس"];
+function ipReport(a,h){
+  h=String(h||"").slice(0,200000);
+  var nm=a.name||"تطبيق بلا اسم",ds=a.description||"غير متاح",ext=[],m,rv=[];
+  var re=/(?:<link\b[^<>]{0,300}?\bhref|\bsrc)\s*=\s*["']?(?:https?:)?\/\/[^"'\s>]+|url\(\s*["']?(?:https?:)?\/\/[^)"'\s]+|@import\s+["']?(?:https?:)?\/\/[^"'\s;]+/gi;
+  while((m=re.exec(h))&&ext.length<10)ext.push(m[0].replace(/^[\s\S]*?(?=(?:https?:)?\/\/)/,"").slice(0,120));
+  var dataImg=(h.match(/data:image\//gi)||[]).length,dataAud=(h.match(/data:(?:audio|video)\//gi)||[]).length,dataFont=(h.match(/data:(?:font|application\/font)/gi)||[]).length;
+  var techs=["HTML","CSS","JavaScript (في ملف واحد)"];
+  if(/<canvas/i.test(h))techs.push("Canvas");if(/<svg/i.test(h))techs.push("SVG");if(/AudioContext|createOscillator/.test(h))techs.push("صوت مولّد برمجياً (Web Audio)");
+  if(/appDB\./.test(h))techs.push("حفظ بيانات في حساب صاحب التطبيق");if(/askAI\(/.test(h))techs.push("إجابات ذكية داخل التطبيق");
+  var vis="";try{var dd=new DOMParser().parseFromString(h,"text/html");var bad=dd.querySelectorAll("script,style,head,noscript");for(var k=0;k<bad.length;k++)bad[k].remove();vis=(dd.body&&dd.body.textContent)||""}catch(e){}
+  var txt=(nm+" "+ds+" "+vis).toLowerCase().slice(0,100000),br=[];
+  for(var i=0;i<IPB.length;i++){var b=IPB[i],lb=b.toLowerCase(),esc2=lb.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");var hit=/^[a-z0-9\- ]+$/.test(lb)?new RegExp("(^|[^a-z0-9])"+esc2+"($|[^a-z0-9])").test(txt):new RegExp("(^|[^\\u0600-\\u06FF])(?:ال|وال|و|ب|ل|لل)?"+esc2+"($|[^\\u0600-\\u06FF])").test(txt);if(hit&&br.indexOf(b)<0)br.push(b)}
+  if(ext.length)rv.push("موارد خارجية في الكود ("+ext.length+(ext.length>=10?" أو أكثر":"")+"): تحتاج توثيق مصدرها وترخيصها أو استبدالها بعناصر أصلية.");
+  if(dataImg||dataAud||dataFont)rv.push("عناصر مضمّنة (صور "+dataImg+"، صوت/فيديو "+dataAud+"، خطوط "+dataFont+"): مصدرها غير موثّق في الكود.");
+  if(br.length)rv.push("وردت أسماء تشبه علامات أو أعمالاً معروفة: "+br.slice(0,8).join("، ")+". قد تكون مجرد كلمة عامة، لكن راجعها قبل البيع أو النشر.");
+  var L=["تقرير الأصالة والتراخيص","",
+  "1. اسم المشروع: "+nm,
+  "2. تاريخ الإنشاء: "+(a.created_at&&!isNaN(new Date(a.created_at))?new Date(a.created_at).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory"):"غير متاح"),
+  "3. وصف الفكرة (كما كتبه صاحب التطبيق): "+ds,
+  "4. التقنيات المستخدمة: "+techs.join("، "),
+  "5. مصادر الأكواد والمكتبات: "+(/<script\b[^<>]{0,300}\bsrc\s*=/i.test(h)?"يوجد تحميل سكربت خارجي (انظر البند 9).":"لا توجد مكتبات خارجية في الكود. بحسب ما تعرفه المنصة يُرجَّح أن الكود أُنشئ بالذكاء الاصطناعي أو بقوالب المنصة، وقد يكون صاحب التطبيق عدّله، ولا يُفحص مصدره أبعد من ذلك."),
+  "6. تراخيص المكونات الخارجية: "+(ext.length?"لم تُوثَّق؛ أُرصدت موارد خارجية:\n   - "+ext.join("\n   - "):"لا توجد مكونات خارجية مرصودة."),
+  "7. مصادر الصور والصوتيات والتصاميم: "+((dataImg||dataAud)?"توجد عناصر مضمّنة غير موثّقة المصدر (انظر البند 9). ":"لا صور ولا صوتيات مضمّنة مرصودة. ")+(/AudioContext|createOscillator/.test(h)?"الأصوات مولّدة برمجياً. ":"")+((dataImg||dataAud)?"":"الرسوم مكتوبة داخل الكود، ولا يتحقق الفحص من تشابهها مع أعمال أخرى."),
+  "8. المكونات التي يُرجَّح أن الذكاء الاصطناعي أنشأها: الكود والواجهة والنصوص والرسوم داخل الملف.",
+  "9. عناصر تحتاج مراجعة أو ترخيصاً إضافياً: "+(rv.length?"\n   - "+rv.join("\n   - "):"لم تُرصد عناصر بالفحص الآلي."),
+  "10. نتيجة الفحص: "+(rv.length?"توجد ملاحظات تستوجب المراجعة قبل البيع أو النشر.":"لم تظهر ملاحظات آلية."),"",
+  "تنبيه: هذا تقرير آلي من قراءة نص التطبيق، وليس رأياً قانونياً ولا ضماناً بخلوه من المخالفات. لا يكشف الفحص تشابه التصميم أو الفكرة مع أعمال أخرى، ولا المسارات النسبية ولا الطلبات البرمجية (fetch وimport)، ولا يغني عن مراجعة مختص قبل البيع أو النشر التجاري."];
+  return L.join("\n")}
+$("curIp").onclick=function(){var m=$("saveMsg");if(!curId||!apps[curId]){msg(m,"افتح تطبيقاً من «تطبيقاتي» أو ابنِ تطبيقاً أولاً.","err");$("drawer").classList.add("hidden");return}
+  var h=cache[curId]||apps[curId].html||"";if(!h){$("drawer").classList.add("hidden");msg(m,"لا يوجد كود لهذا التطبيق.","err");return}
+  $("drawer").classList.add("hidden");var t=$("codeTxt");window.__tc=window.__tc==null?t.style.cssText:window.__tc;t.dir="rtl";t.style.cssText=window.__tc+";font:14px/1.7 system-ui,sans-serif";t.value=ipReport(apps[curId],h);$("codeInfo").textContent="تقرير الأصالة والتراخيص";msg($("codeMsg"),"");$("codeBox").style.display="flex";$("codeClose").focus()};
 $("curChk").onclick=function(){var m=$("saveMsg");if(!curId||!apps[curId]){msg(m,"افتح تطبيقاً من «تطبيقاتي» أو ابنِ تطبيقاً أولاً.","err");$("drawer").classList.add("hidden");return}
   var h=cache[curId]||apps[curId].html||"";$("drawer").classList.add("hidden");if(!h){msg(m,"لا يوجد كود لهذا التطبيق.","err");return}
   var w=chkApp(h,apps[curId].description||desc.value);
@@ -715,7 +747,7 @@ function done(res,t,note){var bDurG=tlDur();
   showHtml(res.html);steps[3].className="run";
   sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).select("id").then(function(x){
     if(x.error){steps[3].className="";msg($("saveMsg"),"ظهر التطبيق لكن تعذّر الحفظ: "+x.error.message,"err")}
-    else{if(x.data&&x.data[0]){curId=String(x.data[0].id);cache[curId]=res.html;apps[curId]={platform:platform,html:res.html,description:t}}steps[3].className="done";msg($("saveMsg"),note+"استغرق البناء "+bDurG+". تم حفظه في حسابك.","ok");loadMine();loadAccount()}
+    else{if(x.data&&x.data[0]){curId=String(x.data[0].id);cache[curId]=res.html;apps[curId]={platform:platform,html:res.html,description:t,name:res.name||t.slice(0,28),created_at:new Date().toISOString()}}steps[3].className="done";msg($("saveMsg"),note+"استغرق البناء "+bDurG+". تم حفظه في حسابك.","ok");loadMine();loadAccount()}
     busy=false;go.disabled=false;setSnd(false);
   });
 }
