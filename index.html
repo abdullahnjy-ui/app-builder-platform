@@ -271,7 +271,7 @@ header #menuBtn{padding:6px 14px;font-size:.9rem;margin-inline-end:auto}header:h
 </section>
 <section class="panel" aria-label="النشر">
 <h2>النشر والتنزيل</h2>
-<div class="out"><button type="button" id="curDl" class="curb">تنزيل التطبيق المعروض</button><button type="button" id="curCode" class="curb">عرض الكود</button><button type="button" id="curPub" class="curb">نشر برابط</button><button type="button" id="curApk" class="curb">ملف أندرويد APK (تجريبي)</button></div>
+<div class="out"><button type="button" id="curDl" class="curb">تنزيل التطبيق المعروض</button><button type="button" id="curCode" class="curb">عرض الكود</button><button type="button" id="curChk" class="curb">افحص التطبيق</button><button type="button" id="curPub" class="curb">نشر برابط</button><button type="button" id="curApk" class="curb">ملف أندرويد APK (تجريبي)</button></div>
 <p class="msg" id="apkMsg" role="status"></p>
 <p class="note">يعمل على الجوال كتطبيق ويب. ملف الأندرويد تجريبي للتثبيت المباشر، والنشر على المتاجر مرحلة لاحقة.</p>
 </section>
@@ -404,7 +404,7 @@ var PUBST={draft:"مسودة",published:"منشور",suspended:"موقوف",tran
 function siteLink(slug){return location.origin+location.pathname.replace(/[^\/]*$/,"")+"app.html?s="+slug}
 var firstShown=false;
 function loadMine(){
-  sb.from("apps").select("id,name,platform,html,status,slug,export_purchased").eq("user_id",user.id).then(function(r){
+  sb.from("apps").select("id,name,platform,html,status,slug,export_purchased,description").eq("user_id",user.id).then(function(r){
     var ul=$("mine");$("selBar").classList.add("hidden");
     if(r.error){ul.innerHTML='<li><small>تعذّر تحميل التطبيقات: '+esc(r.error.message)+'</small></li>';return}
     if(!r.data||!r.data.length){ul.innerHTML='<li><small>لا توجد تطبيقات محفوظة بعد.</small></li>';return}
@@ -443,6 +443,26 @@ $("curDl").onclick=function(){curAct("export")};
 $("curCode").onclick=function(){var m=$("saveMsg");if(!curId||!apps[curId]){msg(m,"افتح تطبيقاً من «تطبيقاتي» أو ابنِ تطبيقاً أولاً.","err");$("drawer").classList.add("hidden");return}
   var h=cache[curId]||apps[curId].html||"";if(!h){$("drawer").classList.add("hidden");msg(m,"لا يوجد كود لهذا التطبيق.","err");return}
   $("drawer").classList.add("hidden");$("codeTxt").value=h;$("codeInfo").textContent="كود التطبيق — "+Math.max(1,Math.round(h.length/1024))+" ك.ب";msg($("codeMsg"),"");$("codeBox").style.display="flex";$("codeClose").focus()};
+var CHKFIX={"no-send-button":"أضف زر «إرسال» ظاهراً، ويعمل Enter أيضاً","external-resource":"احذف أي مورد خارجي (صور أو خطوط أو سكربتات من الإنترنت)","forbidden-api":"لا تستخدم localStorage ولا cookie ولا alert ولا confirm ولا prompt","no-viewport":"أضف وسم viewport للجوال","no-rtl":"اجعل الصفحة lang=ar و dir=rtl"};
+function chkApp(html,d){html=String(html).slice(0,200000);var w=[],btns=html.match(/<button\b[\s\S]*?<\/button>/gi)||[];
+  var hasSend=btns.some(function(x){return /إرسال|ارسال|أرسل|ارسل|send|submit/i.test(x)})||/<input\b[^>]*type=["']?submit/i.test(html);
+  var hasMic=/<meta[^>]*name=["']mic["']/i.test(html);
+  var hasText=/<textarea\b/i.test(html)||/<input\b(?![^>]*type=["']?(?:button|submit|checkbox|radio|range|color|file|hidden|number|date|time)\b)/i.test(html);
+  var chatLike=/محادث|دردش|رسال|رسائل|شات|chat|سؤال|اسأل|مساعد/i.test(d||"");
+  if((hasMic||(hasText&&chatLike))&&!hasSend)w.push("no-send-button");
+  if(/<(?:script|link|img|iframe)\b[^>]*(?:src|href)=["']?https?:/i.test(html))w.push("external-resource");
+  if(/\b(?:localStorage|sessionStorage)\b|document\.cookie|\b(?:alert|confirm|prompt)\s*\(/.test(html))w.push("forbidden-api");
+  if(!/name=["']viewport["']/i.test(html))w.push("no-viewport");
+  if(!/dir=["']rtl["']/i.test(html))w.push("no-rtl");
+  return w}
+$("curChk").onclick=function(){var m=$("saveMsg");if(!curId||!apps[curId]){msg(m,"افتح تطبيقاً من «تطبيقاتي» أو ابنِ تطبيقاً أولاً.","err");$("drawer").classList.add("hidden");return}
+  var h=cache[curId]||apps[curId].html||"";$("drawer").classList.add("hidden");if(!h){msg(m,"لا يوجد كود لهذا التطبيق.","err");return}
+  var w=chkApp(h,apps[curId].description||desc.value);
+  if(!w.length){tlog("فحص التطبيق: لا ملاحظات.");msg(m,"فحص التطبيق: لا ملاحظات. (فحص ثابت للكود، لا يغني عن تجربة التطبيق بنفسك.)","ok");return}
+  var names=[],fix=[];for(var i=0;i<w.length;i++){names.push(TLW[w[i]]||"ملاحظة");fix.push(CHKFIX[w[i]]||"")}
+  tlog("فحص التطبيق: "+names.join("، "));
+  var ei=$("editIn"),eb=$("editBox");if(ei&&eb){ei.value=("أصلح: "+fix.filter(Boolean).join("؛ ")).slice(0,500);eb.classList.remove("off");try{eb.scrollIntoView({block:"nearest"});ei.focus()}catch(e){}}
+  msg(m,"وجدت "+w.length+" ملاحظة. جهّزت طلب الإصلاح في خانة التعديل؛ راجعه ثم اضغط إرسال التعديل (يستهلك رصيد توليد).","err")};
 function closeCode(){$("codeBox").style.display="none";$("curCode").focus()}
 $("codeClose").onclick=closeCode;
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("codeBox").style.display==="flex")closeCode()});
@@ -675,7 +695,7 @@ function done(res,t,note){
   showHtml(res.html);steps[3].className="run";
   sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).select("id").then(function(x){
     if(x.error){steps[3].className="";msg($("saveMsg"),"ظهر التطبيق لكن تعذّر الحفظ: "+x.error.message,"err")}
-    else{if(x.data&&x.data[0]){curId=String(x.data[0].id);cache[curId]=res.html;apps[curId]={platform:platform,html:res.html}}steps[3].className="done";msg($("saveMsg"),note+"تم حفظه في حسابك.","ok");loadMine();loadAccount()}
+    else{if(x.data&&x.data[0]){curId=String(x.data[0].id);cache[curId]=res.html;apps[curId]={platform:platform,html:res.html,description:t}}steps[3].className="done";msg($("saveMsg"),note+"تم حفظه في حسابك.","ok");loadMine();loadAccount()}
     busy=false;go.disabled=false;setSnd(false);
   });
 }
