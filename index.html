@@ -838,7 +838,7 @@ go.onclick=function(){
     if(r.error&&r.error.context&&(r.error.context.status===402||r.error.context.status===502||r.error.context.status===429)){
       r.error.context.json().then(function(j){fail((j&&j.error)||"تعذّر البناء الآن.")}).catch(function(){fail("تعذّر البناء الآن.")});return}
     if(r.error||!r.data||!r.data.html){tlog("لم يردّ الخادم بتطبيق"+(r.error&&r.error.context&&r.error.context.status?" (رمز "+r.error.context.status+")":"")+" فاستُخدم النمط المبسّط بعد "+tlDur()+".","err");done(localBuild(t),t,"تم البناء بالنمط المبسّط (الذكاء الاصطناعي غير مفعّل بعد). ");return}
-    try{tlog("اكتمل البناء بواسطة "+(r.data.model==="gemini"?"Gemini":r.data.model==="gpt"?"GPT":"Claude")+" خلال "+tlDur()+".");var ws=r.data.warnings;if(ws&&ws.length){var wl=[];for(var wi=0;wi<ws.length&&wi<5;wi++)wl.push(TLW[ws[wi]]||"ملاحظة");tlog("ملاحظات الفحص: "+wl.join("، "))}}catch(e){}
+    try{tlog("اكتمل البناء بواسطة "+(r.data.model==="gemini"?"Gemini":r.data.model==="gpt"?"GPT":"Claude")+" خلال "+tlDur()+".");var fx=r.data.fixed;if(fx&&fx.length){var fl2=[];for(var fi=0;fi<fx.length&&fi<5;fi++)fl2.push(fx[fi]==="viewport"?"أضفنا إعداد الجوال":fx[fi]==="rtl"?"ضبطنا اتجاه العربية":"تصحيح");tlog("تصحيح تلقائي: "+fl2.join("، "))}var ws=r.data.warnings;if(ws&&ws.length){var wl=[];for(var wi=0;wi<ws.length&&wi<5;wi++)wl.push(TLW[ws[wi]]||"ملاحظة");tlog("ملاحظات الفحص: "+wl.join("، "))}}catch(e){}
     done({name:r.data.name,html:r.data.html},t,"تم البناء بواسطة "+(r.data.model==="gemini"?"Gemini":r.data.model==="gpt"?"GPT":"Claude")+". ");
   });
 };

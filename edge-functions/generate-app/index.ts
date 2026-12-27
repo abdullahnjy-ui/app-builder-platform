@@ -35,6 +35,27 @@ function checkApp(html: string, desc: string): string[] {
   return w;
 }
 
+// تصحيح تلقائي بلا ذكاء اصطناعي ولا تكلفة: يضيف ما ينقص فقط (لا يغيّر ما كتبه النموذج)
+function autoFix(html: string): { html: string; fixed: string[] } {
+  const fixed: string[] = [];
+  let h = html;
+  if (!/name=["']viewport["']/i.test(h)) {
+    const meta = '<meta name="viewport" content="width=device-width, initial-scale=1">';
+    if (/<head\b[^>]*>/i.test(h)) h = h.replace(/<head\b[^>]*>/i, (m) => m + meta);
+    else if (/<html\b[^>]*>/i.test(h)) h = h.replace(/<html\b[^>]*>/i, (m) => m + "<head>" + meta + "</head>");
+    else if (/<!doctype[^>]*>/i.test(h)) h = h.replace(/<!doctype[^>]*>/i, (m) => m + meta);
+    else h = meta + h;
+    fixed.push("viewport");
+  }
+  const mt = h.match(/<html\b([^>]*)>/i);
+  if (mt && !/(^|\s)dir\s*=/i.test(mt[1]) && (!/\blang\s*=/i.test(mt[1]) || /\blang\s*=\s*["']?ar/i.test(mt[1]))) {
+    const add = (/\blang\s*=/i.test(mt[1]) ? "" : ' lang="ar"') + ' dir="rtl"';
+    h = h.replace(/<html\b([^>]*)>/i, (_m, a) => "<html" + a + add + ">");
+    fixed.push("rtl");
+  }
+  return { html: h, fixed };
+}
+
 const SYSTEM_BASE = `أنت مهندس واجهات يبني تطبيقات ويب صغيرة جاهزة للعمل من وصف المستخدم.
 أخرج ردك بهذه الصيغة فقط:
 السطر الأول: NAME: اسم قصير للتطبيق بالعربية (حتى 28 حرفاً)
@@ -234,7 +255,7 @@ async function handle(req: Request, st: any): Promise<Response> {
   }
   const m = text.match(/NAME:\s*(.+)/);
   const h = text.search(/<!doctype html/i);
-  const html = text.slice(h).replace(/\x60{3}\s*$/, "").trim();
+  let html = text.slice(h).replace(/\x60{3}\s*$/, "").trim();
   const name = (m?.[1] ?? description.slice(0, 28)).trim().slice(0, 28);
   const cost = (tin * pin + tout * pout) / 1_000_000;
   st.rid = null; // من هنا لا يُرجَع الحجز تلقائياً: قد يكون الخصم نُفّذ فعلاً
@@ -242,12 +263,13 @@ async function handle(req: Request, st: any): Promise<Response> {
     const com = await sb.rpc("commit_credits", { p_res: rid, p_cost: cost, p_in: tin, p_out: tout });
     if (com.error) console.log("commit failed", com.error.message);
   } catch (_c) { console.log("commit threw"); }
-  let warnings: string[] = [];
+  let warnings: string[] = [], fixed: string[] = [];
+  try { const af = autoFix(html); if (af.fixed.length && af.html.length < 600_000) { html = af.html; fixed = af.fixed; } } catch (_f) { /* التصحيح ثانوي */ }
   try { warnings = checkApp(html, description); } catch (_w) { /* الفحص ثانوي: لا يفسد النتيجة */ }
   if (warnings.length) console.log("app warnings", warnings.join(","));
   const skillNames = hit.map((x: any) => String(x.name));
   if (skillNames.length) console.log("skills used", skillNames.join(","));
-  return json({ name, html, model: used, warnings });
+  return json({ name, html, model: used, warnings, fixed });
 }
 Deno.serve(async (req) => {
   const st: any = { sb: null, rid: null };
