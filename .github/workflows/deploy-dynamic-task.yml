@@ -1,10 +1,18 @@
 name: Deploy dynamic-task
 on:
   workflow_dispatch:
+    inputs:
+      fn:
+        description: الدالة المراد نشرها
+        type: choice
+        default: dynamic-task
+        options:
+          - dynamic-task
+          - dynamic-processor
 permissions:
   contents: read
 concurrency:
-  group: deploy-dynamic-task
+  group: deploy-functions
   cancel-in-progress: false
 jobs:
   deploy:
@@ -19,7 +27,9 @@ jobs:
       - name: deploy
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          FN: ${{ inputs.fn }}
         run: |
           mkdir -p supabase/functions
-          cp -r edge-functions/generate-app supabase/functions/dynamic-task
-          supabase functions deploy dynamic-task --project-ref tlcpbqdqngosrcxjmlff --yes
+          if [ "$FN" = "dynamic-processor" ]; then SRC=game-ai; else FN=dynamic-task; SRC=generate-app; fi
+          cp -r "edge-functions/$SRC" "supabase/functions/$FN"
+          supabase functions deploy "$FN" --project-ref tlcpbqdqngosrcxjmlff --yes
