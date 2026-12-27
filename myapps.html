@@ -37,6 +37,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{font:inherit;border:0;background:transparent;color:var(--muted);padding:6px 16px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.erow{display:flex;align-items:center;gap:6px}.erow input{flex:1;min-width:0;margin:0}.emic,.esnd{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;padding:0;width:40px;height:40px}.emic{background:transparent;border:1px solid var(--line);color:var(--ink)}.emic.on{background:var(--err);border-color:var(--err);color:#fff}.emic:disabled{opacity:.5;cursor:not-allowed}.esnd{background:var(--accent);border:0;color:var(--accent-ink)}.esnd:disabled{opacity:.5;cursor:progress}.emic svg,.esnd svg{width:20px;height:20px;fill:currentColor}.esnd svg{transform:scaleX(-1)}
 .go{font:inherit;font-weight:700;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);padding:10px 24px;cursor:pointer}
 .go.alt{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
 .go:disabled{opacity:.6;cursor:progress}
@@ -94,7 +95,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <section class="stage" aria-live="polite">
 <button class="zoom" id="zoom" type="button" aria-label="تكبير المعاينة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z"/></svg><span id="zoomT">تكبير</span></button>
 <div class="phone" id="phone"><div class="screen" id="screen"><div class="empty">اختر تطبيقاً واضغط «فتح» لتراه هنا</div></div></div>
-<div class="editbox"><label for="editIn">عدّل التطبيق المعروض</label><input id="editIn" type="text" maxlength="500" placeholder="مثل: احذف كلمة كذا، أو غيّر العنوان إلى كذا"><button class="go" id="editGo" type="button">عدّل</button><p class="msg" id="editMsg" role="status"></p></div>
+<div class="editbox"><label for="editIn">عدّل التطبيق المعروض</label><div class="erow"><input id="editIn" type="text" maxlength="500" placeholder="مثل: احذف كلمة كذا، أو غيّر العنوان إلى كذا"><button class="emic" id="editMic" type="button" aria-pressed="false" aria-label="تحدّث بدل الكتابة" title="تحدّث بدل الكتابة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg></button><button class="esnd" id="editGo" type="button" aria-label="أرسل التعديل" title="أرسل التعديل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l18-9-6 18-3-7-9-2z"/></svg></button></div><p class="msg" id="editMsg" role="status"></p></div>
 </section>
 </div>
 </div>
@@ -132,6 +133,22 @@ var curId=null,editBusy=false;
     });
   };
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();eg.click()}});
+})();
+(function(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$("editMic"),inp=$("editIn"),em=$("editMsg"),rec=null,on=false,base="";
+  if(!mic)return;
+  if(!SR){mic.disabled=true;mic.title="المتصفح لا يدعم التحدث";return}
+  function stop(){on=false;mic.classList.remove("on");mic.setAttribute("aria-pressed","false");try{rec&&rec.stop()}catch(e){}}
+  mic.onclick=function(){
+    if(on){stop();msg(em,"");return}
+    rec=new SR();rec.lang="ar-SA";rec.interimResults=true;rec.continuous=true;
+    base=inp.value?inp.value.replace(/\s+$/,"")+" ":"";
+    rec.onresult=function(e){var t="";for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;inp.value=(base+t).slice(0,500)};
+    rec.onerror=function(e){stop();if(e.error==="not-allowed"||e.error==="service-not-allowed")msg(em,"اسمح للمتصفح باستخدام المايك ثم أعد المحاولة","err");else if(e.error==="no-speech")msg(em,"لم أسمع شيئاً، حاول مرة أخرى","err");else if(e.error==="network")msg(em,"تعذّر الاتصال بخدمة التعرّف على الصوت","err")};
+    rec.onend=function(){if(on){stop();msg(em,"")}};
+    try{rec.start();on=true;mic.classList.add("on");mic.setAttribute("aria-pressed","true");msg(em,"جارٍ الاستماع… اضغط المايك للإيقاف")}catch(e){stop()}
+  };
+  $("editGo").addEventListener("click",function(){if(on)stop()});
 })();
 
 function msg(el,text,kind){el.textContent=text;el.className="msg "+(kind||"")}
