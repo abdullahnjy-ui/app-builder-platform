@@ -280,6 +280,7 @@ header #menuBtn{padding:6px 14px;font-size:.9rem;margin-inline-end:auto}header:h
 </div>
 </main>
 </div>
+<div id="codeBox" role="dialog" aria-modal="true" aria-label="كود التطبيق" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:12px"><div style="background:var(--bg,#fff);color:var(--ink,#111);border-radius:14px;padding:12px;width:min(720px,100%);max-height:90vh;display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b id="codeInfo">كود التطبيق</b><span><button type="button" class="mic" style="margin:0" id="codeCopy">نسخ</button> <button type="button" class="mic" style="margin:0" id="codeClose">إغلاق</button></span></div><textarea id="codeTxt" readonly dir="ltr" spellcheck="false" style="flex:1;min-height:55vh;width:100%;font:12px/1.5 ui-monospace,Menlo,monospace;box-sizing:border-box"></textarea><p class="msg" id="codeMsg" role="status"></p></div></div>
 <script>
 (function(){
 var SUPABASE_URL="https://tlcpbqdqngosrcxjmlff.supabase.co";
@@ -904,6 +905,5 @@ go.onclick=function(){
 
 (function(){var d=document.getElementById("desc");if(!d)return;function f(){d.style.height="auto";d.style.height=Math.max(48,d.scrollHeight)+"px"}d.addEventListener("input",f);setInterval(f,400)})();
 </script>
-<div id="codeBox" role="dialog" aria-modal="true" aria-label="كود التطبيق" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:12px"><div style="background:var(--bg,#fff);color:var(--ink,#111);border-radius:14px;padding:12px;width:min(720px,100%);max-height:90vh;display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b id="codeInfo">كود التطبيق</b><span><button type="button" class="mic" style="margin:0" id="codeCopy">نسخ</button> <button type="button" class="mic" style="margin:0" id="codeClose">إغلاق</button></span></div><textarea id="codeTxt" readonly dir="ltr" spellcheck="false" style="flex:1;min-height:55vh;width:100%;font:12px/1.5 ui-monospace,Menlo,monospace;box-sizing:border-box"></textarea><p class="msg" id="codeMsg" role="status"></p></div></div>
 </body>
 </html>
