@@ -923,7 +923,7 @@ $("vlist").onclick=function(ev){
 
 /* ===== تنبيهات المدير ===== */
 var alAll=false;
-function alKind(k){return k==="errors"?"⚠️ ":k==="milestone"?"🎉 ":"🆕 "}
+function alKind(k){return k==="errors"?"⚠️ ":k==="milestone"?"🎉 ":k==="ai_billing"?"💳 ":"🆕 "}
 function alFriendly(e){var m=(e&&e.message)||"";
   if(/game_alerts_list|schema cache|does not exist|42883/i.test(m+(e&&e.code||"")))return "ميزة التنبيهات غير مفعّلة بعد. شغّل ملف game-alerts.sql في Supabase.";
   return m||"تعذّر تحميل التنبيهات."}
