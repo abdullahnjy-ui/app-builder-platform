@@ -180,8 +180,24 @@ VIEWS.usage=async function(){
    +[["بناء بالقوالب (30 يومًا)",u.builds_30d],["توليد بالذكاء الاصطناعي (30 يومًا)",u.ai_30d],["تكلفة التوليد (30 يومًا، دولار)",Number(u.ai_cost_30d).toFixed(2)],["متوسط تكلفة التطبيق الواحد (دولار)",Number(u.ai_avg_cost).toFixed(3)]]
      .map(function(c){return '<div class="card"><b>'+esc(c[1])+'</b><span>'+c[0]+'</span></div>'}).join("")+'</div>'
    +'<h2>أعلى المستخدمين استهلاكًا هذا الشهر</h2>'
-   +T(["المشترك","عدد توليدات AI","التكلفة (دولار)"],(u.top||[]).map(function(x){return [esc(x.email),x.ai_count,Number(x.cost).toFixed(3)]}));
+   +T(["المشترك","عدد توليدات AI","التكلفة (دولار)"],(u.top||[]).map(function(x){return [esc(x.email),x.ai_count,Number(x.cost).toFixed(3)]}))
+   +'<h2 style="margin-top:20px">الاستهلاك بالساعة (آخر 48 ساعة)</h2><div id="hrBox"><p class="msg">جارٍ التحميل…</p></div>';
+  loadHourly();
 };
+async function loadHourly(){
+  var box=$("hrBox");if(!box)return;
+  var r=await sb.rpc("admin_usage_hourly",{p_hours:48});
+  if(r.error){
+    var m=String(r.error.message||"")+String(r.error.code||"");
+    box.innerHTML='<p class="msg err">'+(/admin_usage_hourly|schema cache|does not exist|42883/i.test(m)?"تقرير الساعة غير مفعّل بعد. شغّل ملف admin-usage-hourly.sql في Supabase.":esc(r.error.message))+'</p>';return;
+  }
+  var rows=r.data||[],tn=0,tc=0;
+  rows.forEach(function(x){tn+=Number(x.n)||0;tc+=Number(x.cost)||0});
+  box.innerHTML='<p class="msg">الإجمالي: '+tn+' عملية، والتكلفة '+tc.toFixed(3)+' دولار.</p>'
+   +T(["الساعة","النوع","العدد","رموز واردة","رموز صادرة","التكلفة (دولار)"],rows.map(function(x){
+     return [esc(new Date(x.hour).toLocaleString("ar",{dateStyle:"short",timeStyle:"short"})),esc(x.kind==="game_ai"?"اقتراحات الألعاب":x.kind),Number(x.n)||0,Number(x.tokens_in)||0,Number(x.tokens_out)||0,(Number(x.cost)||0).toFixed(3)];
+   }));
+}
 
 VIEWS.plans=async function(){
   var r=await sb.from("plans").select("*").order("price_monthly");
