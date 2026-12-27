@@ -220,6 +220,7 @@ header #menuBtn{padding:6px 14px;font-size:.9rem;margin-inline-end:auto}header:h
 <li><span class="dot"></span>حفظ التطبيق في حسابك</li>
 </ol>
 <p class="msg" id="saveMsg" role="status"></p>
+<details id="tlogBox" style="display:none"><summary>سجل البناء</summary><ol id="tlogList" style="margin:6px 0 0;padding-inline-start:20px;font-size:.85rem"></ol></details>
 <div class="dh"><label for="desc">اكتب فكرتك أو سؤالك</label><span class="dbt"><button type="button" class="mic hidden" id="chatSend" aria-label="أرسل" title="أرسل للمنصة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button><button type="button" class="go alt hidden" id="askBtn" title="اسأل المنصة أو ناقش فكرتك">اسأل المنصة</button></span></div>
 <textarea id="desc" placeholder="اكتب رسالتك…"></textarea>
 <div class="tools"><span class="tl"><button type="button" class="mic" id="mic" aria-pressed="false" aria-label="تحدّث بدل الكتابة" title="تحدّث بدل الكتابة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg><span id="micT">تحدّث بدل الكتابة</span></button><button type="button" class="mic" id="clrChat" aria-label="مسح المحادثة والنص" title="مسح المحادثة والنص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg></button><select id="mdl" aria-label="نموذج الذكاء الاصطناعي" title="نموذج الذكاء الاصطناعي"><option value="auto">تلقائي</option><option value="claude">Claude</option><option value="gemini">Gemini</option><option value="gpt">GPT</option></select><button type="button" class="snd" id="snd" aria-label="أرسل" title="أرسل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button><button type="button" class="mic" id="att" aria-label="إرفاق ملف" title="إرفاق ملف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg><span>إرفاق ملف</span></button><button type="button" class="mic bnow" id="buildNow" aria-label="أبني" title="ابدأ بناء التطبيق الآن"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>أبني</span></button><input type="file" id="attIn" multiple hidden accept=".txt,.md,.csv,.json,.html,.htm,image/png,image/jpeg,image/webp,image/gif,application/pdf"></span></div>
@@ -612,8 +613,13 @@ window.addEventListener("message",function(e){
   r.onend=function(){reply({done:true})};
   try{r.start()}catch(x){reply({error:"تعذّر تشغيل المايك",done:true})}
 });
+var TLW={"no-send-button":"لا يوجد زر إرسال ظاهر","external-resource":"يعتمد على مورد من الإنترنت","forbidden-api":"يستخدم ميزة غير مسموحة","no-viewport":"بلا إعداد الجوال","no-rtl":"بلا اتجاه عربي"},tlT0=0;
+function tlog(text,kind){var b=$("tlogBox"),l=$("tlogList");if(!b||!l)return;var d=new Date(),z=function(n){return(n<10?"0":"")+n},li=document.createElement("li");
+  li.textContent=z(d.getHours())+":"+z(d.getMinutes())+":"+z(d.getSeconds())+" — "+text;if(kind==="err")li.style.color="var(--err,#c0392b)";
+  l.appendChild(li);while(l.children.length>40)l.removeChild(l.firstChild);b.classList.remove("hidden");b.style.display="block";if(kind==="err")b.open=true}
+function tlDur(){return Math.max(1,Math.round((Date.now()-tlT0)/1000))+" ثانية"}
 function reset(){for(var i=0;i<steps.length;i++)steps[i].className="";msg($("saveMsg"),"")}
-function fail(text){reset();msg($("saveMsg"),text,"err");busy=false;go.disabled=false;setSnd(false)}
+function fail(text){tlog("فشل البناء بعد "+tlDur()+": "+String(text).slice(0,400),"err");reset();msg($("saveMsg"),text,"err");busy=false;go.disabled=false;setSnd(false)}
 function shell(name,color,body,js){
   return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+name+'</title><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f4f6fa;color:#14213d}h1{margin:0;padding:22px 14px 12px;background:'+color+';color:#fff;font-size:1.05rem}main{padding:12px}input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #cdd6e3}button{background:'+color+';color:#fff;border:0;cursor:pointer}.row{display:flex;gap:6px;margin-bottom:10px}.row input{flex:1;min-width:0}ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}li{background:#fff;border:1px solid #dde4ee;border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.9rem}li.done span{text-decoration:line-through;opacity:.55}.x{background:#fff;color:#b42318;border:1px solid #e6c3bf;padding:2px 8px}small{color:#5b6b82}</style></head><body><h1>'+name+'</h1><main>'+body+'</main><script>'+js+'<\/script></body></html>';
 }
@@ -786,7 +792,7 @@ var ATT=[];
 })();
 var bTok=0,bT1,bT2,SENDSVG=$("snd").innerHTML,STOPSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 function setSnd(b){var e=$("snd");e.classList.toggle("stop",b);e.innerHTML=b?STOPSVG:SENDSVG;e.title=b?"إيقاف البناء":"أرسل";e.setAttribute("aria-label",e.title)}
-function stopBuild(){bTok++;clearTimeout(bT1);clearTimeout(bT2);reset();busy=false;go.disabled=false;setSnd(false);msg($("saveMsg"),"تم إيقاف البناء. إن كانت الخدمة قد بدأت العمل فقد يُخصم رصيد التوليد.")}
+function stopBuild(){tlog("أوقفتَ البناء بنفسك.");bTok++;clearTimeout(bT1);clearTimeout(bT2);reset();busy=false;go.disabled=false;setSnd(false);msg($("saveMsg"),"تم إيقاف البناء. إن كانت الخدمة قد بدأت العمل فقد يُخصم رصيد التوليد.")}
 $("buildNow").onclick=function(){if(busy)return;go.click()};
 try{new MutationObserver(function(){$("buildNow").disabled=go.disabled}).observe(go,{attributes:true,attributeFilter:["disabled"]})}catch(e){}
 $("snd").onclick=function(){if(busy){stopBuild();return}var m=$("mic");if(m.classList.contains("on")){m.click();return}window.talkSay()};
@@ -801,7 +807,7 @@ go.onclick=function(){
   var sf=null;for(var q2=0;q2<fl.length;q2++){if(fl[q2].kind==="text"){sf=fl[q2];break}}
   if(sf&&t.length<120)t=(t?t+". ":"")+"ابنِ التطبيق كاملاً وفق المواصفات الكاملة الواردة في الملف المرفق «"+sf.name+"»، والتزم بكل ما فيه من أقسام ونصوص وألوان وتبويبات دون اختصار أو نصوص تجريبية.";
   if(!t){desc.focus();desc.placeholder="اكتب وصفًا قصيرًا لتطبيقك أولًا";return}
-  busy=true;go.disabled=true;setSnd(true);var my=++bTok;reset();
+  busy=true;go.disabled=true;setSnd(true);var my=++bTok;reset();tlT0=Date.now();try{$("tlogList").textContent=""}catch(e){}tlog("بدأ البناء — النموذج: "+((($("mdl")||{}).value)||"auto"));
   msg($("saveMsg"),"جارٍ البناء…");
   steps[0].className="run";
   bT1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
@@ -810,7 +816,8 @@ go.onclick=function(){
     if(my!==bTok)return;clearTimeout(bT1);clearTimeout(bT2);
     if(r.error&&r.error.context&&(r.error.context.status===402||r.error.context.status===502||r.error.context.status===429)){
       r.error.context.json().then(function(j){fail((j&&j.error)||"تعذّر البناء الآن.")}).catch(function(){fail("تعذّر البناء الآن.")});return}
-    if(r.error||!r.data||!r.data.html){done(localBuild(t),t,"تم البناء بالنمط المبسّط (الذكاء الاصطناعي غير مفعّل بعد). ");return}
+    if(r.error||!r.data||!r.data.html){tlog("لم يردّ الخادم بتطبيق"+(r.error&&r.error.context&&r.error.context.status?" (رمز "+r.error.context.status+")":"")+" فاستُخدم النمط المبسّط بعد "+tlDur()+".","err");done(localBuild(t),t,"تم البناء بالنمط المبسّط (الذكاء الاصطناعي غير مفعّل بعد). ");return}
+    try{tlog("اكتمل البناء بواسطة "+(r.data.model==="gemini"?"Gemini":r.data.model==="gpt"?"GPT":"Claude")+" خلال "+tlDur()+".");var ws=r.data.warnings;if(ws&&ws.length){var wl=[];for(var wi=0;wi<ws.length&&wi<5;wi++)wl.push(TLW[ws[wi]]||"ملاحظة");tlog("ملاحظات الفحص: "+wl.join("، "))}}catch(e){}
     done({name:r.data.name,html:r.data.html},t,"تم البناء بواسطة "+(r.data.model==="gemini"?"Gemini":r.data.model==="gpt"?"GPT":"Claude")+". ");
   });
 };
