@@ -98,18 +98,17 @@ Deno.serve(async (req) => {
   // المدير (admin أو super_admin فعّال) بلا سقف يومي: يتوقف عمله عند نفاد رصيد Anthropic فقط
   let isAdmin = false, dg = "";
   try {
-    const { data: pr, error: perr } = await sb.from("profiles").select("role,status").eq("id", u.user.id).maybeSingle();
-    if (perr) { dg = "e:" + String((perr as any).code ?? "?").slice(0, 8); console.log("admin lookup error", String(perr.message).slice(0, 120)); }
-    else if (!pr) dg = "nr";
-    isAdmin = pr?.status === "active" && (pr?.role === "admin" || pr?.role === "super_admin");
-    if (pr && !isAdmin) dg = "r:" + String(pr.role).slice(0, 16) + "/" + String(pr.status).slice(0, 16);
+    // سؤال ضيق عبر دالة قاعدة بيانات (جدول profiles لا يقرؤه service_role مباشرة)
+    const { data: ia, error: ierr } = await sb.rpc("game_ai_is_admin", { p_user: u.user.id });
+    if (ierr) { dg = "rpc:" + String((ierr as any).code ?? "?").slice(0, 8); console.log("admin check error", String(ierr.message).slice(0, 120)); }
+    else isAdmin = ia === true;
   } catch (_pe) { dg = "thr"; /* عند التعذّر يبقى الحد العادي */ }
   const limit = isAdmin ? 100000 : Math.max(1, Number(Deno.env.get("DAILY_GAME_AI_LIMIT") ?? 10) || 10);
   const total = isAdmin ? 1000000 : Math.max(1, Number(Deno.env.get("DAILY_GAME_AI_TOTAL") ?? 300) || 300);
   const { data: slot, error: lerr } = await sb.rpc("game_ai_take", { p_user: u.user.id, p_limit: limit, p_total: total });
   if (lerr || !slot) return json({ error: "تعذّر التحقق من الحد اليومي" }, 500);
   if (slot.left === -2) return json({ error: "الخدمة مشغولة اليوم. حاول غداً." }, 429);
-  if (typeof slot.left !== "number" || slot.left < 0 || !slot.id) return json({ error: `وصلت إلى الحد اليومي (${limit} طلبات). حاول غداً.` + ` [v2${dg ? " " + dg : ""}]` }, 429);
+  if (typeof slot.left !== "number" || slot.left < 0 || !slot.id) return json({ error: `وصلت إلى الحد اليومي (${limit} طلبات). حاول غداً.` + (dg ? ` [${dg}]` : "") }, 429);
 
   // الاسترجاع فقط إن لم يصل ردّ من Anthropic ولا من الاحتياطي. ما بعد ذلك فقد كلّف رموزاً فيُحسب.
   const hint = want === "levels" ? "المطلوب: مراحل فقط، فاجعل mode = levels مع مصفوفة levels." : "المطلوب: لعبة كاملة.";
