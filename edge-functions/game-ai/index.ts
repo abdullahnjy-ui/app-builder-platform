@@ -117,6 +117,12 @@ Deno.serve(async (req) => {
       }),
     });
     if (!r.ok) console.error("claude failed", r.status);
+    if (!r.ok && [400, 401, 402, 403].includes(r.status)) {
+      try {
+        const { error: ae } = await sb.rpc("game_alert_ai_billing", { p_status: r.status });
+        if (ae) console.error("ai billing alert failed", ae.message);
+      } catch { /* التنبيه اختياري */ }
+    }
     if (r.ok) {
       responded = true;
       try {
