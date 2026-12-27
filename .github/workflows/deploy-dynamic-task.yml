@@ -22,4 +22,4 @@ jobs:
         run: |
           mkdir -p supabase/functions
           cp -r edge-functions/generate-app supabase/functions/dynamic-task
-          supabase functions deploy dynamic-task --project-ref tlcpbqdqngosrcxjmlff
+          supabase functions deploy dynamic-task --project-ref tlcpbqdqngosrcxjmlff --yes
