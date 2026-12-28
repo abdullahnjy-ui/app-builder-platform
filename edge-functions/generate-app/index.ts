@@ -205,14 +205,14 @@ async function handle(req: Request, st: any): Promise<Response> {
       ok = true;
     } catch (_e3) { ok = false; }
   }
-  const heavy = pick === "auto" && (/3d|ثلاثي|أبعاد|ابعاد|webgl/i.test(description) || (typeof b.html === "string" && /webgl/i.test(b.html)));
+  const heavy = pick === "auto" && (/(^|[^a-z0-9#])3d\b|ثلاثي|[3٣]\s*[أا]بعاد|ثلاثة\s*[أا]بعاد|webgl/i.test(description) || (typeof b.html === "string" && /webgl/i.test(b.html)));
   if (heavy) await tryGpt(110_000);
   if (!ok && (pick === "auto" || pick === "claude")) {
     try {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        signal: cap(heavy ? 40_000 : 110_000),
+        signal: cap(heavy && okey ? 40_000 : heavy ? 60_000 : 110_000),
         body: JSON.stringify({
                     model, max_tokens: 16000, system: SYSTEM,
           messages: [{ role: "user", content }],
