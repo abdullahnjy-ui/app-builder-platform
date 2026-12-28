@@ -125,17 +125,19 @@ addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-let speed = 0;
+let speed = 0, steer = 0;
 const camTarget = new THREE.Vector3();
 let last = performance.now();
 function loop(t) {
   requestAnimationFrame(loop);
   const k = Math.min(0.05, (t - last) / 1000) * 60; last = t;
-  if (keys["w"] || keys["arrowup"]) speed = Math.min(speed + 0.03 * k, 0.75);
-  else if (keys["s"] || keys["arrowdown"]) speed = Math.max(speed - 0.03 * k, -0.35);
-  else speed *= Math.pow(0.94, k);
-  if (keys["a"] || keys["arrowleft"]) carRoot.rotation.y += 0.03 * k;
-  if (keys["d"] || keys["arrowright"]) carRoot.rotation.y -= 0.03 * k;
+  if (keys["w"] || keys["arrowup"]) speed = Math.min(speed + 0.012 * k, 0.5);
+  else if (keys["s"] || keys["arrowdown"]) speed = Math.max(speed - 0.02 * k, -0.2);
+  else speed *= Math.pow(0.96, k);
+  const want = ((keys["a"] || keys["arrowleft"]) ? 1 : 0) - ((keys["d"] || keys["arrowright"]) ? 1 : 0);
+  steer += (want - steer) * Math.min(1, 0.1 * k);
+  const grip = Math.min(1, Math.abs(speed) / 0.25) * (speed < 0 ? -1 : 1);
+  carRoot.rotation.y += steer * 0.018 * grip * k;
   carRoot.position.x -= Math.sin(carRoot.rotation.y) * speed * k;
   carRoot.position.z -= Math.cos(carRoot.rotation.y) * speed * k;
   camTarget.set(carRoot.position.x + Math.sin(carRoot.rotation.y) * 8.5, 3.6, carRoot.position.z + Math.cos(carRoot.rotation.y) * 8.5);
