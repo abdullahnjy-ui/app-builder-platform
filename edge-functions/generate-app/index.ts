@@ -176,12 +176,43 @@ async function handle(req: Request, st: any): Promise<Response> {
   const gmodel = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
   let text = "", tin = 0, tout = 0, used = "claude", ok = false, dbg = "";
   let pin = Number(Deno.env.get("PRICE_IN") ?? 3), pout = Number(Deno.env.get("PRICE_OUT") ?? 15);
-  if (pick === "auto" || pick === "claude") {
+  let gptTried = false;
+  const tryGpt = async (capMs: number) => {
+    if (gptTried || ok || !(pick === "auto" || pick === "gpt") || !okey || left() <= 15_000) return;
+    gptTried = true;
+    try {
+      const up: any[] = [{ type: "text", text: full }];
+      for (const x of blocks) {
+        if (x.type === "image") up.push({ type: "image_url", image_url: { url: `data:${x.source.media_type};base64,${x.source.data}` } });
+        else up.push({ type: "file", file: { filename: "file.pdf", file_data: `data:application/pdf;base64,${x.source.data}` } });
+      }
+      const o = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "authorization": `Bearer ${okey}`, "content-type": "application/json" },
+        signal: cap(capMs),
+        body: JSON.stringify({
+          model: omodel, max_completion_tokens: 16000,
+          messages: [{ role: "system", content: SYSTEM }, { role: "user", content: up }],
+        }),
+      });
+      if (!o.ok) throw new Error(`OpenAI ${o.status}`);
+      const oo = await o.json();
+      const ch = oo.choices?.[0];
+      text = ch?.message?.content ?? "";
+      tin = oo.usage?.prompt_tokens ?? 0; tout = oo.usage?.completion_tokens ?? 0;
+      if (text.search(/<!doctype html/i) < 0 || ch?.finish_reason === "length") throw new Error("incomplete");
+      pin = 2.5; pout = 15; used = "gpt";
+      ok = true;
+    } catch (_e3) { ok = false; }
+  }
+  const heavy = pick === "auto" && (/3d|ثلاثي|أبعاد|ابعاد|webgl/i.test(description) || (typeof b.html === "string" && /webgl/i.test(b.html)));
+  if (heavy) await tryGpt(110_000);
+  if (!ok && (pick === "auto" || pick === "claude")) {
     try {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        signal: cap(pick === "auto" && /3d|ثلاثي/i.test(description) ? 60_000 : 110_000),
+        signal: cap(heavy ? 40_000 : 110_000),
         body: JSON.stringify({
                     model, max_tokens: 16000, system: SYSTEM,
           messages: [{ role: "user", content }],
@@ -219,32 +250,7 @@ async function handle(req: Request, st: any): Promise<Response> {
       ok = true;
     } catch (_e2) { ok = false; if (!dbg) dbg = String(_e2) + " | " + text.slice(0, 150); }
   }
-  if (!ok && (pick === "auto" || pick === "gpt") && okey && left() > 15_000) {
-    try {
-      const up: any[] = [{ type: "text", text: full }];
-      for (const x of blocks) {
-        if (x.type === "image") up.push({ type: "image_url", image_url: { url: `data:${x.source.media_type};base64,${x.source.data}` } });
-        else up.push({ type: "file", file: { filename: "file.pdf", file_data: `data:application/pdf;base64,${x.source.data}` } });
-      }
-      const o = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: { "authorization": `Bearer ${okey}`, "content-type": "application/json" },
-        signal: cap(90_000),
-        body: JSON.stringify({
-          model: omodel, max_completion_tokens: 16000,
-          messages: [{ role: "system", content: SYSTEM }, { role: "user", content: up }],
-        }),
-      });
-      if (!o.ok) throw new Error(`OpenAI ${o.status}`);
-      const oo = await o.json();
-      const ch = oo.choices?.[0];
-      text = ch?.message?.content ?? "";
-      tin = oo.usage?.prompt_tokens ?? 0; tout = oo.usage?.completion_tokens ?? 0;
-      pin = 2.5; pout = 15; used = "gpt";
-      if (text.search(/<!doctype html/i) < 0 || ch?.finish_reason === "length") throw new Error("incomplete");
-      ok = true;
-    } catch (_e3) { ok = false; }
-  }
+  if (!ok) await tryGpt(90_000);
     if (!ok) {
     const rel = await sb.rpc("release_credits", { p_res: rid });
     if (rel.error) console.log("release failed", rel.error.message); else st.rid = null;
