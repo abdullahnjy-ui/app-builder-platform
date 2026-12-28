@@ -49,36 +49,52 @@ export async function smoke(html, log = () => {}) {
     const shotA = await page.screenshot({ type: "png" });
     await page.waitForTimeout(600);
     const shotIdle = await page.screenshot({ type: "png" });
-    const gas = [];
-    for (const b of (await page.$$("button, [role=button]")).slice(0, 40)) {
-      const t = ((await b.innerText({ timeout: 2000 }).catch(() => "")) + " " + ((await b.getAttribute("aria-label", { timeout: 2000 }).catch(() => "")) || "")).trim();
-      if (t && GAS_RE.test(t) && await b.isVisible().catch(() => false)) gas.push(b);
-    }
+    const vp = page.viewportSize() || { width: 420, height: 760 };
     for (const k of ["ArrowUp", "KeyW", "ArrowRight", "KeyD"]) await page.keyboard.down(k).catch(() => {});
-    for (const b of gas.slice(0, 1)) {
-      const bb = await b.boundingBox().catch(() => null);
-      if (bb) { await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.mouse.down(); }
-    }
-    await page.waitForTimeout(1800);
-    const shotB = await page.screenshot({ type: "png" });
-    await page.mouse.up().catch(() => {});
+    await page.waitForTimeout(1200);
+    const shotKeys = await page.screenshot({ type: "png" });
     for (const k of ["ArrowUp", "KeyW", "ArrowRight", "KeyD"]) await page.keyboard.up(k).catch(() => {});
+    await page.waitForTimeout(400);
+    const cands = [];
+    for (const b of (await page.$$("button, [role=button]")).slice(0, 40)) {
+      if (!(await b.isVisible().catch(() => false))) continue;
+      const bb = await b.boundingBox().catch(() => null);
+      if (!bb || bb.width < 20 || bb.height < 20 || bb.x + bb.width / 2 > vp.width || bb.y + bb.height / 2 > vp.height) continue;
+      const t = ((await b.innerText({ timeout: 2000 }).catch(() => "")) + " " + ((await b.getAttribute("aria-label", { timeout: 2000 }).catch(() => "")) || "")).trim();
+      if (bb.y + bb.height / 2 > vp.height * 0.45 || GAS_RE.test(t)) cands.push({ x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 });
+    }
+    const pairs = [];
+    const cdp = await ctx.newCDPSession(page);
+    for (const c of cands.slice(0, 8)) {
+      const pre = await page.screenshot({ type: "png" });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x, y: c.y }] }).catch(() => {});
+      await page.waitForTimeout(700);
+      const hold = await page.screenshot({ type: "png" });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }).catch(() => {});
+      await page.waitForTimeout(250);
+      pairs.push([pre.toString("base64"), hold.toString("base64")]);
+    }
     await page.close().catch(() => {});
     const cmp = await ctx.newPage();
     await cmp.setContent("<canvas id=c></canvas>");
-    const m = await cmp.evaluate(async ([a, i, b]) => {
+    const m = await cmp.evaluate(async ([a, i, k, prs]) => {
       const load = (s) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = "data:image/png;base64," + s; });
       const px = async (s) => { const im = await load(s); const c = document.getElementById("c"); c.width = 105; c.height = 190; const x = c.getContext("2d"); x.drawImage(im, 0, 0, 105, 190); return x.getImageData(0, 0, 105, 190).data; };
-      const [A, I, B] = [await px(a), await px(i), await px(b)];
-      const diff = (P, Q) => { let n = 0; for (let k = 0; k < P.length; k += 4) if (Math.abs(P[k] - Q[k]) + Math.abs(P[k + 1] - Q[k + 1]) + Math.abs(P[k + 2] - Q[k + 2]) > 60) n++; return n / (P.length / 4); };
-      const seen = new Set(); for (let k = 0; k < B.length; k += 16) seen.add((B[k] >> 4) + "," + (B[k + 1] >> 4) + "," + (B[k + 2] >> 4));
-      return { idle: diff(A, I), moved: diff(I, B), colors: seen.size };
-    }, [shotA.toString("base64"), shotIdle.toString("base64"), shotB.toString("base64")]);
-    const info = `idle=${m.idle.toFixed(3)} moved=${m.moved.toFixed(3)} colors=${m.colors} buttons=${gas.length}`;
+      const diff = (P, Q) => { let n = 0; for (let j = 0; j < P.length; j += 4) if (Math.abs(P[j] - Q[j]) + Math.abs(P[j + 1] - Q[j + 1]) + Math.abs(P[j + 2] - Q[j + 2]) > 60) n++; return n / (P.length / 4); };
+      const [A, I, K] = [await px(a), await px(i), await px(k)];
+      const seen = new Set(); for (let j = 0; j < K.length; j += 16) seen.add((K[j] >> 4) + "," + (K[j + 1] >> 4) + "," + (K[j + 2] >> 4));
+      let best = 0;
+      for (const [p0, p1] of prs) best = Math.max(best, diff(await px(p0), await px(p1)));
+      return { idle: diff(A, I), keys: diff(I, K), btn: best, colors: seen.size };
+    }, [shotA.toString("base64"), shotIdle.toString("base64"), shotKeys.toString("base64"), pairs]);
+    const thr = Math.max(0.001, m.idle * 1.5);
+    const info = `idle=${m.idle.toFixed(3)} keys=${m.keys.toFixed(3)} btn=${m.btn.toFixed(3)} colors=${m.colors} controls=${cands.length}`;
     log("smoke " + info + " errors=" + errors.length);
     if (errors.length) return { ok: false, reason: "errors", errors: errors.slice(0, 4), info };
     if (m.colors < 4) return { ok: false, reason: "blank", errors: [], info };
-    if (m.moved < 0.001) return { ok: false, reason: "static", errors: [], info };
+    if (m.idle > 0.02) return { ok: true, info };
+    if (cands.length > 0 && m.btn < thr) return { ok: false, reason: "buttons", errors: [], info };
+    if (cands.length === 0 && m.keys < thr) return { ok: false, reason: "static", errors: [], info };
     return { ok: true, info };
   } catch (e) {
     return { ok: null, reason: "smoke-error: " + clip(e && e.message) };
