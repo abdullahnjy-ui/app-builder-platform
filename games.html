@@ -97,6 +97,13 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
     <p class="hint">الاقتراح إعدادات فقط ولا يُحفظ إلا إذا ضغطت «حفظ». الحد 10 طلبات في اليوم لكل مشترك. زر الميكروفون يستخدم خدمة التعرّف على الكلام في متصفحك (Chrome يرسل الصوت إلى Google لتحويله إلى نص).</p>
   </section>
 
+  <section class="panel" id="hzPanel" aria-label="معاينة سباق مضمار الأفق ثلاثية الأبعاد تجريبية" style="margin-bottom:18px">
+    <h2>🏁 معاينة سباق «مضمار الأفق» 3D (تجريبية)</h2>
+    <p class="hint">سباق على حلبة منحنية مع 3 منافسين وثلاث لفات واندفاع وكاميرتين، بسيارات عامة بلا علامات تجارية. معاينة مستقلة ومعزولة لا تغيّر قوالبك ولا مشاريعك، وتحتاج اتصالاً بالإنترنت.</p>
+    <div class="btns"><button type="button" class="btn sec" id="hzOpen">▶ تشغيل المعاينة</button><button type="button" class="btn sec hidden" id="hzClose">إغلاق</button></div>
+    <div class="fwrap hidden" id="hzWrap" style="max-width:520px;margin-top:10px"></div>
+  </section>
+
   <section class="panel" id="rdPanel" aria-label="معاينة قيادة ثلاثية الأبعاد تجريبية" style="margin-bottom:18px">
     <h2>🏎️ معاينة قيادة 3D واقعية (تجريبية)</h2>
     <p class="hint">معاينة مستقلة ومعزولة، لا تغيّر قوالبك ولا مشاريعك. تعمل الآن بنموذج مبسّط، وتصبح أكثر واقعية حين تُضاف ملفات السيارة والمدينة والسماء. تحتاج اتصالاً بالإنترنت.</p>
@@ -1182,6 +1189,22 @@ else{
     var f=document.createElement("iframe");
     f.setAttribute("sandbox","allow-scripts");f.title="معاينة قيادة ثلاثية الأبعاد";
     f.style.height="min(70vh, 560px)";f.src="realistic-driver-preview.html";f.addEventListener("load",function(){try{f.focus()}catch(e){}});
+    w.appendChild(f);w.classList.remove("hidden");c.classList.remove("hidden");o.classList.add("hidden");
+  });
+  c.addEventListener("click",function(){
+    w.innerHTML="";w.classList.add("hidden");c.classList.add("hidden");o.classList.remove("hidden");
+  });
+})();
+</script>
+<script>
+(function(){
+  var o=document.getElementById("hzOpen"),c=document.getElementById("hzClose"),w=document.getElementById("hzWrap");
+  if(!o||!c||!w)return;
+  o.addEventListener("click",function(){
+    w.innerHTML="";
+    var f=document.createElement("iframe");
+    f.setAttribute("sandbox","allow-scripts");f.title="معاينة سباق مضمار الأفق";
+    f.style.height="min(70vh, 560px)";f.src="horizon-track-preview.html";f.addEventListener("load",function(){try{f.focus()}catch(e){}});
     w.appendChild(f);w.classList.remove("hidden");c.classList.remove("hidden");o.classList.add("hidden");
   });
   c.addEventListener("click",function(){
