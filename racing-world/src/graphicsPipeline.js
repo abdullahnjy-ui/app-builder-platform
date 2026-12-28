@@ -41,7 +41,7 @@ export const GRAPHICS_PRESETS = {
 export function pickGraphicsPreset() {
   try {
     const q = new URLSearchParams(location.search).get('q');
-    if (q && GRAPHICS_PRESETS[q]) return q;
+    if (q === 'low' || q === 'medium' || q === 'high') return q;
     if (matchMedia('(pointer: coarse)').matches) return 'medium';
   } catch (_e) { /* نتجاهل */ }
   return 'high';
@@ -73,7 +73,7 @@ export function applyRacingWorldGraphics({
   enableBarriers = false,
   enableSky = false,
 }) {
-  const cfg = GRAPHICS_PRESETS[presetName] || GRAPHICS_PRESETS.medium;
+  const cfg = (presetName === 'low' || presetName === 'high') ? GRAPHICS_PRESETS[presetName] : GRAPHICS_PRESETS.medium;
   const dummy = new THREE.Object3D();
 
   // 12. ACES Tone Mapping — معايرة الألوان ومنع احتراق الإضاءة
