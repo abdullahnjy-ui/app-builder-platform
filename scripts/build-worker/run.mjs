@@ -13,7 +13,7 @@ const GMODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 const AURL = process.env.ANTHROPIC_URL || "https://api.anthropic.com/v1/messages";
 const OURL = process.env.OPENAI_URL || "https://api.openai.com/v1/chat/completions";
 const GURL = process.env.GEMINI_URL || "https://generativelanguage.googleapis.com/v1beta/models/" + GMODEL + ":generateContent";
-const MAX_OUT = 32000;
+const MAX_OUT = 48000;
 const T0 = Date.now();
 const TOTAL_MS = 22 * 60_000;
 const left = () => TOTAL_MS - (Date.now() - T0);
@@ -54,7 +54,7 @@ async function tryGpt(p) {
   const o = await r.json();
   const ch = o.choices?.[0];
   const text = ch?.message?.content ?? "";
-  if (!complete(text, ch?.finish_reason === "length")) throw new Error("incomplete");
+  if (!complete(text, ch?.finish_reason === "length")) throw new Error("incomplete stop=" + ch?.finish_reason + " out=" + (o.usage?.completion_tokens ?? 0));
   return { text, used: "gpt", tin: o.usage?.prompt_tokens ?? 0, tout: o.usage?.completion_tokens ?? 0 };
 }
 async function tryClaude(p) {
@@ -63,12 +63,12 @@ async function tryClaude(p) {
     method: "POST",
     headers: { "x-api-key": AKEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     signal: cap(11 * 60_000),
-    body: JSON.stringify({ model: AMODEL, max_tokens: 24000, system: p.system, messages: [{ role: "user", content: p.text }] }),
+    body: JSON.stringify({ model: AMODEL, max_tokens: 48000, system: p.system, messages: [{ role: "user", content: p.text }] }),
   });
   if (!r.ok) throw new Error("anthropic " + r.status);
   const o = await r.json();
   const text = (o.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("");
-  if (!complete(text, o.stop_reason === "max_tokens")) throw new Error("incomplete");
+  if (!complete(text, o.stop_reason === "max_tokens")) throw new Error("incomplete stop=" + o.stop_reason + " out=" + (o.usage?.output_tokens ?? 0));
   return { text, used: "claude", tin: o.usage?.input_tokens ?? 0, tout: o.usage?.output_tokens ?? 0 };
 }
 async function tryGemini(p) {
