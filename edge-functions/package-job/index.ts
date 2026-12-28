@@ -57,20 +57,19 @@ Deno.serve(async (req: Request) => {
       if (b.platform !== "android") return json({ error: "المتاح الآن ملف أندرويد فقط." }, 400);
       const appId = String(b.app ?? "");
       if (!APPID.test(appId)) return json({ error: "التطبيق غير صالح" }, 400);
-      const { data: a } = await sb.from("apps").select("id,name,html,user_id,status,export_purchased").eq("id", appId).maybeSingle();
-      if (!a || a.user_id !== user.id) return json({ error: "التطبيق غير موجود" }, 404);
-      const html = String(a.html ?? "");
-      if (html.length < 50 || html.length > MAX_HTML) return json({ error: "حجم التطبيق غير مناسب للتحزيم" }, 400);
-
-      const { data: jobId, error: je } = await sb.rpc("package_job_create", { p_user: user.id, p_app: String(a.id) });
-      if (je || !jobId) {
+      const { data: made, error: je } = await sb.rpc("package_job_create", { p_user: user.id, p_app: appId });
+      if (je || !made) {
         const m = String(je?.message || "");
+        if (m.includes("NOAPP")) return json({ error: "التطبيق غير موجود" }, 404);
+        if (m.includes("BADSIZE")) return json({ error: "حجم التطبيق غير مناسب للتحزيم" }, 400);
         if (m.includes("ACTIVE")) return json({ error: "لديك طلب قيد البناء الآن. انتظر حتى ينتهي." }, 429);
         if (m.includes("LIMIT")) return json({ error: "وصلت إلى الحد اليومي لطلبات التحزيم (5). حاول غداً." }, 429);
         console.log("job create failed");
         return json({ error: "تعذّر إنشاء الطلب الآن." }, 500);
       }
-      const job = { id: String(jobId) };
+      if (!(made as { id?: string }).id) { console.log("job create bad shape"); return json({ error: "تعذّر إنشاء الطلب الآن." }, 500); }
+      const job = { id: String((made as { id: string }).id) };
+      const appName = (made as { name?: string }).name;
 
       const pat = Deno.env.get("GITHUB_DISPATCH_TOKEN");
       let okDispatch = false;
@@ -89,7 +88,7 @@ Deno.serve(async (req: Request) => {
               ref: "main",
               inputs: {
                 job_id: job.id,
-                app_name: safeName(a.name),
+                app_name: safeName(appName),
                 app_id: "com.platform.app" + String(job.id).replace(/-/g, "").slice(0, 12),
               },
             }),
@@ -100,7 +99,7 @@ Deno.serve(async (req: Request) => {
         } catch (_e) { console.log("dispatch threw"); }
       }
       if (!okDispatch) {
-        await sb.from("package_jobs").update({ status: "failed", error: "تعذّر بدء البناء الآن.", updated_at: new Date().toISOString() }).eq("id", job.id);
+        await sb.rpc("package_job_finish", { p_job: job.id, p_status: "failed", p_file: null, p_error: "تعذّر بدء البناء الآن." });
         return json({ error: "تعذّر بدء البناء الآن. حاول لاحقاً." }, 502);
       }
       return json({ job: job.id });
@@ -111,7 +110,8 @@ Deno.serve(async (req: Request) => {
       if (!user) return json({ error: "سجّل الدخول أولاً" }, 401);
       const id = String(b.job ?? "");
       if (!UUID.test(id)) return json({ error: "الطلب غير صالح" }, 400);
-      const { data: j } = await sb.from("package_jobs").select("id,user_id,status,file_path").eq("id", id).maybeSingle();
+      const { data: jd } = await sb.rpc("package_job_get", { p_job: id });
+      const j = jd as { user_id: string; status: string; file_path: string | null } | null;
       if (!j || j.user_id !== user.id) return json({ error: "الطلب غير موجود" }, 404);
       if (j.status !== "ready" || !j.file_path) return json({ error: "الملف غير جاهز بعد" }, 409);
       const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(j.file_path, 300, { download: "app.apk" });
@@ -123,19 +123,20 @@ Deno.serve(async (req: Request) => {
       if (!secretOk()) return json({ error: "غير مسموح" }, 403);
       const id = String(b.job ?? "");
       if (!UUID.test(id)) return json({ error: "الطلب غير صالح" }, 400);
-      const { data: j } = await sb.from("package_jobs").select("id,user_id,app_id,status,created_at").eq("id", id).maybeSingle();
+      const { data: jd } = await sb.rpc("package_job_get", { p_job: id });
+      const j = jd as { user_id: string; status: string; created_at: string } | null;
       if (!j || j.status !== "building") return json({ error: "الطلب غير جاهز" }, 409);
       if (Date.now() - new Date(String(j.created_at)).getTime() > MAX_AGE_MS) return json({ error: "انتهت مهلة الطلب" }, 409);
 
       if (action === "html") {
-        const { data: a } = await sb.from("apps").select("html").eq("id", j.app_id).maybeSingle();
-        const html = String(a?.html ?? "");
+        const { data: h } = await sb.rpc("package_job_html", { p_job: id });
+        const html = String(h ?? "");
         if (html.length < 50 || html.length > MAX_HTML) return json({ error: "لا يوجد تطبيق" }, 404);
         return new Response(html, { status: 200, headers: { ...CORS, "content-type": "text/html; charset=utf-8" } });
       }
 
       if (action === "fail") {
-        await sb.from("package_jobs").update({ status: "failed", error: "فشل بناء الملف. حاول لاحقاً.", updated_at: new Date().toISOString() }).eq("id", id).eq("status", "building");
+        await sb.rpc("package_job_finish", { p_job: id, p_status: "failed", p_file: null, p_error: "فشل بناء الملف. حاول لاحقاً." });
         return json({ ok: true });
       }
 
@@ -148,10 +149,11 @@ Deno.serve(async (req: Request) => {
       const up = await sb.storage.from(BUCKET).upload(path, bytes, { contentType: "application/vnd.android.package-archive", upsert: true });
       if (up.error) {
         console.log("upload failed");
-        await sb.from("package_jobs").update({ status: "failed", error: "تعذّر حفظ الملف.", updated_at: new Date().toISOString() }).eq("id", id).eq("status", "building");
+        await sb.rpc("package_job_finish", { p_job: id, p_status: "failed", p_file: null, p_error: "تعذّر حفظ الملف." });
         return json({ error: "تعذّر حفظ الملف" }, 500);
       }
-      await sb.from("package_jobs").update({ status: "ready", file_path: path, error: null, updated_at: new Date().toISOString() }).eq("id", id).eq("status", "building");
+      const { data: fin } = await sb.rpc("package_job_finish", { p_job: id, p_status: "ready", p_file: path, p_error: null });
+      if (fin !== true) return json({ error: "الطلب لم يعد قيد البناء" }, 409);
       return json({ ok: true });
     }
 
