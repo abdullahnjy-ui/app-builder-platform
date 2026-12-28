@@ -194,6 +194,7 @@ header #menuBtn{padding:6px 14px;font-size:.9rem;margin-inline-end:auto}header:h
 </section>
 
 <main id="appView" class="hidden">
+<div class="out hidden" id="curBar" role="toolbar" aria-label="أوامر التطبيق المعروض"><button type="button" class="curb" id="cbPub">نشر</button><button type="button" class="curb hidden" id="cbUnpub">إلغاء النشر</button><button type="button" class="curb hidden" id="cbOpen">فتح الرابط</button><button type="button" class="curb" id="cbMove">نقل</button><span class="hidden" id="cbLinkWrap" style="display:flex;gap:8px;align-items:center;flex:1 1 280px;min-width:0"><input id="cbLink" type="text" readonly dir="ltr" aria-label="رابط التطبيق" style="flex:1;min-width:0;margin:0"><button type="button" class="curb" id="cbCopy">نسخ</button></span></div>
 <div class="ws">
 <section class="cw" aria-live="polite" aria-label="المعاينة">
 <div class="pc">
@@ -406,6 +407,7 @@ function siteLink(slug){return location.origin+location.pathname.replace(/[^\/]*
 var firstShown=false;
 function loadMine(){
   sb.from("apps").select("id,name,platform,html,status,slug,export_purchased,description,created_at").eq("user_id",user.id).then(function(r){
+    setTimeout(curBarUpdate,0);
     var ul=$("mine");$("selBar").classList.add("hidden");
     if(r.error){ul.innerHTML='<li><small>تعذّر تحميل التطبيقات: '+esc(r.error.message)+'</small></li>';return}
     if(!r.data||!r.data.length){ul.innerHTML='<li><small>لا توجد تطبيقات محفوظة بعد.</small></li>';return}
@@ -502,6 +504,28 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("codeBox"
 $("codeCopy").onclick=function(){var t=$("codeTxt");t.focus();t.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}
   msg($("codeMsg"),ok?"تم النسخ.":"تعذّر النسخ، حدّد النص وانسخه يدوياً.",ok?"ok":"err")};
 $("curPub").onclick=function(){curAct("pub")};
+function curBarUpdate(){
+  var a=curId&&apps[curId],bar=$("curBar");
+  if(!a){bar.classList.add("hidden");return}
+  bar.classList.remove("hidden");
+  var tr=a.status==="transferred",pu=a.status==="published";
+  $("cbPub").classList.toggle("hidden",tr||pu);
+  $("cbUnpub").classList.toggle("hidden",!pu);
+  $("cbOpen").classList.toggle("hidden",!pu);
+  $("cbLinkWrap").classList.toggle("hidden",!pu);
+  if(pu&&a.slug)$("cbLink").value=siteLink(a.slug);
+  $("cbMove").textContent=a.export_purchased?"تنزيل":"نقل";
+}
+$("cbPub").onclick=function(){curAct("pub")};
+$("cbUnpub").onclick=function(){curAct("unpub")};
+$("cbMove").onclick=function(){curAct("export")};
+$("cbOpen").onclick=function(){var a=curId&&apps[curId];if(a&&a.slug)window.open(siteLink(a.slug),"_blank","noopener")};
+$("cbCopy").onclick=function(){
+  var i=$("cbLink"),m=$("saveMsg");
+  function ok(){msg(m,"تم نسخ الرابط.","ok")}
+  function fb(){i.focus();i.select();var d=false;try{d=document.execCommand("copy")}catch(e){}if(d)ok();else msg(m,"حدّد الرابط في الخانة وانسخه يدوياً.","err")}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(i.value).then(ok,fb);else fb();
+};
 function downloadHtml(name,html){
   var u=URL.createObjectURL(new Blob([html],{type:"text/html"})),a=document.createElement("a");
   a.href=u;a.download=(name||"app")+".html";document.body.appendChild(a);a.click();a.remove();
@@ -522,7 +546,7 @@ function appAction(act,id){
   }
   if(act==="link"){
     var u=siteLink(a.slug);
-    (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){msg(m,"تم نسخ الرابط: "+u,"ok")},function(){msg(m,"رابط تطبيقك: "+u,"ok")});
+    (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){msg(m,"تم نسخ الرابط.","ok")},function(){msg(m,"تعذّر النسخ تلقائياً. افتح التطبيق وانسخ رابطه من الصف أعلاه.","err")});
     return;
   }
   if(act==="unpub"){
@@ -540,7 +564,7 @@ function appAction(act,id){
         });
         return;
       }
-      msg(m,"تم النشر. رابط تطبيقك: "+siteLink(r.data.slug),"ok");loadMine();loadAccount();
+      msg(m,String(curId)===String(id)?"تم النشر. اضغط «نسخ» بجانب الرابط.":"تم النشر. افتح التطبيق وانسخ رابطه من الصف أعلاه.","ok");loadMine();loadAccount();
     });
     return;
   }
@@ -642,6 +666,7 @@ function showHtml(html){
   f.setAttribute("sandbox","allow-scripts allow-forms");f.setAttribute("allow","microphone");
   f.style.cssText="width:100%;height:100%;border:0;background:#fff";
   f.srcdoc=withAI(html);screen.appendChild(f);
+  try{curBarUpdate()}catch(x){}
 }
 window.addEventListener("message",function(e){
   var d=e.data;if(!d||d.type!=="appdb")return;
@@ -744,7 +769,7 @@ function done(res,t,note){var bDurG=tlDur();
   if(/مايك|ميكروفون|صوت|تحدث|تحدّث|إملاء|املاء|املا|mic|voice/i.test(t)&&res.html&&!/name=["']?mic/i.test(res.html))res.html=res.html.replace(/<head[^>]*>/i,function(m){return m+'<meta name="mic" content="1">'});
   for(var i=0;i<3;i++)steps[i].className="done";
   try{window.attReset()}catch(x){}
-  showHtml(res.html);steps[3].className="run";
+  curId=null;showHtml(res.html);steps[3].className="run";
   sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).select("id").then(function(x){
     if(x.error){steps[3].className="";msg($("saveMsg"),"ظهر التطبيق لكن تعذّر الحفظ: "+x.error.message,"err")}
     else{if(x.data&&x.data[0]){curId=String(x.data[0].id);cache[curId]=res.html;apps[curId]={platform:platform,html:res.html,description:t,name:res.name||t.slice(0,28),created_at:new Date().toISOString()}}steps[3].className="done";msg($("saveMsg"),note+"استغرق البناء "+bDurG+". تم حفظه في حسابك.","ok");loadMine();loadAccount()}
