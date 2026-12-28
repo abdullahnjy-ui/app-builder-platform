@@ -33,8 +33,10 @@ function safeName(s: unknown): string {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "طلب غير صالح" }, 405);
-  const len = Number(req.headers.get("content-length") || 0);
-  if (len > MAX_BODY) return json({ error: "الطلب كبير جداً" }, 413);
+  const clen = req.headers.get("content-length");
+  if (!clen) return json({ error: "طلب غير صالح" }, 411);
+  const len = Number(clen);
+  if (!(len >= 0) || len > MAX_BODY) return json({ error: "الطلب كبير جداً" }, 413);
   try {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const b = await req.json().catch(() => null) as Record<string, unknown> | null;

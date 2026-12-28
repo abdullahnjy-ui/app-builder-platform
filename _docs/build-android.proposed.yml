@@ -26,6 +26,8 @@ jobs:
       APP_ID: ${{ inputs.app_id }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -33,6 +35,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Validate inputs
+        run: |
+          echo "$JOB_ID" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          echo "$APP_ID" | grep -Eq '^com\.platform\.app[0-9a-f]{12}$'
       - name: Fetch app html
         env:
           BUILD_SECRET: ${{ secrets.BUILD_SECRET }}
@@ -46,7 +52,7 @@ jobs:
       - name: Prepare Capacitor project
         run: |
           npm init -y >/dev/null
-          npm i --save-exact --no-audit --no-fund @capacitor/core@9.2.1 @capacitor/cli@9.2.1 @capacitor/android@9.2.1 >/dev/null
+          npm i --ignore-scripts --save-exact --no-audit --no-fund @capacitor/core@9.2.1 @capacitor/cli@9.2.1 @capacitor/android@9.2.1 >/dev/null
           npx cap init "$APP_NAME" "$APP_ID" --web-dir www
           npx cap add android
           npx cap sync android
