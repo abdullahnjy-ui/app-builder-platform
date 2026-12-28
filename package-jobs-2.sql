@@ -14,7 +14,7 @@ begin
     raise exception 'LIMIT';
   end if;
   insert into public.package_jobs (id, user_id, app_id, platform, status)
-    select gen_random_uuid(), p_user, a.id, 'android', 'building' from public.apps a where a.id::text = p_app and a.user_id = p_user
+    select gen_random_uuid(), p_user, a.id::text, 'android', 'building' from public.apps a where a.id::text = p_app and a.user_id = p_user
     returning id into v_id;
   return json_build_object('id', v_id, 'name', v_name);
 end $$;
@@ -27,7 +27,7 @@ $$;
 
 create or replace function public.package_job_html(p_job uuid) returns text
 language sql stable security definer set search_path = public, pg_temp as $$
-  select a.html from public.package_jobs j join public.apps a on a.id = j.app_id where j.id = p_job and j.status = 'building'
+  select a.html from public.package_jobs j join public.apps a on a.id::text = j.app_id::text where j.id = p_job and j.status = 'building'
 $$;
 
 create or replace function public.package_job_finish(p_job uuid, p_status text, p_file text, p_error text) returns boolean
