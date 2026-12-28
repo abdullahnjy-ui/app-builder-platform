@@ -109,14 +109,20 @@ loader.load("./car.glb", (g) => { prep(g.scene); carRoot.add(g.scene); carReady 
   undefined, () => { missing.push("car.glb"); fallbackCar(); carReady = true; done(); });
 
 const keys = {};
-addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; });
-addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+const CODE = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", ArrowUp: "arrowup", ArrowDown: "arrowdown", ArrowLeft: "arrowleft", ArrowRight: "arrowright" };
+const keyOf = (e) => CODE[e.code] || e.key.toLowerCase();
+const isDrive = (e) => !!CODE[e.code];
+addEventListener("keydown", (e) => { if (isDrive(e)) e.preventDefault(); keys[keyOf(e)] = true; });
+addEventListener("keyup", (e) => { keys[keyOf(e)] = false; });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+addEventListener("pointerdown", () => { try { window.focus(); } catch (_e) {} });
+try { window.focus(); } catch (_e) {}
 const hold = (id, k) => {
   const b = document.getElementById(id);
-  const on = (e) => { e.preventDefault(); keys[k] = true; };
+  const on = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_e) {} keys[k] = true; };
   const off = (e) => { e.preventDefault(); keys[k] = false; };
   b.addEventListener("pointerdown", on);
-  ["pointerup", "pointercancel", "pointerleave"].forEach((n) => b.addEventListener(n, off));
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => b.addEventListener(n, off));
 };
 hold("bl", "arrowleft"); hold("br", "arrowright"); hold("bg", "arrowup"); hold("bb", "arrowdown");
 
@@ -131,13 +137,13 @@ let last = performance.now();
 function loop(t) {
   requestAnimationFrame(loop);
   const k = Math.min(0.05, (t - last) / 1000) * 60; last = t;
-  if (keys["w"] || keys["arrowup"]) speed = Math.min(speed + 0.012 * k, 0.5);
+  if (keys["w"] || keys["arrowup"]) speed = Math.min(speed + 0.02 * k, 0.55);
   else if (keys["s"] || keys["arrowdown"]) speed = Math.max(speed - 0.02 * k, -0.2);
   else speed *= Math.pow(0.96, k);
   const want = ((keys["a"] || keys["arrowleft"]) ? 1 : 0) - ((keys["d"] || keys["arrowright"]) ? 1 : 0);
-  steer += (want - steer) * Math.min(1, 0.1 * k);
+  steer += (want - steer) * Math.min(1, 0.18 * k);
   const grip = Math.min(1, Math.abs(speed) / 0.25) * (speed < 0 ? -1 : 1);
-  carRoot.rotation.y += steer * 0.018 * grip * k;
+  carRoot.rotation.y += steer * 0.026 * grip * k;
   carRoot.position.x -= Math.sin(carRoot.rotation.y) * speed * k;
   carRoot.position.z -= Math.cos(carRoot.rotation.y) * speed * k;
   camTarget.set(carRoot.position.x + Math.sin(carRoot.rotation.y) * 8.5, 3.6, carRoot.position.z + Math.cos(carRoot.rotation.y) * 8.5);

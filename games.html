@@ -1181,7 +1181,7 @@ else{
     w.innerHTML="";
     var f=document.createElement("iframe");
     f.setAttribute("sandbox","allow-scripts");f.title="معاينة قيادة ثلاثية الأبعاد";
-    f.style.height="min(70vh, 560px)";f.src="realistic-driver-preview.html";
+    f.style.height="min(70vh, 560px)";f.src="realistic-driver-preview.html";f.addEventListener("load",function(){try{f.focus()}catch(e){}});
     w.appendChild(f);w.classList.remove("hidden");c.classList.remove("hidden");o.classList.add("hidden");
   });
   c.addEventListener("click",function(){
