@@ -138,7 +138,7 @@ const PH={
   if(A.sp!=null)A.sp=A.vx*Math.sin(A.a)+A.vz*Math.cos(A.a);if(B.sp!=null)B.sp=B.vx*Math.sin(B.a)+B.vz*Math.cos(B.a);return true}
 };
 
-وإذا طلب المستخدم عالماً مفتوحاً أو استكشافاً أو أرضاً بلا حدود في لعبة 3D، فانسخ أيضاً حرفياً مكتبة العالم WORLD التالية (بعد GL3 وPH، ولا تحسبها من حد الأسطر): في كل إطار وبعد GL3.begin استدعِ WORLD.draw(x,z,نصف_القطر_مثل_100) بإحداثيات اللاعب فترسم أرضاً متعددة البيئات (غابة وبلدة وصحراء) وأشجاراً وصخوراً وصبّاراً وبيوتاً لا تنتهي، بدل أن ترسم أرضاً وأشجاراً بنفسك (ولا تنشئ أرضاً بحجم ثابت)، ومرّر إلى GL3.begin مسافة ضباب تساوي نصف القطر × 1.15. وللتصادم مع الأشجار والصخور والبيوت استعمل WORLD.near(x,z,نصف_القطر) فهي تُرجع أجساماً {t,x,z,hw,hl,a,fixed} صالحة مباشرة لـ PH.hit وPH.resolve (t هو النوع tree أو rock أو cactus أو house). وWORLD.biome(x,z) تُرجع من 0 إلى 1 (أكثر من .6 غابة، و.38 إلى .6 بلدة، وأقل من .38 صحراء) لتغيير اللعب حسب المنطقة. العالم ثابت ومحدَّد بالموضع (الموضع نفسه يعطي الأشياء نفسها) فلا تخزّنه ولا تولّده بنفسك. المكتبة:
+وإذا طلب المستخدم عالماً مفتوحاً أو استكشافاً أو أرضاً بلا حدود في لعبة 3D، فانسخ أيضاً حرفياً مكتبة العالم WORLD التالية (بعد GL3 وPH، ولا تحسبها من حد الأسطر): في كل إطار وبعد GL3.begin استدعِ WORLD.draw(x,z,نصف_القطر_مثل_100_ولا_يتجاوز_120) بإحداثيات اللاعب فترسم أرضاً متعددة البيئات (غابة وبلدة وصحراء) وأشجاراً وصخوراً وصبّاراً وبيوتاً لا تنتهي، بدل أن ترسم أرضاً وأشجاراً بنفسك (ولا تنشئ أرضاً بحجم ثابت)، ومرّر إلى GL3.begin مسافة ضباب تساوي نصف القطر × 0.95 (كي لا تظهر الأشياء فجأة عند الحافة). وللتصادم مع الأشجار والصخور والبيوت استعمل WORLD.near(x,z,نصف_القطر) فهي تُرجع أجساماً {t,x,z,hw,hl,a,fixed} صالحة مباشرة لـ PH.hit وPH.resolve (t هو النوع tree أو rock أو cactus أو house). وWORLD.biome(x,z) تُرجع من 0 إلى 1 (أكثر من .6 غابة، و.38 إلى .6 بلدة، وأقل من .38 صحراء) لتغيير اللعب حسب المنطقة. العالم ثابت ومحدَّد بالموضع (الموضع نفسه يعطي الأشياء نفسها) فلا تخزّنه ولا تولّده بنفسك. المكتبة:
 const WORLD={
  rnd(i,j,k){let h=Math.imul(i|0,374761393)^Math.imul(j|0,668265263)^Math.imul(k|0,1274126177);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296},
  noise(x,z,s){const X=x/s,Z=z/s,i=Math.floor(X),j=Math.floor(Z),fx=X-i,fz=Z-j,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz),r=WORLD.rnd;return(r(i,j)*(1-u)+r(i+1,j)*u)*(1-v)+(r(i,j+1)*(1-u)+r(i+1,j+1)*u)*v},
@@ -147,12 +147,12 @@ const WORLD={
  near(px,pz,R){const C=14,out=[],ci=Math.floor(px/C),cj=Math.floor(pz/C),n=Math.ceil(R/C),r=WORLD.rnd;
   for(let i=ci-n;i<=ci+n;i++)for(let j=cj-n;j<=cj+n;j++){if(r(i,j,7)>.5)continue;const x=(i+r(i,j,1))*C,z=(j+r(i,j,2))*C;if(Math.hypot(x-px,z-pz)>R)continue;const b=WORLD.biome(x,z),k=r(i,j,3),s=.8+r(i,j,4)*.9;
    let t;if(b>.6)t=k<.85?'tree':'rock';else if(b>.38)t=k<.2?'house':k<.65?'tree':'rock';else t=k<.55?'rock':k<.8?'cactus':'house';
-   const hw=t==='house'?3.5*s:t==='rock'?1.3*s:.5*s;out.push({t,x,z,s,hw,hl:hw,a:0,fixed:true})}return out},
+   const hw=t==='house'?3.5*s:t==='rock'?1.3*s:.4*s,hl=t==='house'?3*s:t==='rock'?1.1*s:.4*s;out.push({t,x,z,s,hw,hl,a:0,fixed:true})}return out},
  draw(px,pz,R){const T=24,ti=Math.floor(px/T),tj=Math.floor(pz/T),n=Math.ceil(R/T)+1;
   for(let i=ti-n;i<=ti+n;i++)for(let j=tj-n;j<=tj+n;j++){const x=(i+.5)*T,z=(j+.5)*T;GL3.box(x,-.5,z,T/2+.05,.5,T/2+.05,WORLD.ground(x,z))}
   for(const o of WORLD.near(px,pz,R)){const s=o.s,x=o.x,z=o.z;
    if(o.t==='tree'){GL3.box(x,1.2*s,z,.3*s,1.2*s,.3*s,[.35,.22,.12]);GL3.box(x,3.2*s,z,1.5*s,1.1*s,1.5*s,[.1,.38,.14]);GL3.box(x,4.7*s,z,.95*s,.9*s,.95*s,[.12,.45,.16])}
-   else if(o.t==='rock')GL3.box(x,.7*s,z,1.3*s,.7*s,1.1*s,[.5,.5,.52],o.s*3);
+   else if(o.t==='rock')GL3.box(x,.7*s,z,1.3*s,.7*s,1.1*s,[.5,.5,.52]);
    else if(o.t==='cactus'){GL3.box(x,1.3*s,z,.35*s,1.3*s,.35*s,[.2,.5,.25]);GL3.box(x+.6*s,1.7*s,z,.5*s,.2*s,.2*s,[.2,.5,.25])}
    else{GL3.box(x,2*s,z,3.5*s,2*s,3*s,[.85,.78,.65],0,{spec:.05});GL3.box(x,4.3*s,z,3.8*s,.35*s,3.3*s,[.6,.22,.16])}}}
 };
