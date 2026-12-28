@@ -92,7 +92,7 @@ let worldReady = false, carReady = false;
 const done = () => {
   if (!(worldReady && carReady)) return;
   say(missing.length
-    ? "نموذج تجريبي مبسّط (ملفات " + missing.join("، ") + " غير موجودة بعد). " + KEYS_HELP
+    ? "ملفات غير موجودة بعد: " + missing.join("، ") + " (يُستخدم بدلها نموذج مبسّط). " + KEYS_HELP
     : KEYS_HELP);
 };
 
