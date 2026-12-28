@@ -9,6 +9,7 @@ on:
         options:
           - dynamic-task
           - dynamic-processor
+          - package-job
 permissions:
   contents: read
 concurrency:
@@ -30,6 +31,9 @@ jobs:
           FN: ${{ inputs.fn }}
         run: |
           mkdir -p supabase/functions
-          if [ "$FN" = "dynamic-processor" ]; then SRC=game-ai; else FN=dynamic-task; SRC=generate-app; fi
+          FLAGS=""
+          if [ "$FN" = "dynamic-processor" ]; then SRC=game-ai
+          elif [ "$FN" = "package-job" ]; then SRC=package-job; FLAGS="--no-verify-jwt"
+          else FN=dynamic-task; SRC=generate-app; fi
           cp -r "edge-functions/$SRC" "supabase/functions/$FN"
-          supabase functions deploy "$FN" --project-ref tlcpbqdqngosrcxjmlff --yes
+          supabase functions deploy "$FN" --project-ref tlcpbqdqngosrcxjmlff --yes $FLAGS
