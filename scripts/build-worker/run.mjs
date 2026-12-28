@@ -101,7 +101,7 @@ async function tryGemini(p) {
 }
 
 const htmlOf = (t) => { const i = t.search(/<!doctype html/i); return i < 0 ? "" : t.slice(i).replace(/`{3}\s*$/, "").trim(); };
-const REASONS = { errors: "ظهرت أخطاء برمجية عند التشغيل", blank: "الشاشة فارغة بلا رسم", buttons: "أزرار الشاشة لا تحرّك العنصر عند اللمس (مع أن المفاتيح قد تعمل). اربط كل زر بحالة K عبر pointerdown وpointerup وpointercancel وpointerleave مع touch-action:none، وتأكد أن حلقة اللعبة تقرأ K كل إطار",
+const REASONS = { errors: "ظهرت أخطاء برمجية عند التشغيل داخل إطار معزول لا يتوفر فيه localStorage ولا sessionStorage ولا cookies ولا أي طلب شبكة خارجي، فلا تستعملها واحفظ الحالة في متغيرات الذاكرة وغلّف أي وصول مشكوك فيه بـ try/catch", blank: "الشاشة فارغة بلا رسم", buttons: "أزرار الشاشة لا تحرّك العنصر عند اللمس (مع أن المفاتيح قد تعمل). اربط كل زر بحالة K عبر pointerdown وpointerup وpointercancel وpointerleave مع touch-action:none، وتأكد أن حلقة اللعبة تقرأ K كل إطار",
   static: "لم يتغير شيء على الشاشة عند الضغط على أزرار الحركة أو مفاتيح الأسهم" };
 
 const PW_VERSION = "1.66.1";
@@ -117,6 +117,7 @@ async function runSmoke(html) {
     cp.execFileSync("npm", ["i", "--prefix", BOX, "--ignore-scripts", "--no-save", "--no-audit", "--no-fund", "playwright-core@" + PW_VERSION], { stdio: "ignore", timeout: 120_000, env: clean });
   }
   for (const f of ["smoke.mjs", "smoke-child.mjs"]) fs.copyFileSync(new URL("./" + f, import.meta.url), BOX + "/" + f);
+  fs.copyFileSync(new URL("../../mp-bridge.js", import.meta.url), BOX + "/mp-bridge.js");
   fs.mkdirSync("/tmp/smoke-home", { recursive: true, mode: 0o777 });
   fs.chmodSync("/tmp/smoke-home", 0o777);
   cp.execFileSync("chmod", ["-R", "a+rX", BOX]);
