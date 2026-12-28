@@ -25,6 +25,14 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 
+// ملاحظة: الحقول غير assets توثيقية فقط؛ البديل المرسوم بالكود يعمل دائماً عند غياب الملفات.
+const CONFIG = Object.freeze({
+  referenceRepoFolder: "racing-world",
+  visualStyle: "photoreal-3d",
+  branding: "unbranded-generic-cars",
+  assets: Object.freeze({ car: "car.glb", city: "city.glb", env: "sky.hdr" }),
+  fallbackProcedural: true
+});
 const hud = document.getElementById("hud");
 const say = (t) => { hud.textContent = t; };
 const KEYS_HELP = "الأسهم أو WASD للقيادة، أو أزرار الشاشة";
@@ -92,21 +100,21 @@ let worldReady = false, carReady = false;
 const done = () => {
   if (!(worldReady && carReady)) return;
   say(missing.length
-    ? "ملفات غير موجودة بعد: " + missing.join("، ") + " (يُستخدم بدلها نموذج مبسّط). " + KEYS_HELP
+    ? "ملفات غير موجودة بعد: " + missing.join("، ") + " (يُستخدم بدلها نموذج مبسّط لسيارة عامة بلا علامة تجارية). " + KEYS_HELP
     : KEYS_HELP);
 };
 
-new RGBELoader().load("./sky.hdr", (tex) => {
+new RGBELoader().load("./" + CONFIG.assets.env, (tex) => {
   const pm = new THREE.PMREMGenerator(renderer);
   const env = pm.fromEquirectangular(tex).texture;
   scene.environment = env; scene.background = env;
   tex.dispose(); pm.dispose();
-}, undefined, () => { missing.push("sky.hdr"); done(); });
+}, undefined, () => { missing.push(CONFIG.assets.env); done(); });
 
-loader.load("./city.glb", (g) => { prep(g.scene); scene.add(g.scene); worldReady = true; done(); },
-  undefined, () => { missing.push("city.glb"); fallbackWorld(); worldReady = true; done(); });
-loader.load("./car.glb", (g) => { prep(g.scene); carRoot.add(g.scene); carReady = true; done(); },
-  undefined, () => { missing.push("car.glb"); fallbackCar(); carReady = true; done(); });
+loader.load("./" + CONFIG.assets.city, (g) => { prep(g.scene); scene.add(g.scene); worldReady = true; done(); },
+  undefined, () => { missing.push(CONFIG.assets.city); fallbackWorld(); worldReady = true; done(); });
+loader.load("./" + CONFIG.assets.car, (g) => { prep(g.scene); carRoot.add(g.scene); carReady = true; done(); },
+  undefined, () => { missing.push(CONFIG.assets.car); fallbackCar(); carReady = true; done(); });
 
 const keys = {};
 const CODE = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", ArrowUp: "arrowup", ArrowDown: "arrowdown", ArrowLeft: "arrowleft", ArrowRight: "arrowright" };
