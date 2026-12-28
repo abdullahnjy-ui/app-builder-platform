@@ -97,6 +97,13 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
     <p class="hint">الاقتراح إعدادات فقط ولا يُحفظ إلا إذا ضغطت «حفظ». الحد 10 طلبات في اليوم لكل مشترك. زر الميكروفون يستخدم خدمة التعرّف على الكلام في متصفحك (Chrome يرسل الصوت إلى Google لتحويله إلى نص).</p>
   </section>
 
+  <section class="panel" id="rdPanel" aria-label="معاينة قيادة ثلاثية الأبعاد تجريبية" style="margin-bottom:18px">
+    <h2>🏎️ معاينة قيادة 3D واقعية (تجريبية)</h2>
+    <p class="hint">معاينة مستقلة ومعزولة، لا تغيّر قوالبك ولا مشاريعك. تعمل الآن بنموذج مبسّط، وتصبح أكثر واقعية حين تُضاف ملفات السيارة والمدينة والسماء. تحتاج اتصالاً بالإنترنت.</p>
+    <div class="btns"><button type="button" class="btn sec" id="rdOpen">▶ تشغيل المعاينة</button><button type="button" class="btn sec hidden" id="rdClose">إغلاق</button></div>
+    <div class="fwrap hidden" id="rdWrap" style="max-width:520px;margin-top:10px"></div>
+  </section>
+
   <section class="panel" id="tplPanel" aria-label="مكتبة القوالب" style="margin-bottom:18px">
     <h2>📚 مكتبة القوالب</h2>
     <label for="tplList">اختر قالباً جاهزاً</label>
@@ -1164,6 +1171,22 @@ else{
     if(m)openProject(m[1]);
   }).catch(function(){gate(false,"تعذّر التحقق من الدخول. أعد المحاولة.")});
 }
+})();
+</script>
+<script>
+(function(){
+  var o=document.getElementById("rdOpen"),c=document.getElementById("rdClose"),w=document.getElementById("rdWrap");
+  if(!o||!c||!w)return;
+  o.addEventListener("click",function(){
+    w.innerHTML="";
+    var f=document.createElement("iframe");
+    f.setAttribute("sandbox","allow-scripts");f.title="معاينة قيادة ثلاثية الأبعاد";
+    f.style.height="min(70vh, 560px)";f.src="realistic-driver-preview.html";
+    w.appendChild(f);w.classList.remove("hidden");c.classList.remove("hidden");o.classList.add("hidden");
+  });
+  c.addEventListener("click",function(){
+    w.innerHTML="";w.classList.add("hidden");c.classList.add("hidden");o.classList.remove("hidden");
+  });
 })();
 </script>
 </body>
