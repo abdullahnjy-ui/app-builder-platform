@@ -18,6 +18,8 @@ const MAX_HTML = 200_000;
 const MAX_BODY = 40_000_000;
 const MAX_FILE_B64 = 39_000_000;
 const MAX_AGE_MS = 60 * 60_000;
+const MAX_GEN_AGE_MS = 40 * 60_000;
+const MAX_GEN_TEXT = 700_000;
 
 function same(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -158,6 +160,42 @@ Deno.serve(async (req: Request) => {
       }
       const { data: fin } = await sb.rpc("package_job_finish", { p_job: id, p_status: "ready", p_file: path, p_error: null });
       if (fin !== true) return json({ error: "الطلب لم يعد قيد البناء" }, 409);
+      return json({ ok: true });
+    }
+
+    if (action === "gen_claim" || action === "gen_done" || action === "gen_fail") {
+      if (!secretOk()) return json({ error: "غير مسموح" }, 403);
+      const id = String(b.job ?? "");
+      if (!UUID.test(id)) return json({ error: "الطلب غير صالح" }, 400);
+      if (action === "gen_claim") {
+        const { data: pl } = await sb.rpc("build_job_claim", { p_job: id });
+        if (!pl) return json({ error: "الطلب غير جاهز" }, 409);
+        return json({ payload: pl });
+      }
+      const { data: jd } = await sb.rpc("build_job_get", { p_job: id });
+      const j = jd as { rid: string | null; status: string; created_at: string } | null;
+      if (!j || j.status !== "running") return json({ error: "الطلب غير جاهز" }, 409);
+      if (Date.now() - new Date(String(j.created_at)).getTime() > MAX_GEN_AGE_MS) return json({ error: "انتهت مهلة الطلب" }, 409);
+      if (action === "gen_fail") {
+        const ff = await sb.rpc("build_job_finish", { p_job: id, p_status: "failed", p_raw: null, p_error: "تعذّر بناء التطبيق الآن. لم يُخصم من رصيدك." });
+        if (ff.data !== true) return json({ error: "الطلب لم يعد قيد البناء" }, 409);
+        if (j.rid) { const rl = await sb.rpc("release_credits", { p_res: j.rid }); if (rl.error) console.log("gen release failed"); }
+        return json({ ok: true });
+      }
+      const text = typeof b.text === "string" ? b.text : "";
+      const used = b.used === "gpt" || b.used === "gemini" ? b.used : "claude";
+      const tin = Math.max(0, Math.min(5_000_000, Math.floor(Number(b.tin) || 0)));
+      const tout = Math.max(0, Math.min(1_000_000, Math.floor(Number(b.tout) || 0)));
+      if (text.length < 200 || text.length > MAX_GEN_TEXT || text.search(/<!doctype html/i) < 0) return json({ error: "الناتج غير صالح" }, 400);
+      const pin = used === "gpt" ? 2.5 : used === "gemini" ? 0.3 : Number(Deno.env.get("PRICE_IN") ?? 3);
+      const pout = used === "gpt" ? 15 : used === "gemini" ? 2.5 : Number(Deno.env.get("PRICE_OUT") ?? 15);
+      const cost = (tin * pin + tout * pout) / 1_000_000;
+      const fin = await sb.rpc("build_job_finish", { p_job: id, p_status: "done", p_raw: { text, used }, p_error: null });
+      if (fin.data !== true) return json({ error: "الطلب لم يعد قيد البناء" }, 409);
+      if (j.rid) {
+        const com = await sb.rpc("commit_credits", { p_res: j.rid, p_cost: cost, p_in: tin, p_out: tout });
+        if (com.error) console.log("gen commit failed");
+      }
       return json({ ok: true });
     }
 

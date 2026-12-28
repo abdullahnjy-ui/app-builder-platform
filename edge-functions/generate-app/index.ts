@@ -170,6 +170,69 @@ const WORLD={
 - عناصر HTML دلالية، وكل خانة لها label، وتركيز لوحة المفاتيح ظاهر، وأزرار الأيقونات لها aria-label.
 - اكتب كوداً مختصراً: لا يتجاوز نحو 450 سطراً، بلا تعليقات ولا تكرار، مع إنجاز كل الوظائف المطلوبة. الإيجاز يجعل البناء أسرع.
 - أي تطبيق فيه خانة كتابة لمحادثة أو رسائل أو أسئلة (أو مايك) يجب أن يحوي زراً ظاهراً من نوع button نصه «إرسال»، ومفتاح Enter يرسل أيضاً. المايك يملأ الخانة فقط ولا يرسل تلقائياً أبداً.`;
+const REPO = "abdullahnjy-ui/app-builder-platform";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const JOB_MAX_MS = 28 * 60_000;
+// بناء طويل في الخلفية: يُدرَج طلب في build_jobs ثم يُشغَّل عامل على GitHub Actions
+async function enqueue(sb: any, uid: string, rid: string, payload: unknown): Promise<string | null> {
+  try {
+    const { data: stale } = await sb.rpc("build_job_reap", { p_user: uid });
+    if (Array.isArray(stale)) for (const x of stale.slice(0, 5)) await sb.rpc("release_credits", { p_res: String(x) });
+  } catch (_r) { /* ثانوي */ }
+  const { data, error } = await sb.rpc("build_job_create", { p_user: uid, p_rid: String(rid), p_payload: payload });
+  if (error) return String(error.message ?? "").includes("ACTIVE") ? "ACTIVE" : null;
+  const id = String(data ?? "");
+  if (!UUID.test(id)) return null;
+  let ok = false;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/build-app.yml/dispatches`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${Deno.env.get("GITHUB_DISPATCH_TOKEN")}`,
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+        "user-agent": "generate-app",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ ref: "main", inputs: { job_id: id } }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    ok = r.status === 204;
+    if (!ok) console.log("build dispatch status", r.status);
+  } catch (_e) { console.log("build dispatch threw"); }
+  if (!ok) { await sb.rpc("build_job_finish", { p_job: id, p_status: "failed", p_raw: null, p_error: "dispatch" }); return null; }
+  return id;
+}
+function finalize(text: string, description: string) {
+  const m = text.match(/NAME:\s*(.+)/);
+  const h = text.search(/<!doctype html/i);
+  let html = text.slice(h).replace(/\x60{3}\s*$/, "").trim();
+  const name = (m?.[1] ?? description.slice(0, 28)).trim().slice(0, 28);
+  let warnings: string[] = [], fixed: string[] = [];
+  try { const af = autoFix(html); if (af.fixed.length && af.html.length < 600_000) { html = af.html; fixed = af.fixed; } } catch (_f) { /* ثانوي */ }
+  try { warnings = checkApp(html, description); } catch (_w) { /* ثانوي */ }
+  return { name, html, warnings, fixed };
+}
+async function jobStatus(sb: any, uid: string, b: any): Promise<Response> {
+  const id = String(b.job ?? "");
+  if (!UUID.test(id)) return json({ error: "الطلب غير صالح" }, 400);
+  const { data: jd } = await sb.rpc("build_job_get", { p_job: id });
+  const j = jd as any;
+  if (!j || j.user_id !== uid) return json({ error: "الطلب غير موجود" }, 404);
+  let status = String(j.status), error = j.error ? String(j.error) : "";
+  if ((status === "queued" || status === "running") && Date.now() - new Date(String(j.created_at)).getTime() > JOB_MAX_MS) {
+    const f = await sb.rpc("build_job_finish", { p_job: id, p_status: "failed", p_raw: null, p_error: "تأخر البناء كثيراً. لم يُخصم من رصيدك." });
+    if (f.data === true && j.rid) await sb.rpc("release_credits", { p_res: j.rid });
+    status = "failed"; error = "تأخر البناء كثيراً. لم يُخصم من رصيدك.";
+  }
+  if (status === "failed") return json({ status, error: error === "dispatch" || !error ? "تعذّر بناء التطبيق الآن. لم يُخصم من رصيدك." : error });
+  if (status !== "done") return json({ status });
+  const text = String(j.raw?.text ?? "");
+  if (text.search(/<!doctype html/i) < 0) return json({ status: "failed", error: "تعذّر بناء التطبيق الآن. لم يُخصم من رصيدك." });
+  const used = j.raw?.used === "gpt" || j.raw?.used === "gemini" ? j.raw.used : "claude";
+  const fin = finalize(text, String(j.descr ?? ""));
+  return json({ status, result: { name: fin.name, html: fin.html, model: used, warnings: fin.warnings, fixed: fin.fixed } });
+}
 const TOTAL_MS = 140_000; // أقل من حد الدالة (150 ثانية) حتى نُرجع الرصيد بدل أن تُقتل الدالة
 async function handle(req: Request, st: any): Promise<Response> {
   const t0 = Date.now();
@@ -192,6 +255,7 @@ async function handle(req: Request, st: any): Promise<Response> {
   const description = String(b.description ?? "").trim().slice(0, 1500);
   const platform = b.platform === "ios" ? "آيفون" : "أندرويد";
   const color = /^#[0-9a-fA-F]{6}$/.test(b.color ?? "") ? b.color : "#2a6fdb";
+  if (b.action === "status") return await jobStatus(sb, u.user.id, b);
   if (!description) return json({ error: "اكتب وصفاً للتطبيق" }, 400);
   // حجز رصيد توليد واحد (يُحرَّر إن فشل البناء)
   const idem = `gen:${u.user.id}:${crypto.randomUUID()}`;
@@ -293,6 +357,15 @@ async function handle(req: Request, st: any): Promise<Response> {
     } catch (_e3) { ok = false; }
   }
   const heavy = pick === "auto" && (/(^|[^a-z0-9#])3d\b|ثلاثي|[3٣]\s*[أا]بعاد|ثلاثة\s*[أا]بعاد|webgl/i.test(description) || (typeof b.html === "string" && /webgl/i.test(b.html)));
+  if (b.async === true && !blocks.length && Deno.env.get("GITHUB_DISPATCH_TOKEN") && Deno.env.get("BUILD_SECRET")) {
+    const q = await enqueue(sb, u.user.id, rid, { system: SYSTEM, text: full, pick, heavy, desc: description });
+    if (q === "ACTIVE") {
+      const rl = await sb.rpc("release_credits", { p_res: rid });
+      if (!rl.error) st.rid = null;
+      return json({ error: "لديك بناء قيد التنفيذ الآن. انتظر حتى ينتهي." }, 429);
+    }
+    if (q) { st.rid = null; return json({ job: q }); }
+  }
   if (heavy) await tryGpt(110_000);
   if (!ok && (pick === "auto" || pick === "claude")) {
     try {
