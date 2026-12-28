@@ -769,7 +769,7 @@ function done(res,t,note){var bDurG=tlDur();
   if(/مايك|ميكروفون|صوت|تحدث|تحدّث|إملاء|املاء|املا|mic|voice/i.test(t)&&res.html&&!/name=["']?mic/i.test(res.html))res.html=res.html.replace(/<head[^>]*>/i,function(m){return m+'<meta name="mic" content="1">'});
   for(var i=0;i<3;i++)steps[i].className="done";
   try{window.attReset()}catch(x){}
-  showHtml(res.html);steps[3].className="run";
+  curId=null;showHtml(res.html);steps[3].className="run";
   sb.from("apps").insert({user_id:user.id,name:res.name||t.slice(0,28),description:t,platform:platform,html:res.html}).select("id").then(function(x){
     if(x.error){steps[3].className="";msg($("saveMsg"),"ظهر التطبيق لكن تعذّر الحفظ: "+x.error.message,"err")}
     else{if(x.data&&x.data[0]){curId=String(x.data[0].id);cache[curId]=res.html;apps[curId]={platform:platform,html:res.html,description:t,name:res.name||t.slice(0,28),created_at:new Date().toISOString()}}steps[3].className="done";msg($("saveMsg"),note+"استغرق البناء "+bDurG+". تم حفظه في حسابك.","ok");loadMine();loadAccount()}
