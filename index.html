@@ -909,7 +909,7 @@ go.onclick=function(){
       say("بدأ البناء. يستغرق عادةً من 5 إلى 10 دقائق، ابقَ في هذه الصفحة.");
       (function poll(){
         tries++;
-        if(tries>120){say("تأخر البناء. افتح القائمة لاحقاً وحاول مجدداً.","err");busyA=false;btn.disabled=false;return}
+        if(tries>200){say("تأخر البناء. افتح القائمة لاحقاً وحاول مجدداً.","err");busyA=false;btn.disabled=false;return}
         setTimeout(function(){
           sb.from("package_jobs").select("status,error").eq("id",job).single().then(function(q){
             var st=q.data&&q.data.status;
