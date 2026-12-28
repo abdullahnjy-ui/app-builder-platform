@@ -136,6 +136,7 @@ async function verify(p, res, fn) {
   if (left() < 7 * 60_000) return res;
   let r1;
   try { r1 = await runSmoke(html); } catch (e) { log("smoke unavailable"); return res; }
+  if (r1.diag) log("DIAG1 " + JSON.stringify(r1.diag).slice(0, 1800));
   if (r1.ok !== false) { log("smoke: " + (r1.ok ? "pass" : "skipped " + r1.reason)); return res; }
   log("smoke failed: " + r1.reason + " errors=" + (r1.errors?.length ?? 0));
   if (html.length > 70000 || left() < 6 * 60_000) return res;
@@ -155,6 +156,7 @@ async function verify(p, res, fn) {
   const tot = { ...fx, tin: res.tin + fx.tin, tout: res.tout + fx.tout };
   let r2 = { ok: null };
   if (left() > 3 * 60_000) { try { r2 = await runSmoke(htmlOf(fx.text)); } catch (_e) { /* يبقى null */ } }
+  if (r2.diag) log("DIAG2 " + JSON.stringify(r2.diag).slice(0, 1800));
   log("repair smoke: " + (r2.ok === true ? "pass" : r2.ok === null ? "skipped" : "failed " + r2.reason));
   if (r2.ok === true || (r2.reason === "static" && r1.reason !== "static")) return tot;
   return { ...res, tin: tot.tin, tout: tot.tout };

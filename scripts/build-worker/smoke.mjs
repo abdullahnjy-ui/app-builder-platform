@@ -30,8 +30,10 @@ export async function smoke(html, log = () => {}) {
     });
     const page = await ctx.newPage();
     const errors = [];
+    const consoleLog = [];
     page.on("pageerror", (e) => errors.push(clip(e && e.message)));
-    page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/i.test(m.text())) errors.push(clip(m.text())); });
+    page.on("console", (m) => {
+      if (consoleLog.length < 20) consoleLog.push(m.type() + ": " + clip(m.text())); if (m.type() === "error" && !/Failed to load resource|net::ERR/i.test(m.text())) errors.push(clip(m.text())); });
     await page.addInitScript(() => {
       if (!window.askAI) window.askAI = () => Promise.resolve("");
       if (!window.askMic) window.askMic = () => Promise.resolve("");
@@ -87,6 +89,22 @@ export async function smoke(html, log = () => {}) {
       await page.waitForTimeout(250);
       pairs.push([pre.toString("base64"), hold.toString("base64")]);
     }
+    let dom = null;
+    try {
+      dom = await F().evaluate(() => {
+        const cs = Array.from(document.querySelectorAll("canvas"));
+        const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+        return {
+          htmlLen: document.documentElement.outerHTML.length,
+          scripts: document.scripts.length,
+          canvases: cs.map((c) => c.width + "x" + c.height + (vis(c) ? "" : "(hidden)")),
+          buttons: document.querySelectorAll("button,[role=button]").length,
+          text: (document.body && document.body.innerText || "").replace(/\s+/g, " ").slice(0, 120),
+          hasGL3: typeof window.GL3, hasTHREE: typeof window.THREE, hasPH: typeof window.PH, hasMP: typeof window.MP,
+          bodyBg: getComputedStyle(document.body).backgroundColor,
+        };
+      });
+    } catch (_e) { dom = { error: "dom-eval-failed" }; }
     await page.close().catch(() => {});
     const cmp = await ctx.newPage();
     await cmp.setContent("<canvas id=c></canvas>");
@@ -98,18 +116,20 @@ export async function smoke(html, log = () => {}) {
       const seen = new Map(); let tot = 0; for (let j = 0; j < K.length; j += 16) { const key = (K[j] >> 4) + "," + (K[j + 1] >> 4) + "," + (K[j + 2] >> 4); seen.set(key, (seen.get(key) || 0) + 1); tot++; }
       let dom = 0; for (const v of seen.values()) dom = Math.max(dom, v / tot);
       let best = 0;
+      const top = Array.from(seen.entries()).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, v]) => k + "=" + (v / tot).toFixed(2));
       for (const [p0, p1] of prs) best = Math.max(best, diff(await px(p0), await px(p1)));
-      return { idle: diff(A, I), keys: diff(I, K), btn: best, colors: seen.size, dom };
+      return { idle: diff(A, I), keys: diff(I, K), btn: best, colors: seen.size, dom, top };
     }, [shotA.toString("base64"), shotIdle.toString("base64"), shotKeys.toString("base64"), pairs]);
+    const diag = { dom, top: m.top, console: consoleLog };
     const thr = Math.max(0.001, m.idle * 1.5);
     const info = `idle=${m.idle.toFixed(3)} keys=${m.keys.toFixed(3)} btn=${m.btn.toFixed(3)} colors=${m.colors} dom=${m.dom.toFixed(3)} controls=${cands.length}`;
     log("smoke " + info + " errors=" + errors.length);
-    if (errors.length) return { ok: false, reason: "errors", errors: errors.slice(0, 4), info };
-    if (m.colors < 4 || m.dom > 0.985) return { ok: false, reason: "blank", errors: [], info };
-    if (m.idle > 0.05) return { ok: true, info };
-    if (cands.length > 0 && m.btn < thr) return { ok: false, reason: "buttons", errors: [], info };
-    if (cands.length === 0 && m.keys < thr) return { ok: false, reason: "static", errors: [], info };
-    return { ok: true, info };
+    if (errors.length) return { ok: false, reason: "errors", errors: errors.slice(0, 4), info, diag };
+    if (m.colors < 4 || m.dom > 0.985) return { ok: false, reason: "blank", errors: [], info, diag };
+    if (m.idle > 0.05) return { ok: true, info, diag };
+    if (cands.length > 0 && m.btn < thr) return { ok: false, reason: "buttons", errors: [], info, diag };
+    if (cands.length === 0 && m.keys < thr) return { ok: false, reason: "static", errors: [], info, diag };
+    return { ok: true, info, diag };
   } catch (e) {
     return { ok: null, reason: "smoke-error: " + clip(e && e.message) };
   } finally {
