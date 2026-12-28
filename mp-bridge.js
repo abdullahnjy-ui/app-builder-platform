@@ -10,6 +10,26 @@
   var RECV_RATE = 240;
 
   function clientFn() {
+    var shown = false;
+    function showErr(m) {
+      m = String(m || "");
+      if (shown || /^ResizeObserver/.test(m) || m === "Script error." || /انتهت المهلة/.test(m)) return;
+      shown = true;
+      try {
+        var b = document.createElement("div");
+        b.setAttribute("dir", "rtl");
+        b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#7a0b0b;color:#fff;font:13px system-ui,sans-serif;padding:8px 12px;direction:rtl;text-align:right;word-break:break-word";
+        b.textContent = "خطأ في اللعبة (صوّر هذا الشريط وأرسله): " + String(m).slice(0, 300) + " — المس هنا للإخفاء";
+        b.onclick = function () { b.remove(); shown = false; };
+        (document.body || document.documentElement).appendChild(b);
+      } catch (x) {}
+    }
+    window.addEventListener("error", function (e) {
+      showErr((e && e.message) || "خطأ غير معروف");
+    });
+    window.addEventListener("unhandledrejection", function (e) {
+      showErr((e && e.reason && e.reason.message) || "وعد مرفوض");
+    });
     var cbs = {}, onMsg = null, onPeers = null, onClosed = null;
     window.addEventListener("message", function (e) {
       var d = e.data;
