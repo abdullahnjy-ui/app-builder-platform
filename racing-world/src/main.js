@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createAudio } from './audio.js';
+import { applyRacingWorldGraphics, createCarPaint, pickGraphicsPreset } from './graphicsPipeline.js';
 
 const root = document.querySelector('#game-root');
 const $ = (id) => document.getElementById(id);
@@ -16,6 +17,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 root.appendChild(renderer.domElement);
+const gfxPreset = pickGraphicsPreset();
 
 scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x4a5a3a, 1.9));
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.6);
@@ -144,17 +146,18 @@ const startLine=new THREE.Mesh(new THREE.BoxGeometry(ROAD_W,.05,1.2),lineMat);st
 function buildCar(color=0xff5636,scale){
   const car=new THREE.Group();
   if(scale)car.scale.set(scale[0],scale[1],scale[2]);
-  const body=new THREE.Mesh(new THREE.BoxGeometry(2.25,.65,4.25),mat(color,.35,.35));body.position.y=.85;body.castShadow=true;car.add(body);
-  const hood=new THREE.Mesh(new THREE.BoxGeometry(2.05,.22,1.05),mat(color,.3,.25));hood.position.set(0,1.18,1.25);car.add(hood);
+  const paint=createCarPaint(color,gfxPreset);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(2.25,.65,4.25),paint);body.position.y=.85;body.castShadow=true;car.add(body);
+  const hood=new THREE.Mesh(new THREE.BoxGeometry(2.05,.22,1.05),paint);hood.position.set(0,1.18,1.25);car.add(hood);
   const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.55,.78,1.8),glassMat);cabin.position.set(0,1.48,-.25);cabin.castShadow=true;car.add(cabin);
-  const roof=new THREE.Mesh(new THREE.BoxGeometry(1.48,.12,1.55),mat(color,.3,.25));roof.position.set(0,1.9,-.25);car.add(roof);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(1.48,.12,1.55),paint);roof.position.set(0,1.9,-.25);car.add(roof);
   const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.1,.25,.25),darkMat);bumper.position.set(0,.62,2.12);car.add(bumper);
   const wheels=[];
   for(const x of [-1.12,1.12])for(const z of [-1.35,1.35]){
     const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,16),tireMat);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.48,z);wheel.castShadow=true;car.add(wheel);wheels.push(wheel);
     const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.3,12),mat(0x9ba5ad,.3,.7));hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);car.add(hub);
   }
-  const lights=mat(0xffe6a3,.3);for(const x of [-.72,.72]){const l=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.08),lights);l.position.set(x,.98,2.14);car.add(l);}
+  const lights=new THREE.MeshStandardMaterial({color:0xffe6a3,emissive:0xffe6a3,emissiveIntensity:2.2,roughness:.3});for(const x of [-.72,.72]){const l=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.08),lights);l.position.set(x,.98,2.14);car.add(l);}
   const tail=new THREE.MeshStandardMaterial({color:0xff2a1a,emissive:0xff2210,emissiveIntensity:1.6,roughness:.3});
   for(const x of [-.78,.78]){const l=new THREE.Mesh(new THREE.BoxGeometry(.5,.2,.08),tail);l.position.set(x,1.0,-2.14);car.add(l);}
   const wingMat=mat(0x14181d,.4,.3);
@@ -171,6 +174,7 @@ const opponents=[
  {mesh:new THREE.Group(),progress:.04,speed:17,lane:0}
 ];
 opponents.forEach(o=>scene.add(o.mesh));
+const gfx=applyRacingWorldGraphics({renderer,scene,camera,vehicle:player,presetName:gfxPreset});
 
 const state={running:false,paused:false,started:false,progress:0,speed:0,steer:0,lap:1,time:0,finished:false,keys:{},countdown:0};
 const TOTAL_LAPS=3, BRAKE=28;
@@ -340,6 +344,7 @@ function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.04);
   if(!state.paused)update(dt);else{camera.lookAt(player.position.x,1,player.position.z);}
+  gfx.update({speed:state.paused?0:state.speed*3.6});
   renderer.render(scene,camera);
 }
 animate();
