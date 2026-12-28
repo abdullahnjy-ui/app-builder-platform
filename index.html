@@ -921,10 +921,10 @@ go.onclick=function(){
               });
             }else if(st==="failed"){say("فشل البناء: "+((q.data&&q.data.error)||""),"err");busyA=false;btn.disabled=false}
             else poll();
-          });
+          }).catch(function(){poll()});
         },tries===1?15000:8000);
       })();
-    });
+    }).catch(function(){say("تعذّر الاتصال الآن. حاول مرة ثانية.","err");busyA=false;btn.disabled=false});
   };
 })();
 })();
