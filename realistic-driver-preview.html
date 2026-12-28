@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'">
+<title>معاينة قيادة 3D واقعية (تجريبية)</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0f1720;touch-action:none;-webkit-user-select:none;user-select:none}
+#hud{position:fixed;top:10px;right:10px;left:10px;z-index:10;background:rgba(15,23,32,.72);color:#fff;padding:8px 12px;border-radius:10px;font:13px/1.6 system-ui,sans-serif;pointer-events:none}
+#pad{direction:ltr;position:fixed;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;z-index:10}
+#pad div{display:flex;gap:10px}
+#pad button{width:64px;height:64px;border-radius:14px;border:0;background:rgba(255,255,255,.22);color:#fff;font-size:26px;touch-action:none}
+#pad button:active{background:rgba(255,255,255,.45)}
+</style>
+</head>
+<body>
+<div id="hud">جارٍ التحميل…</div>
+<div id="pad"><div><button id="bl" aria-label="يسار">◀</button><button id="br" aria-label="يمين">▶</button></div><div><button id="bb" aria-label="فرامل">■</button><button id="bg" aria-label="تسارع">▲</button></div></div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+
+const hud = document.getElementById("hud");
+const say = (t) => { hud.textContent = t; };
+const KEYS_HELP = "الأسهم أو WASD للقيادة، أو أزرار الشاشة";
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+} catch (e) {
+  say("الجهاز لا يدعم الرسومات ثلاثية الأبعاد.");
+  throw e;
+}
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9cc4e4);
+scene.fog = new THREE.Fog(0xb9d3e6, 60, 300);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 500);
+
+const sun = new THREE.DirectionalLight(0xfff3dc, 2.8);
+sun.position.set(30, 45, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 200 });
+scene.add(sun);
+scene.add(sun.target);
+scene.add(new THREE.HemisphereLight(0xdbeaff, 0x556655, 0.9));
+
+const carRoot = new THREE.Group();
+scene.add(carRoot);
+
+const missing = [];
+const loader = new GLTFLoader();
+const prep = (g) => g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+
+function fallbackWorld() {
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0x4f7a3a }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(10, 600), new THREE.MeshStandardMaterial({ color: 0x2b2d33 }));
+  road.rotation.x = -Math.PI / 2; road.position.y = 0.02; road.receiveShadow = true; scene.add(road);
+  const dash = new THREE.MeshStandardMaterial({ color: 0xf4f4f4 });
+  const tree = new THREE.MeshStandardMaterial({ color: 0x1f6b2d });
+  for (let z = -280; z < 280; z += 8) {
+    const d = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 3), dash); d.position.set(0, 0.04, z); scene.add(d);
+  }
+  for (let z = -280; z < 280; z += 14) {
+    for (const x of [-9, 9]) {
+      const t = new THREE.Mesh(new THREE.ConeGeometry(1.6, 5, 8), tree); t.position.set(x, 2.5, z); t.castShadow = true; scene.add(t);
+    }
+  }
+}
+function fallbackCar() {
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 4), new THREE.MeshStandardMaterial({ color: 0x2a6fdb, metalness: 0.5, roughness: 0.35 }));
+  body.position.y = 0.55; body.castShadow = true; carRoot.add(body);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 2), new THREE.MeshStandardMaterial({ color: 0xcfe3f5, metalness: 0.2, roughness: 0.1 }));
+  cab.position.set(0, 1.05, -0.2); cab.castShadow = true; carRoot.add(cab);
+}
+
+let worldReady = false, carReady = false;
+const done = () => {
+  if (!(worldReady && carReady)) return;
+  say(missing.length
+    ? "ملفات غير موجودة بعد: " + missing.join("، ") + " (يُستخدم بدلها نموذج مبسّط). " + KEYS_HELP
+    : KEYS_HELP);
+};
+
+new RGBELoader().load("./sky.hdr", (tex) => {
+  const pm = new THREE.PMREMGenerator(renderer);
+  const env = pm.fromEquirectangular(tex).texture;
+  scene.environment = env; scene.background = env;
+  tex.dispose(); pm.dispose();
+}, undefined, () => { missing.push("sky.hdr"); done(); });
+
+loader.load("./city.glb", (g) => { prep(g.scene); scene.add(g.scene); worldReady = true; done(); },
+  undefined, () => { missing.push("city.glb"); fallbackWorld(); worldReady = true; done(); });
+loader.load("./car.glb", (g) => { prep(g.scene); carRoot.add(g.scene); carReady = true; done(); },
+  undefined, () => { missing.push("car.glb"); fallbackCar(); carReady = true; done(); });
+
+const keys = {};
+addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; });
+addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+const hold = (id, k) => {
+  const b = document.getElementById(id);
+  const on = (e) => { e.preventDefault(); keys[k] = true; };
+  const off = (e) => { e.preventDefault(); keys[k] = false; };
+  b.addEventListener("pointerdown", on);
+  ["pointerup", "pointercancel", "pointerleave"].forEach((n) => b.addEventListener(n, off));
+};
+hold("bl", "arrowleft"); hold("br", "arrowright"); hold("bg", "arrowup"); hold("bb", "arrowdown");
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+let speed = 0;
+const camTarget = new THREE.Vector3();
+let last = performance.now();
+function loop(t) {
+  requestAnimationFrame(loop);
+  const k = Math.min(0.05, (t - last) / 1000) * 60; last = t;
+  if (keys["w"] || keys["arrowup"]) speed = Math.min(speed + 0.03 * k, 0.75);
+  else if (keys["s"] || keys["arrowdown"]) speed = Math.max(speed - 0.03 * k, -0.35);
+  else speed *= Math.pow(0.94, k);
+  if (keys["a"] || keys["arrowleft"]) carRoot.rotation.y += 0.03 * k;
+  if (keys["d"] || keys["arrowright"]) carRoot.rotation.y -= 0.03 * k;
+  carRoot.position.x -= Math.sin(carRoot.rotation.y) * speed * k;
+  carRoot.position.z -= Math.cos(carRoot.rotation.y) * speed * k;
+  camTarget.set(carRoot.position.x + Math.sin(carRoot.rotation.y) * 8.5, 3.6, carRoot.position.z + Math.cos(carRoot.rotation.y) * 8.5);
+  camera.position.lerp(camTarget, 0.08);
+  camera.lookAt(carRoot.position.x, 1.4, carRoot.position.z);
+  sun.position.set(carRoot.position.x + 30, 45, carRoot.position.z + 25);
+  sun.target.position.copy(carRoot.position); sun.target.updateMatrixWorld();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
