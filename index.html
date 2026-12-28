@@ -290,6 +290,35 @@ var SUPABASE_URL="https://tlcpbqdqngosrcxjmlff.supabase.co";
 var SUPABASE_KEY="sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg";
 var $=function(i){return document.getElementById(i)};
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+function pollGen(job,stale){
+  return new Promise(function(resolve){
+    var t0=Date.now(),errs=0,lastLog=0;
+    function bad(m){resolve({error:{context:{status:502,json:function(){return Promise.resolve({error:m})}}}})}
+    function tick(){
+      setTimeout(function(){
+        if(stale&&stale()){resolve({error:{}});return}
+        if(Date.now()-t0>29*60000){bad("تأخر البناء. قد يكتمل في الخلفية، افتح تطبيقاتك بعد قليل.");return}
+        sb.functions.invoke("dynamic-task",{body:{action:"status",job:job}}).then(function(q){
+          if(q.error){errs++;if(errs>6){bad("انقطع الاتصال. قد يكتمل البناء في الخلفية، تحقق من رصيدك وتطبيقاتك.");return}tick();return}
+          errs=0;var d=q.data||{};
+          if(d.status==="done"&&d.result){resolve({data:d.result});return}
+          if(d.status==="failed"){bad(d.error||"تعذّر بناء التطبيق الآن. لم يُخصم من رصيدك.");return}
+          if(Date.now()-lastLog>30000){lastLog=Date.now();try{tlog("البناء الطويل يعمل في الخلفية… مضى "+tlDur())}catch(x){}}
+          tick();
+        }).catch(function(){errs++;if(errs>6){bad("انقطع الاتصال. قد يكتمل البناء في الخلفية، تحقق من رصيدك وتطبيقاتك.");return}tick()});
+      },5000);
+    }
+    tick();
+  });
+}
+function genCall(body,stale){
+  var heavy=/(^|[^a-z0-9#])3d\b|ثلاثي|[3٣]\s*[أا]بعاد|ثلاثة\s*[أا]بعاد|webgl/i.test(String(body.description||""))||/webgl/i.test(String(body.html||""));
+  if(heavy)body.async=true;
+  return sb.functions.invoke("dynamic-task",{body:body}).then(function(r){
+    if(r&&!r.error&&r.data&&r.data.job)return pollGen(r.data.job,stale);
+    return r;
+  });
+}
 var user=null;
 
 function show(loggedIn){
@@ -620,7 +649,7 @@ var curId=null,editBusy=false;window.getCurId=function(){return curId};
     if(html.length>80000){msg(em,"التطبيق كبير جداً للتعديل بالذكاء الاصطناعي.","err");return}
     var id=curId,a=apps[id]||{};
     editBusy=true;eg.disabled=true;msg(em,"جارٍ التعديل… (يُخصم رصيد توليد واحد)");et0=Date.now();clearInterval(eT);eT=setInterval(function(){if(editBusy)msg(em,"جارٍ التعديل… مضى "+fmtDur(Date.now()-et0))},1000);
-    sb.functions.invoke("dynamic-task",{body:{description:t,html:html,platform:a.platform||"android"}}).then(function(r){
+    genCall({description:t,html:html,platform:a.platform||"android"}).then(function(r){
       if(r.error&&r.error.context&&r.error.context.status){
         r.error.context.json().then(function(j){endEdit((j&&j.error)||"تعذّر التعديل الآن.","err")}).catch(function(){endEdit("تعذّر التعديل الآن.","err")});return}
       if(r.error||!r.data||!r.data.html){endEdit("تعذّر التعديل الآن.","err");return}
@@ -917,7 +946,7 @@ go.onclick=function(){
   steps[0].className="run";
   bT1=setTimeout(function(){steps[0].className="done";steps[1].className="run"},2500);
   bT2=setTimeout(function(){steps[1].className="done";steps[2].className="run"},6000);
-  sb.functions.invoke("dynamic-task",{body:{description:t,platform:platform,color:appColor||undefined,files:fl,html:hf?hf.text:undefined,model:($("mdl")||{}).value||"auto"}}).then(function(r){
+  genCall({description:t,platform:platform,color:appColor||undefined,files:fl,html:hf?hf.text:undefined,model:($("mdl")||{}).value||"auto"},function(){return my!==bTok}).then(function(r){
     if(my!==bTok)return;clearTimeout(bT1);clearTimeout(bT2);clearInterval(bTick);
     if(r.error&&r.error.context&&(r.error.context.status===402||r.error.context.status===502||r.error.context.status===429)){
       r.error.context.json().then(function(j){fail((j&&j.error)||"تعذّر البناء الآن.")}).catch(function(){fail("تعذّر البناء الآن.")});return}
