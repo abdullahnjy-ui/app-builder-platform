@@ -101,7 +101,8 @@ async function tryGemini(p) {
 }
 
 const htmlOf = (t) => { const i = t.search(/<!doctype html/i); return i < 0 ? "" : t.slice(i).replace(/`{3}\s*$/, "").trim(); };
-const REASONS = { errors: "ظهرت أخطاء برمجية عند التشغيل", blank: "الشاشة فارغة بلا رسم", static: "لم يتغير شيء على الشاشة عند الضغط على أزرار الحركة أو مفاتيح الأسهم" };
+const REASONS = { errors: "ظهرت أخطاء برمجية عند التشغيل", blank: "الشاشة فارغة بلا رسم", buttons: "أزرار الشاشة لا تحرّك العنصر عند اللمس (مع أن المفاتيح قد تعمل). اربط كل زر بحالة K عبر pointerdown وpointerup وpointercancel وpointerleave مع touch-action:none، وتأكد أن حلقة اللعبة تقرأ K كل إطار",
+  static: "لم يتغير شيء على الشاشة عند الضغط على أزرار الحركة أو مفاتيح الأسهم" };
 
 const PW_VERSION = "1.66.1";
 const BOX = "/tmp/smokebox";
