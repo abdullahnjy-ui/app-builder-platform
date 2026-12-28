@@ -9,6 +9,7 @@ export const GRAPHICS_PRESETS = {
     instanceCount: 80,
     enableRayTracingFallback: false,
     envSize: 0,
+    envEvery: 0,
     subdivisionLevel: 1,
     enableFeatherGroom: false,
     enableVolumetricLight: false,
@@ -18,7 +19,8 @@ export const GRAPHICS_PRESETS = {
   medium: {
     instanceCount: 200,
     enableRayTracingFallback: true,
-    envSize: 128,
+    envSize: 64,
+    envEvery: 300,
     subdivisionLevel: 2,
     enableFeatherGroom: false,
     enableVolumetricLight: true,
@@ -29,6 +31,7 @@ export const GRAPHICS_PRESETS = {
     instanceCount: 400,
     enableRayTracingFallback: true,
     envSize: 256,
+    envEvery: 120,
     subdivisionLevel: 3,
     enableFeatherGroom: false,
     enableVolumetricLight: true,
@@ -100,7 +103,7 @@ export function applyRacingWorldGraphics({
   }
 
   // 3. انعكاسات بيئية — بديل خفيف (ليس تتبّع أشعة حقيقياً): CubeCamera حول السيارة
-  // تُحدَّث كل ~2 ثانية فقط، وتُخفى السيارة لحظة اللقطة كي لا تنعكس على نفسها.
+  // تُحدَّث كل 2 إلى 5 ثوانٍ فقط (حسب الجودة)، وتُخفى السيارة لحظة اللقطة كي لا تنعكس على نفسها.
   let cubeCamera = null, cubeRT = null, pmrem = null, envRT = null, frame = 0;
   if (cfg.enableRayTracingFallback && cfg.envSize > 0) {
     cubeRT = new THREE.WebGLCubeRenderTarget(cfg.envSize, {
@@ -238,7 +241,7 @@ export function applyRacingWorldGraphics({
     // speed بالكم/س
     update({ speed = 0, targetEuler = null, ikJoint = null, ikTarget = null } = {}) {
       frame++;
-      if (cubeCamera && frame % 120 === 0) refreshEnvironment();
+      if (cubeCamera && frame % cfg.envEvery === 0) refreshEnvironment();
       if (vehicle && targetEuler) rotateSmoothly(vehicle, targetEuler, 0.15);
       if (ikJoint && ikTarget) solveSimpleIK(ikJoint, ikTarget, 0.25);
       return updateMotionBlur(speed);
