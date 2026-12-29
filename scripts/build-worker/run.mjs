@@ -178,6 +178,13 @@ async function verify(p, res, fn, stage = async () => {}) {
 process.on("unhandledRejection", () => {});
 const PLAN_SYSTEM = "أنت مخطط ألعاب ويب ثلاثية الأبعاد تعمل داخل متصفح الجوال. اكتب بالعربية فقط ومن غير أي شيفرة ولا أكواد ولا وسوم مواصفات موجزة (لا تتجاوز 180 كلمة) بهذه البنود: نوع اللعبة وشرط الفوز والخسارة، التحكم بأزرار الشاشة وبلوحة المفاتيح، شكل العالم أو المضمار وأبعاده (مفتوح وليس غرفة مغلقة وبلا جدران حول نقطة البداية)، الكاميرا، عناصر الشريط العلوي، قائمة العناصر المرئية التي يجب أن تظهر من أول ثانية، وماذا يحدث في أول 5 ثوانٍ.";
 
+const ROUTE = { heavy: ["gpt", "claude", "gemini"], light: ["claude", "gemini", "gpt"] };
+const HAS = { gpt: !!OKEY, claude: !!AKEY, gemini: !!GKEY };
+function route(task, pick) {
+  if (pick !== "auto") return [pick];
+  return (ROUTE[task] || ROUTE.light).filter((n) => HAS[n]);
+}
+
 async function planFor(p, order, fns) {
   for (const name of order) {
     if (left() < 12 * 60_000) return null;
@@ -194,8 +201,9 @@ async function main() {
   const p = c.data?.payload;
   if (!c.ok || !p || typeof p.system !== "string" || typeof p.text !== "string") { log("claim failed " + c.status); return 1; }
   const pick = ["claude", "gpt", "gemini"].includes(p.pick) ? p.pick : "auto";
-  const order = pick !== "auto" ? [pick]
-    : p.heavy ? ["gpt", "claude", "gemini"] : ["claude", "gemini", "gpt"];
+  const order = route(p.heavy ? "heavy" : "light", pick);
+  if (!order.length) { const f = await api("gen_fail"); log("no provider key; reported " + f.status); return 0; }
+  log("route " + order.join(">"));
   const fns = { gpt: tryGpt, claude: tryClaude, gemini: tryGemini };
   const stage = (x) => api("gen_stage", { stage: x }).catch(() => {});
   let plan = null;
