@@ -20,7 +20,7 @@ const left = () => TOTAL_MS - (Date.now() - T0);
 const cap = (ms) => AbortSignal.timeout(Math.max(10_000, Math.min(ms, left() - 30_000)));
 const log = (m) => console.log(`[${Math.round((Date.now() - T0) / 1000)}s] ${m}`);
 const DEAD = new Set();
-const er = (e) => { const c = e?.cause; return (String(e?.message ?? e).replace(/[A-Za-z0-9_\-*]{20,}/g, "x").slice(0, 100) + (c ? " cause=" + String(c.code || c.name || "").replace(/[^A-Za-z0-9_]/g, "").slice(0, 40) : "")); };
+const er = (e) => { const c = e?.cause; return (String(e?.message ?? e).replace(/[A-Za-z0-9_\-*]{20,}/g, "x").slice(0, 260) + (c ? " cause=" + String(c.code || c.name || "").replace(/[^A-Za-z0-9_]/g, "").slice(0, 40) : "")); };
 const mark = (name, e) => { if (/insufficient_quota|credit_balance|credit balance/i.test(String(e?.message ?? e))) { DEAD.add(name); log(name + " out of credit; skipped for the rest of this job"); } };
 
 if (!FN || !SECRET || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(JOB || "")) {
@@ -106,7 +106,11 @@ async function tryClaude(p) {
     while ((i = buf.indexOf("\n")) >= 0) { eat(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
   }
   eat(buf.trim());
-  if (!complete(text, stop === "max_tokens", p)) throw new Error("incomplete stop=" + stop + " out=" + tout);
+  if (!complete(text, stop === "max_tokens", p)) {
+    const ln = text.split("\n"), u = new Set(ln.map((x) => x.trim())).size;
+    const c = (re) => (text.match(re) || []).length;
+    throw new Error("incomplete stop=" + stop + " out=" + tout + " DIAG " + JSON.stringify({ chars: text.length, lines: ln.length, uniq: u, scripts: c(/<script/gi), fn: c(/function\s/g), lib: { GL3: c(/const GL3\s*=/g), PH: c(/const PH\s*=/g), WORLD: c(/const WORLD\s*=/g), SND: c(/const SND\s*=/g), AI: c(/const AI\s*=/g), DUI: c(/const DUI\s*=/g) } }));
+  }
   return { text, used: "claude", tin, tout };
 }
 async function tryGemini(p) {
@@ -327,7 +331,7 @@ async function main() {
       log("trying " + name);
       res = await fns[name](p);
       if (res) break;
-    } catch (e) { mark(name, e); log(name + " failed: " + er(e)); }
+    } catch (e) { mark(name, e); log(name + " failed: " + er(e).replace(/\s+/g, " ")); }
   }
   if (!res) {
     const f = await api("gen_fail");
