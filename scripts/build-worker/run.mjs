@@ -87,13 +87,27 @@ async function tryClaude(p) {
     method: "POST",
     headers: { "x-api-key": AKEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     signal: cap(11 * 60_000),
-    body: JSON.stringify({ model: AMODEL, max_tokens: p.maxOut || 48000, system: p.system, messages: [{ role: "user", content: p.text }] }),
+    body: JSON.stringify({ model: AMODEL, max_tokens: p.maxOut || 48000, stream: true, system: p.system, messages: [{ role: "user", content: p.text }] }),
   });
   if (!r.ok) throw new Error("anthropic " + r.status + (await why(r)));
-  const o = await r.json();
-  const text = (o.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("");
-  if (!complete(text, o.stop_reason === "max_tokens", p)) throw new Error("incomplete stop=" + o.stop_reason + " out=" + (o.usage?.output_tokens ?? 0));
-  return { text, used: "claude", tin: o.usage?.input_tokens ?? 0, tout: o.usage?.output_tokens ?? 0 };
+  let text = "", stop = "", tin = 0, tout = 0, buf = "";
+  const dec = new TextDecoder();
+  const eat = (line) => {
+    if (!line.startsWith("data:")) return;
+    let e; try { e = JSON.parse(line.slice(5)); } catch (_e) { return; }
+    if (e.type === "content_block_delta" && e.delta?.type === "text_delta") text += e.delta.text ?? "";
+    else if (e.type === "message_start") tin = e.message?.usage?.input_tokens ?? 0;
+    else if (e.type === "message_delta") { stop = e.delta?.stop_reason ?? stop; tout = e.usage?.output_tokens ?? tout; }
+    else if (e.type === "error") throw new Error("anthropic stream " + String(e.error?.type ?? "error").replace(/[^A-Za-z0-9_]/g, "").slice(0, 40));
+  };
+  for await (const ch of r.body) {
+    buf += dec.decode(ch, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) { eat(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+  }
+  eat(buf.trim());
+  if (!complete(text, stop === "max_tokens", p)) throw new Error("incomplete stop=" + stop + " out=" + tout);
+  return { text, used: "claude", tin, tout };
 }
 async function tryGemini(p) {
   if (!GKEY) return null;
@@ -261,7 +275,7 @@ async function designFor(p, order, fns) {
     if (left() < 12 * 60_000) return null;
     if (DEAD.has(name)) continue;
     try {
-      const r = await fns[name]({ system: DESIGN_SYSTEM, text: String(p.desc || "").replace(/[<>]/g, " ").slice(0, 1200), plain: true, maxOut: 1200 });
+      const r = await fns[name]({ system: DESIGN_SYSTEM, text: String(p.desc || "").replace(/[<>]/g, " ").slice(0, 1200), plain: true, maxOut: 2500 });
       if (r) return { text: r.text.replace(/[<>`]/g, " ").replace(/\s+\n/g, "\n").trim().slice(0, 1500), tin: r.tin, tout: r.tout };
     } catch (e) { mark(name, e); log("design " + name + " failed: " + er(e)); }
   }
