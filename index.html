@@ -292,7 +292,7 @@ var $=function(i){return document.getElementById(i)};
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 function pollGen(job,stale){
   return new Promise(function(resolve){
-    var t0=Date.now(),errs=0,lastLog=0,lastStage="";var STG={generate:"كتابة الشيفرة",test:"اختبار اللعبة في متصفح حقيقي",repair:"إصلاح ما فشل في الاختبار",retest:"إعادة الاختبار بعد الإصلاح"};
+    var t0=Date.now(),errs=0,lastLog=0,lastStage="";var STG={plan:"تخطيط اللعبة",generate:"كتابة الشيفرة",test:"اختبار اللعبة في متصفح حقيقي",repair:"إصلاح ما فشل في الاختبار",retest:"إعادة الاختبار بعد الإصلاح"};
     function bad(m){resolve({error:{context:{status:502,json:function(){return Promise.resolve({error:m})}}}})}
     function tick(){
       setTimeout(function(){

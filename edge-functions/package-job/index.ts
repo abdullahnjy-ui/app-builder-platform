@@ -169,7 +169,7 @@ Deno.serve(async (req: Request) => {
       if (!UUID.test(id)) return json({ error: "الطلب غير صالح" }, 400);
       if (action === "gen_stage") {
         const stg = String(b.stage ?? "");
-        if (!["generate", "test", "repair", "retest"].includes(stg)) return json({ error: "مرحلة غير صالحة" }, 400);
+        if (!["plan", "generate", "test", "repair", "retest"].includes(stg)) return json({ error: "مرحلة غير صالحة" }, 400);
         await sb.rpc("build_job_stage", { p_job: id, p_stage: stg });
         return json({ ok: true });
       }

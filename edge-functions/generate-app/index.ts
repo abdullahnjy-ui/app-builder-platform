@@ -226,7 +226,7 @@ async function jobStatus(sb: any, uid: string, b: any): Promise<Response> {
     status = "failed"; error = "تأخر البناء كثيراً. لم يُخصم من رصيدك.";
   }
   if (status === "failed") return json({ status, error: error === "dispatch" || !error ? "تعذّر بناء التطبيق الآن. لم يُخصم من رصيدك." : error });
-  if (status !== "done") return json({ status, stage: ["generate", "test", "repair", "retest"].includes(String(j.stage)) ? String(j.stage) : undefined });
+  if (status !== "done") return json({ status, stage: ["plan", "generate", "test", "repair", "retest"].includes(String(j.stage)) ? String(j.stage) : undefined });
   const text = String(j.raw?.text ?? "");
   if (text.search(/<!doctype html/i) < 0) return json({ status: "failed", error: "تعذّر بناء التطبيق الآن. لم يُخصم من رصيدك." });
   const used = j.raw?.used === "gpt" || j.raw?.used === "gemini" ? j.raw.used : "claude";
