@@ -196,7 +196,7 @@ Deno.serve(async (req: Request) => {
       const pin = used === "gpt" ? 2.5 : used === "gemini" ? 0.3 : Number(Deno.env.get("PRICE_IN") ?? 3);
       const pout = used === "gpt" ? 15 : used === "gemini" ? 2.5 : Number(Deno.env.get("PRICE_OUT") ?? 15);
       const cost = (tin * pin + tout * pout) / 1_000_000;
-      const fin = await sb.rpc("build_job_finish", { p_job: id, p_status: "done", p_raw: { text, used }, p_error: null });
+      const fin = await sb.rpc("build_job_finish", { p_job: id, p_status: "done", p_raw: { text, used, tin, tout }, p_error: null });
       if (fin.data !== true) return json({ error: "الطلب لم يعد قيد البناء" }, 409);
       if (j.rid) {
         const com = await sb.rpc("commit_credits", { p_res: j.rid, p_cost: cost, p_in: tin, p_out: tout });
