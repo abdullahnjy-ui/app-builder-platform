@@ -48,6 +48,18 @@ async function api(action, extra = {}) {
 
 const complete = (text, stop, p) => (p && p.plain ? text.trim().length > (p.minLen ?? 40) : text.search(/<!doctype html/i) >= 0) && !stop;
 
+async function why(r) {
+  if (r.status >= 500) return "";
+  try {
+    const j = await r.json();
+    const e = j?.error || j || {};
+    const t = [e.type, e.code, e.status].filter((x) => typeof x === "string").join("/");
+    const m = typeof e.message === "string" ? e.message : "";
+    const clean = m.replace(/[A-Za-z0-9_\-*]{20,}/g, "x").replace(/\s+/g, " ").slice(0, 90);
+    return " [" + (t || "?") + (clean ? ": " + clean : "") + "]";
+  } catch (_e) { return ""; }
+}
+
 async function tryGpt(p) {
   if (!OKEY) return null;
   const r = await fetch(OURL, {
@@ -59,7 +71,7 @@ async function tryGpt(p) {
       messages: [{ role: "system", content: p.system }, { role: "user", content: [{ type: "text", text: p.text }] }],
     }),
   });
-  if (!r.ok) throw new Error("openai " + r.status);
+  if (!r.ok) throw new Error("openai " + r.status + (await why(r)));
   const o = await r.json();
   const ch = o.choices?.[0];
   const text = ch?.message?.content ?? "";
@@ -74,7 +86,7 @@ async function tryClaude(p) {
     signal: cap(11 * 60_000),
     body: JSON.stringify({ model: AMODEL, max_tokens: p.maxOut || 48000, system: p.system, messages: [{ role: "user", content: p.text }] }),
   });
-  if (!r.ok) throw new Error("anthropic " + r.status);
+  if (!r.ok) throw new Error("anthropic " + r.status + (await why(r)));
   const o = await r.json();
   const text = (o.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("");
   if (!complete(text, o.stop_reason === "max_tokens", p)) throw new Error("incomplete stop=" + o.stop_reason + " out=" + (o.usage?.output_tokens ?? 0));
@@ -92,7 +104,7 @@ async function tryGemini(p) {
       generationConfig: { maxOutputTokens: p.maxOut || MAX_OUT },
     }),
   });
-  if (!r.ok) throw new Error("gemini " + r.status);
+  if (!r.ok) throw new Error("gemini " + r.status + (await why(r)));
   const o = await r.json();
   const cand = o.candidates?.[0];
   const text = (cand?.content?.parts ?? []).map((x) => x.text ?? "").join("");
