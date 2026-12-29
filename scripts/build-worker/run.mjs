@@ -129,12 +129,13 @@ async function runSmoke(html) {
   return JSON.parse(String(out).trim().split("\n").pop());
 }
 
-async function verify(p, res, fn) {
+async function verify(p, res, fn, stage = async () => {}) {
   if (!fn) return res;
   const safe = (h) => h.replace(/<\/(current_app|edit)>/gi, "<\\/$1>");
   const html = htmlOf(res.text);
   if (left() < 7 * 60_000) return res;
   let r1;
+  await stage("test");
   try { r1 = await runSmoke(html); } catch (e) { log("smoke unavailable"); return res; }
   if (r1.diag) log("DIAG1 " + JSON.stringify(r1.diag).slice(0, 1800));
   if (r1.ok !== false) { log("smoke: " + (r1.ok ? "pass" : "skipped " + r1.reason)); return res; }
@@ -151,10 +152,12 @@ async function verify(p, res, fn) {
     + " أصلح السبب بأقل تعديل ممكن، وتأكد أن أزرار الشاشة ومفاتيح الأسهم وWASD تحرّك العنصر الرئيسي وأن الرسم يبدأ، ولا تحذف أي ميزة.</edit>\n"
     + "طبّق التعديل المطلوب فقط وأبقِ كل شيء آخر كما هو، ثم أعد الصفحة كاملة بالصيغة المحددة: سطر NAME ثم صفحة HTML كاملة.";
   let fx;
+  await stage("repair");
   try { fx = await fn({ system: p.system, text }); } catch (e) { log("repair failed"); return res; }
   if (!fx) return res;
   const tot = { ...fx, tin: res.tin + fx.tin, tout: res.tout + fx.tout };
   let r2 = { ok: null };
+  await stage("retest");
   if (left() > 3 * 60_000) { try { r2 = await runSmoke(htmlOf(fx.text)); } catch (_e) { /* يبقى null */ } }
   if (r2.diag) log("DIAG2 " + JSON.stringify(r2.diag).slice(0, 1800));
   log("repair smoke: " + (r2.ok === true ? "pass" : r2.ok === null ? "skipped" : "failed " + r2.reason));
@@ -171,6 +174,8 @@ async function main() {
   const order = pick !== "auto" ? [pick]
     : p.heavy ? ["gpt", "claude", "gemini"] : ["claude", "gemini", "gpt"];
   const fns = { gpt: tryGpt, claude: tryClaude, gemini: tryGemini };
+  const stage = (x) => api("gen_stage", { stage: x }).catch(() => {});
+  await stage("generate");
   let res = null;
   for (const name of order) {
     if (left() < 60_000) break;
@@ -186,7 +191,7 @@ async function main() {
     return 0;
   }
   if (p.heavy && process.env.SMOKE !== "0" && left() > 7 * 60_000) {
-    try { res = await verify(p, res, fns[res.used]); } catch (e) { log("verify skipped: " + String(e?.message ?? e).slice(0, 80)); }
+    try { res = await verify(p, res, fns[res.used], stage); } catch (e) { log("verify skipped: " + String(e?.message ?? e).slice(0, 80)); }
   }
   const d = await api("gen_done", { text: res.text, used: res.used, tin: res.tin, tout: res.tout });
   log("done via " + res.used + "; reported " + d.status);
