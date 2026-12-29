@@ -147,6 +147,7 @@ async function verify(p, res, fn, stage = async () => {}) {
   const r1 = await judge(html);
   if (r1.diag) log("DIAG1 " + JSON.stringify(r1.diag).slice(0, 1800));
   if (r1.ok !== false) { log("smoke: " + (r1.ok ? "pass" : "skipped " + r1.reason)); return res; }
+  if (r1.errors?.length) log("ERR1 " + JSON.stringify(r1.errors));
   log("smoke failed: " + r1.reason + " errors=" + (r1.errors?.length ?? 0) + " scan=" + (r1.hits || []).map((h) => h.id).join(","));
   if (html.length > 70000 || left() < 6 * 60_000) return res;
   const plat = (p.text.match(/^المنصة المستهدفة: (.+)$/m) || [])[1] || "android";
