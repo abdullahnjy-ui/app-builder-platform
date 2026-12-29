@@ -19,6 +19,9 @@ const TOTAL_MS = 22 * 60_000;
 const left = () => TOTAL_MS - (Date.now() - T0);
 const cap = (ms) => AbortSignal.timeout(Math.max(10_000, Math.min(ms, left() - 30_000)));
 const log = (m) => console.log(`[${Math.round((Date.now() - T0) / 1000)}s] ${m}`);
+const DEAD = new Set();
+const er = (e) => { const c = e?.cause; return (String(e?.message ?? e).replace(/[A-Za-z0-9_\-*]{20,}/g, "x").slice(0, 100) + (c ? " cause=" + String(c.code || c.name || "").replace(/[^A-Za-z0-9_]/g, "").slice(0, 40) : "")); };
+const mark = (name, e) => { if (/insufficient_quota|credit_balance|credit balance/i.test(String(e?.message ?? e))) { DEAD.add(name); log(name + " out of credit; skipped for the rest of this job"); } };
 
 if (!FN || !SECRET || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(JOB || "")) {
   console.log("missing or invalid inputs");
@@ -256,10 +259,11 @@ const DESIGN_SYSTEM = "أنت مصمم واجهات لألعاب وتطبيقا�
 async function designFor(p, order, fns) {
   for (const name of order) {
     if (left() < 12 * 60_000) return null;
+    if (DEAD.has(name)) continue;
     try {
       const r = await fns[name]({ system: DESIGN_SYSTEM, text: String(p.desc || "").replace(/[<>]/g, " ").slice(0, 1200), plain: true, maxOut: 1200 });
       if (r) return { text: r.text.replace(/[<>`]/g, " ").replace(/\s+\n/g, "\n").trim().slice(0, 1500), tin: r.tin, tout: r.tout };
-    } catch (e) { log("design " + name + " failed"); }
+    } catch (e) { mark(name, e); log("design " + name + " failed: " + er(e)); }
   }
   return null;
 }
@@ -267,10 +271,11 @@ async function designFor(p, order, fns) {
 async function planFor(p, order, fns) {
   for (const name of order) {
     if (left() < 12 * 60_000) return null;
+    if (DEAD.has(name)) continue;
     try {
       const r = await fns[name]({ system: PLAN_SYSTEM, text: String(p.desc || "").replace(/[<>]/g, " ").slice(0, 1200), plain: true, maxOut: 1500 });
       if (r) return { text: r.text.replace(/[<>`]/g, " ").replace(/\s+\n/g, "\n").trim().slice(0, 1800), tin: r.tin, tout: r.tout, used: r.used };
-    } catch (e) { log("plan " + name + " failed"); }
+    } catch (e) { mark(name, e); log("plan " + name + " failed: " + er(e)); }
   }
   return null;
 }
@@ -303,11 +308,12 @@ async function main() {
   let res = null;
   for (const name of order) {
     if (left() < 60_000) break;
+    if (DEAD.has(name)) continue;
     try {
       log("trying " + name);
       res = await fns[name](p);
       if (res) break;
-    } catch (e) { log(name + " failed: " + String(e?.message ?? e).slice(0, 80)); }
+    } catch (e) { mark(name, e); log(name + " failed: " + er(e)); }
   }
   if (!res) {
     const f = await api("gen_fail");
