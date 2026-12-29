@@ -43,7 +43,7 @@ th{color:var(--muted);font-weight:500}
 </div>
 <div class="panel">
 <h2>آخر عمليات البناء (آخر 24 ساعة)</h2>
-<table><thead><tr><th>الوقت</th><th>الحالة</th><th>المرحلة</th><th>النموذج</th><th>المدة</th></tr></thead><tbody id="rows"></tbody></table>
+<table><thead><tr><th>الوقت</th><th>الحالة</th><th>المرحلة</th><th>النموذج</th><th>المدة</th><th>الرموز (دخل/خرج)</th><th>ملاحظة</th></tr></thead><tbody id="rows"></tbody></table>
 <p class="note">يعرض هذا القسم البناء الطويل في الخلفية فقط (الألعاب ثلاثية الأبعاد). لا توجد هنا أزرار تشغيل أو إيقاف.</p>
 </div>
 </div>
@@ -89,7 +89,7 @@ function render(jobs){
   jobs.forEach(function(j){
     var tr=document.createElement("tr");
     var end=j.status==="running"||j.status==="queued"?Date.now():new Date(j.updated_at).getTime();
-    [fmtTime(j.created_at),STATUS_NAME[j.status]||j.status,STAGE_NAME[j.stage]||"—",MODEL_NAME[j.model]||"—",fmtDur(end-new Date(j.created_at).getTime())].forEach(function(v){tr.appendChild(mk("td","",v))});
+    [fmtTime(j.created_at),STATUS_NAME[j.status]||j.status,STAGE_NAME[j.stage]||"—",MODEL_NAME[j.model]||"—",fmtDur(end-new Date(j.created_at).getTime()),(j.tin!=null&&j.tout!=null)?(j.tin+" / "+j.tout):"—",j.status==="failed"?(j.error||"فشل"):""].forEach(function(v){tr.appendChild(mk("td","",v))});
     tb.appendChild(tr);
   });
   var active=jobs.some(function(j){return j.status==="running"||j.status==="queued"});
