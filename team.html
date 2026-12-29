@@ -52,12 +52,14 @@ th{color:var(--muted);font-weight:500}
 var sb=window.supabase.createClient("https://tlcpbqdqngosrcxjmlff.supabase.co","sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg");
 var AGENTS=[
   {k:"plan",n:"المخطِّط",d:"يكتب مواصفات اللعبة"},
+  {k:"design",n:"المصمِّم",d:"يكتب مواصفات الواجهة العربية للجوال"},
   {k:"generate",n:"الكاتب",d:"يكتب شيفرة اللعبة"},
   {k:"test",n:"المختبِر",d:"يشغّل اللعبة ويلمس الأزرار، ويفحص الشيفرة أمنياً"},
   {k:"repair",n:"المصلِح",d:"يصلح ما فشل في الاختبار"},
-  {k:"retest",n:"إعادة الاختبار",d:"يتحقق من الإصلاح"}
+  {k:"retest",n:"إعادة الاختبار",d:"يتحقق من الإصلاح"},
+  {k:"review",n:"المراجِع",d:"يراجع الأمان والأداء ويصلح ما يجده"}
 ];
-var STAGE_NAME={plan:"تخطيط",generate:"كتابة",test:"اختبار",repair:"إصلاح",retest:"إعادة اختبار"};
+var STAGE_NAME={plan:"تخطيط",design:"تصميم",review:"مراجعة",generate:"كتابة",test:"اختبار",repair:"إصلاح",retest:"إعادة اختبار"};
 var STATUS_NAME={queued:"في الانتظار",running:"قيد التنفيذ",done:"اكتمل",failed:"فشل"};
 var MODEL_NAME={gpt:"GPT",claude:"Claude",gemini:"Gemini"};
 var $=function(i){return document.getElementById(i)};
