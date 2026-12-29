@@ -147,6 +147,11 @@ async function verify(p, res, fn, stage = async () => {}) {
   const judge = judgeHtml;
   await stage("test");
   const r1 = await judge(html);
+  log("HTMLDIAG " + JSON.stringify({
+    sprites: { human: (html.match(/drawHuman\(/g) || []).length, monster: (html.match(/drawMonster\(/g) || []).length, ruins: (html.match(/drawRuins\(/g) || []).length },
+    input: { pointer: (html.match(/pointerdown|touchstart|mousedown/g) || []).length, key: (html.match(/keydown/g) || []).length, click: (html.match(/addEventListener\(.click/g) || []).length },
+    draw: { arc: (html.match(/\.arc\(/g) || []).length, fillRect: (html.match(/fillRect\(/g) || []).length, raf: (html.match(/requestAnimationFrame/g) || []).length },
+  }));
   if (r1.diag) log("DIAG1 " + JSON.stringify(r1.diag).slice(0, 1800));
   if (r1.ok !== false) { log("smoke: " + (r1.ok ? "pass" : "skipped " + r1.reason)); return res; }
   if (r1.errors?.length) log("ERR1 " + JSON.stringify(r1.errors));
