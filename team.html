@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>فريق الذكاء الاصطناعي — منصة بناء التطبيقات</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--surface:#131921;--ink:#eef1f5;--muted:#9aa5b4;--line:#242d3a;--accent:#f5b83d;--ok:#4cc38a;--err:#ff7a7a}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic",Tahoma,sans-serif;line-height:1.7}
+.wrap{max-width:900px;margin:0 auto;padding:20px 18px 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:18px}
+a.link{color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:3px 12px;text-decoration:none;font-size:.9rem}
+h1{font-size:1.6rem;margin:0 0 6px}
+h2{font-size:1.05rem;margin:0 0 12px}
+.lead{color:var(--muted);margin:0 0 22px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}
+.agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.ag{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)}
+.ag b{display:block}
+.ag small{display:block;color:var(--muted)}
+.st{display:inline-block;margin-top:8px;font-size:.8rem;padding:1px 10px;border-radius:99px;border:1px solid var(--line)}
+.st.run{color:var(--accent);border-color:var(--accent)}
+.st.done{color:var(--ok);border-color:var(--ok)}
+.st.fail{color:var(--err);border-color:var(--err)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500}
+.note{color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="link" href="index.html">← الصفحة الرئيسية</a><span class="note" id="who"></span></header>
+<h1>فريق الذكاء الاصطناعي</h1>
+<p class="lead">مراحل بناء الألعاب ثلاثية الأبعاد في الخلفية، من التخطيط حتى الاختبار والفحص الأمني.</p>
+<div class="panel" id="msg" hidden></div>
+<div class="panel" id="live">
+<h2>الحالة الآن</h2>
+<div class="agents" id="agents"></div>
+<p class="note" id="liveNote"></p>
+</div>
+<div class="panel">
+<h2>آخر عمليات البناء (آخر 24 ساعة)</h2>
+<table><thead><tr><th>الوقت</th><th>الحالة</th><th>المرحلة</th><th>النموذج</th><th>المدة</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="note">يعرض هذا القسم البناء الطويل في الخلفية فقط (الألعاب ثلاثية الأبعاد). لا توجد هنا أزرار تشغيل أو إيقاف.</p>
+</div>
+</div>
+<script>
+(function(){
+var sb=window.supabase.createClient("https://tlcpbqdqngosrcxjmlff.supabase.co","sb_publishable_rh7JwpbMuMvwkZKtJLiyyQ_eioe0Ngg");
+var AGENTS=[
+  {k:"plan",n:"المخطِّط",d:"يكتب مواصفات اللعبة"},
+  {k:"generate",n:"الكاتب",d:"يكتب شيفرة اللعبة"},
+  {k:"test",n:"المختبِر",d:"يشغّل اللعبة ويلمس الأزرار، ويفحص الشيفرة أمنياً"},
+  {k:"repair",n:"المصلِح",d:"يصلح ما فشل في الاختبار"},
+  {k:"retest",n:"إعادة الاختبار",d:"يتحقق من الإصلاح"}
+];
+var STAGE_NAME={plan:"تخطيط",generate:"كتابة",test:"اختبار",repair:"إصلاح",retest:"إعادة اختبار"};
+var STATUS_NAME={queued:"في الانتظار",running:"قيد التنفيذ",done:"اكتمل",failed:"فشل"};
+var MODEL_NAME={gpt:"GPT",claude:"Claude",gemini:"Gemini"};
+var $=function(i){return document.getElementById(i)};
+var timer=0;
+function mk(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+function fmtDur(ms){var s=Math.max(0,Math.round(ms/1000));return s<60?s+" ث":Math.floor(s/60)+" د "+(s%60)+" ث"}
+function fmtTime(t){try{return new Date(t).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})}catch(e){return ""}}
+function showMsg(t){var m=$("msg");m.hidden=false;m.textContent=t}
+function render(jobs){
+  var box=$("agents");box.textContent="";
+  var cur=jobs[0]||null;
+  var idx=cur&&cur.stage?AGENTS.findIndex(function(a){return a.k===cur.stage}):-1;
+  AGENTS.forEach(function(a,i){
+    var c=mk("div","ag");c.appendChild(mk("b","",a.n));c.appendChild(mk("small","",a.d));
+    var cls="",txt="ينتظر";
+    if(cur&&cur.status==="done"){cls="done";txt="اكتمل"}
+    else if(cur&&cur.status==="running"){
+      if(i<idx){cls="done";txt="اكتمل"}else if(i===idx){cls="run";txt="يعمل الآن"}
+    }else if(cur&&cur.status==="failed"){
+      if(i<idx){cls="done";txt="اكتمل"}else if(i===idx){cls="fail";txt="توقف"}
+    }
+    c.appendChild(mk("span","st "+cls,txt));
+    box.appendChild(c);
+  });
+  $("liveNote").textContent=cur?("آخر عملية: "+(STATUS_NAME[cur.status]||"")+" — "+fmtTime(cur.created_at)):"لا توجد عمليات بناء طويلة في آخر 24 ساعة.";
+  var tb=$("rows");tb.textContent="";
+  jobs.forEach(function(j){
+    var tr=document.createElement("tr");
+    var end=j.status==="running"||j.status==="queued"?Date.now():new Date(j.updated_at).getTime();
+    [fmtTime(j.created_at),STATUS_NAME[j.status]||j.status,STAGE_NAME[j.stage]||"—",MODEL_NAME[j.model]||"—",fmtDur(end-new Date(j.created_at).getTime())].forEach(function(v){tr.appendChild(mk("td","",v))});
+    tb.appendChild(tr);
+  });
+  var active=jobs.some(function(j){return j.status==="running"||j.status==="queued"});
+  clearTimeout(timer);
+  if(active)timer=setTimeout(load,5000);
+}
+function load(){
+  sb.rpc("my_build_jobs").then(function(r){
+    if(r.error){showMsg("تعذّر تحميل البيانات. إن لم يُنفَّذ ملف team-ui.sql في Supabase فلن تظهر هذه الصفحة.");return}
+    $("msg").hidden=true;
+    render(Array.isArray(r.data)?r.data:[]);
+  }).catch(function(){showMsg("تعذّر تحميل البيانات الآن.")});
+}
+sb.auth.getSession().then(function(r){
+  var s=r.data&&r.data.session;
+  if(!s){showMsg("سجّل الدخول من الصفحة الرئيسية أولاً.");$("live").hidden=true;return}
+  $("who").textContent=s.user.email||"";
+  load();
+}).catch(function(){showMsg("تعذّر التحقق من الدخول.")});
+})();
+</script>
+</body>
+</html>
