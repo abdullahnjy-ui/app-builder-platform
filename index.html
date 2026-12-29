@@ -313,7 +313,7 @@ function pollGen(job,stale){
   });
 }
 function genCall(body,stale){
-  var heavy=/(^|[^a-z0-9#])3d\b|ثلاثي|[3٣]\s*[أا]بعاد|ثلاثة\s*[أا]بعاد|webgl/i.test(String(body.description||""))||/webgl/i.test(String(body.html||""));
+  var heavy=/(^|[^a-z0-9#])3d\b|ثلاثي|[3٣]\s*[أا]بعاد|ثلاثة\s*[أا]بعاد|webgl|three\.?js|قتال|عالم\s*مفتوح|open\s*world|fighting|fps\b|شخص\s*أول/i.test(String(body.description||""))||/webgl/i.test(String(body.html||""));
   if(heavy)body.async=true;
   return sb.functions.invoke("dynamic-task",{body:body}).then(function(r){
     if(r&&!r.error&&r.data&&r.data.job)return pollGen(r.data.job,stale);

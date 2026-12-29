@@ -356,7 +356,7 @@ async function handle(req: Request, st: any): Promise<Response> {
       ok = true;
     } catch (_e3) { ok = false; }
   }
-  const heavy = pick === "auto" && (/(^|[^a-z0-9#])3d\b|ثلاثي|[3٣]\s*[أا]بعاد|ثلاثة\s*[أا]بعاد|webgl/i.test(description) || (typeof b.html === "string" && /webgl/i.test(b.html)));
+  const heavy = pick === "auto" && (/(^|[^a-z0-9#])3d\b|ثلاثي|[3٣]\s*[أا]بعاد|ثلاثة\s*[أا]بعاد|webgl|three\.?js|قتال|عالم\s*مفتوح|open\s*world|fighting|fps\b|شخص\s*أول/i.test(description) || (typeof b.html === "string" && /webgl/i.test(b.html)));
   if (b.async === true && !blocks.length && Deno.env.get("GITHUB_DISPATCH_TOKEN") && Deno.env.get("BUILD_SECRET")) {
     const q = await enqueue(sb, u.user.id, rid, { system: SYSTEM, text: full, pick, heavy, desc: description });
     if (q === "ACTIVE") {
