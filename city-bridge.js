@@ -5,6 +5,7 @@
   var PACK_URL = "assets/city-pack.json";
   var RULES = [
     [/GL3\.soldier\(/, ["sol0", "sol1", "sol2", "sol3"]],
+    [/GL3\.monster\(/, ["mon0", "mon1", "mon2", "mon3"]],
     [/GL3\.car\(/, ["car0", "car1", "car2", "car3"]],
     [/GL3\.tree\(/, ["tre0", "tre1", "tre2", "tre3"]],
     [/GL3\.prop\(/, ["prp0", "prp1", "prp2", "prp3"]],
@@ -178,6 +179,12 @@
       }
       return true;
     };
+    PK.monster = function (G, x, y, z, ry, sc, t) {
+      if (!ok("mon0")) return false; sc = sc || 1;
+      var A = ang(G, x, z, ry), k = pick4(A), h = 5.3 * sc;
+      var bob = Math.abs(Math.sin((t || 0) * 5)) * .08 * sc;
+      return bill(G, "mon" + k, x, y + bob, z, h, (k === 1 || k === 2) ? A.r < 0 : false, 1, null, 0);
+    };
     PK.car = function (G, x, y, z, ry, col) {
       if (!ok("car0")) return false;
       var A = ang(G, x, z, ry), k = pick4(A), n = ["car0", "car1", "car2", "car3"][k];
@@ -223,7 +230,7 @@
       return true;
     };
     // حماية: أي خطأ داخل المحرك يعني «لم أرسم» فتعمل الأشكال البديلة بدل أن يسقط الإطار كله؛ وبعد 3 أخطاء يتوقف الاسم عن المحاولة
-    ["soldier", "car", "tree", "prop", "ped", "floor", "tower"].forEach(function (n) {
+    ["soldier", "monster", "car", "tree", "prop", "ped", "floor", "tower"].forEach(function (n) {
       var f = PK[n], bad = 0;
       PK[n] = function () {
         if (bad >= 3) return false;
