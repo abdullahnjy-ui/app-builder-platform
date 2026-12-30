@@ -128,7 +128,7 @@ const GL3={q:1,
   W(rx,ry0-.02,.1,.055,.09,.12,md,{spec:.5});C(rx,ry0-.14,.52,.075,.1,.075,st,ms);C(rx,ry0-.1,.5,.02,.02,.02,ac);
   C(.2,1.1,.36,.045,.05,.045,dk);C(.2,1.17,.82,.045,.05,.045,dk);
   if(shoot){W(rx,ry0+.01,1.6,.07,.07,.14,[1,.85,.25],{emis:4});W(rx,ry0+.01,1.82,.12,.025,.04,[1,.7,.2],{emis:4});W(rx,ry0+.01,1.82,.025,.12,.04,[1,.7,.2],{emis:4});W(rx,ry0+.01,1.57,.035,.035,.1,[1,1,1],{emis:5})}},
- monster(...a){this.ng=1;const r=this.monster_(...a);this.ng=0;return r},
+ monster(...a){if(window.PK&&PK.monster(this,...a))return;this.ng=1;const r=this.monster_(...a);this.ng=0;return r},
  monster_(x,y,z,ry,sc,t){sc=sc||1;const c=Math.cos(ry||0),s=Math.sin(ry||0),self=this,tt=t||0,sw=Math.sin(tt*5),pu=.5+.5*Math.sin(tt*4),op=.1+.1*Math.sin(tt*3);
   const W=(lx,ly,lz,sx,sy,sz,cl,o,m)=>{lx*=sc;ly*=sc;lz*=sc;self.dr(m||self.cube,x+lx*c+lz*s,y+ly,z-lx*s+lz*c,sx*sc,sy*sc,sz*sc,cl,ry||0,o||{spec:.2})};
   const C=(lx,ly,lz,rx,hh,rz,cl,o)=>W(lx,ly,lz,rx,hh,rz,cl,o,self.cyl);
