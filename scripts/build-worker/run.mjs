@@ -144,12 +144,26 @@ async function tryGemini(p) {
 
 const cnt = (t, re) => (t.match(re) || []).length;
 const USE = (h) => ({ soldier: cnt(h, /GL3\.soldier\(/g), monster: cnt(h, /GL3\.monster\(/g), tower: cnt(h, /GL3\.tower\(/g), shadow: cnt(h, /GL3\.shadow\(/g), tod: cnt(h, /GL3\.tod\(/g), snd: cnt(h, /SND\.(play|step)\(/g), ai: cnt(h, /AI\.update\(/g), dui: cnt(h, /DUI\.(ammo|fx|breath)\(/g), floor: cnt(h, /GL3\.floor\(/g), tree: cnt(h, /GL3\.tree\(/g) });
+let LIBS = null;
+try { LIBS = loadLibs(); } catch (_e) { /* بلا ترميم المكتبات */ }
+const healText = (t, tag) => {
+  try {
+    if (!LIBS || typeof t !== "string") return t;
+    const i = t.search(/<!doctype html/i);
+    if (i < 0) return t;
+    const r = heal(t.slice(i).replace(/`{3}\s*$/, "").trim(), LIBS);
+    if (!r.added.length) return t;
+    log("HEAL " + tag + " added=" + r.added.join(","));
+    return t.slice(0, i) + r.html;
+  } catch (_e) { return t; }
+};
 const htmlOf = (t) => { const i = t.search(/<!doctype html/i); return i < 0 ? "" : t.slice(i).replace(/`{3}\s*$/, "").trim(); };
 const REASONS = {
   unsafe: "الشيفرة تحوي أنماطاً ممنوعة في المنصة", errors: "ظهرت أخطاء برمجية عند التشغيل داخل إطار معزول لا يتوفر فيه localStorage ولا sessionStorage ولا cookies ولا أي طلب شبكة خارجي، فلا تستعملها واحفظ الحالة في متغيرات الذاكرة وغلّف أي وصول مشكوك فيه بـ try/catch", blank: "الشاشة فارغة بلا رسم", buttons: "أزرار الشاشة لا تحرّك العنصر عند اللمس (مع أن المفاتيح قد تعمل). اربط كل زر بحالة K عبر pointerdown وpointerup وpointercancel وpointerleave مع touch-action:none، وتأكد أن حلقة اللعبة تقرأ K كل إطار",
   static: "لم يتغير شيء على الشاشة عند الضغط على أزرار الحركة أو مفاتيح الأسهم" };
 
 import { scan } from "./scan.mjs";
+import { loadLibs, heal } from "./libs.mjs";
 const PW_VERSION = "1.66.1";
 const BOX = "/tmp/smokebox";
 
@@ -220,6 +234,7 @@ async function verify(p, res, fn, stage = async () => {}) {
     await stage("repair");
     try { fx = await fn({ system: p.system, text }); } catch (e) { log("repair failed"); break; }
     if (!fx) break;
+    fx = { ...fx, text: healText(fx.text, "repair") };
     tin += fx.tin; tout += fx.tout;
     let r2 = { ok: null };
     await stage("retest");
@@ -264,6 +279,7 @@ async function lookAgent(p, res, fn, stage = async () => {}) {
   let fx;
   try { fx = await fn({ system: p.system, text }); } catch (_e) { log("look failed " + er(_e)); return res; }
   if (!fx) return res;
+  fx = { ...fx, text: healText(fx.text, "look") };
   const tin = res.tin + fx.tin, tout = res.tout + fx.tout, h2 = htmlOf(fx.text), u2 = USE(h2);
   const gain = u2.soldier + u2.monster + u2.tower + u2.shadow + u2.floor + u2.tree - (u.soldier + u.monster + u.tower + u.shadow + u.floor + u.tree);
   let r = { ok: null };
@@ -305,6 +321,7 @@ async function secAgent(p, res, fn, stage = async () => {}) {
   try { fx = await fn({ system: p.system, text }); } catch (_e) { log("sec fix failed"); return { ...res, tin, tout }; }
   if (!fx) return { ...res, tin, tout };
   tin += fx.tin; tout += fx.tout;
+  fx = { ...fx, text: healText(fx.text, "sec") };
   let r = { ok: null };
   if (left() > 3 * 60_000) r = await judgeHtml(htmlOf(fx.text));
   log("sec fix smoke: " + (r.ok === true ? "pass" : r.ok === null ? "skipped" : "failed " + r.reason));
@@ -380,6 +397,7 @@ async function main() {
     try {
       log("trying " + name);
       res = await fns[name](p);
+      if (res && p.heavy) res = { ...res, text: healText(res.text, "gen") };
       if (res) break;
     } catch (e) { mark(name, e); log(name + " failed: " + er(e).replace(/\s+/g, " ")); }
   }
