@@ -83,19 +83,28 @@ async function tryGpt(p) {
 }
 async function tryClaude(p) {
   if (!AKEY) return null;
-  const r = await fetch(AURL, {
+  const call = (noThink) => fetch(AURL, {
     method: "POST",
     headers: { "x-api-key": AKEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     signal: cap(11 * 60_000),
-    body: JSON.stringify({ model: AMODEL, max_tokens: p.maxOut || 48000, stream: true, system: p.system, messages: [{ role: "user", content: p.text }] }),
+    body: JSON.stringify({ model: AMODEL, max_tokens: p.maxOut || 48000, stream: true, ...(noThink ? { thinking: { type: "disabled" } } : {}), system: p.system, messages: [{ role: "user", content: p.text }] }),
   });
+  const noThink = process.env.THINK !== "1";
+  let r = await call(noThink);
+  if (!r.ok && noThink && r.status === 400) {
+    const w = await why(r);
+    if (!/thinking/i.test(w)) throw new Error("anthropic 400" + w);
+    log("thinking=disabled rejected; retrying without it" + w);
+    r = await call(false);
+  }
   if (!r.ok) throw new Error("anthropic " + r.status + (await why(r)));
-  let text = "", stop = "", tin = 0, tout = 0, buf = "";
+  let text = "", stop = "", tin = 0, tout = 0, buf = "", th = 0;
   const dec = new TextDecoder();
   const eat = (line) => {
     if (!line.startsWith("data:")) return;
     let e; try { e = JSON.parse(line.slice(5)); } catch (_e) { return; }
     if (e.type === "content_block_delta" && e.delta?.type === "text_delta") text += e.delta.text ?? "";
+    else if (e.type === "content_block_delta" && e.delta?.type === "thinking_delta") th += (e.delta.thinking ?? "").length;
     else if (e.type === "message_start") tin = e.message?.usage?.input_tokens ?? 0;
     else if (e.type === "message_delta") { stop = e.delta?.stop_reason ?? stop; tout = e.usage?.output_tokens ?? tout; }
     else if (e.type === "error") throw new Error("anthropic stream " + String(e.error?.type ?? "error").replace(/[^A-Za-z0-9_]/g, "").slice(0, 40));
@@ -109,7 +118,7 @@ async function tryClaude(p) {
   if (!complete(text, stop === "max_tokens", p)) {
     const ln = text.split("\n"), u = new Set(ln.map((x) => x.trim())).size;
     const c = (re) => (text.match(re) || []).length;
-    throw new Error("incomplete stop=" + stop + " out=" + tout + " DIAG " + JSON.stringify({ chars: text.length, lines: ln.length, uniq: u, scripts: c(/<script/gi), fn: c(/function\s/g), lib: { GL3: c(/const GL3\s*=/g), PH: c(/const PH\s*=/g), WORLD: c(/const WORLD\s*=/g), SND: c(/const SND\s*=/g), AI: c(/const AI\s*=/g), DUI: c(/const DUI\s*=/g) } }));
+    throw new Error("incomplete stop=" + stop + " out=" + tout + " DIAG " + JSON.stringify({ think: th, chars: text.length, lines: ln.length, uniq: u, scripts: c(/<script/gi), fn: c(/function\s/g), lib: { GL3: c(/const GL3\s*=/g), PH: c(/const PH\s*=/g), WORLD: c(/const WORLD\s*=/g), SND: c(/const SND\s*=/g), AI: c(/const AI\s*=/g), DUI: c(/const DUI\s*=/g) } }));
   }
   return { text, used: "claude", tin, tout };
 }
