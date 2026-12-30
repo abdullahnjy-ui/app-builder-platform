@@ -81,6 +81,7 @@ const GL3={q:1,
    'precision mediump float;'+SKY+'uniform vec3 c;uniform vec3 cp;uniform vec3 ld;uniform float fd;uniform float ex;uniform float q;uniform vec3 m;uniform float al;varying vec3 vn;varying vec3 vp;varying float d;'+
    'void main(){vec3 N=normalize(vn),L=normalize(ld),V=normalize(cp-vp);vec3 b=pow(c,vec3(2.2));float df=max(dot(N,L),0.);vec3 amb=mix(pow(hz,vec3(2.2))*.5,pow(zn,vec3(2.2))*.7,N.y*.5+.5)*.55;vec3 col=b*(amb+df*vec3(1.,.95,.85)*1.1);'+
    'if(q>.5){float fr=pow(1.-max(dot(N,V),0.),3.);vec3 H=normalize(L+V);float sp=pow(max(dot(N,H),0.),48.)*m.x;vec3 rf=pow(skyc(reflect(-V,N)),vec3(2.2));col=mix(col,rf,clamp(m.x*(.05+.5*fr),0.,.6))+vec3(1.,.95,.85)*sp*df;}'+
+   'if(q>.5&&m.z<.5){vec2 w=mod(abs(N.y)>.5?vp.xz:(abs(N.x)>.5?vp.zy:vp.xy),64.);float h1=fract(sin(dot(floor(w*5.),vec2(12.9898,78.233)))*43758.5453),h2=fract(sin(dot(floor(w*23.),vec2(39.346,11.135)))*24634.6345);float fz=1.-clamp(d/45.,0.,1.);col*=1.+((h1-.5)*.22+(h2-.5)*.18)*fz;col+=vec3(step(.9,h2)*.012+step(.96,h1)*.01)*fz;}'+
    'col+=b*m.y;float f=clamp(d/fd,0.,1.);col=mix(col,pow(hz,vec3(2.2)),f*f);col*=ex;col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);col=pow(clamp(col,0.,1.),vec3(1./2.2));gl_FragColor=vec4(col,al);}');
   this.s=pr('attribute vec2 p;varying vec2 uv;void main(){uv=p;gl_Position=vec4(p,1.,1.);}',
    'precision mediump float;'+SKY+'uniform vec3 fw;uniform vec3 rt;uniform vec3 up;uniform float tn;uniform float as;uniform float ex;varying vec2 uv;void main(){vec3 d=normalize(fw+rt*uv.x*as*tn+up*uv.y*tn);vec3 col=pow(skyc(d),vec3(2.2))*ex;col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);}');
@@ -100,13 +101,15 @@ const GL3={q:1,
  wedData(){const p=[],n=[];const q=(v,nx,ny,nz)=>{for(const a of v){p.push(a[0],a[1],a[2]);n.push(nx,ny,nz)}};
   q([[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,-1],[1,-1,1],[-1,-1,1]],0,-1,0);q([[-1,-1,-1],[-1,1,-1],[1,1,-1],[-1,-1,-1],[1,1,-1],[1,-1,-1]],0,0,-1);
   q([[-1,1,-1],[-1,-1,1],[1,-1,1],[-1,1,-1],[1,-1,1],[1,1,-1]],0,.7071,.7071);q([[1,-1,-1],[1,1,-1],[1,-1,1]],1,0,0);q([[-1,-1,-1],[-1,-1,1],[-1,1,-1]],-1,0,0);return{p,n}},
- car(x,y,z,ry,col,m){m=m||{};const c=Math.cos(ry||0),s=Math.sin(ry||0),sp=m.spec??.6,self=this;
+ car(...a){this.ng=1;const r=this.car_(...a);this.ng=0;return r},
+ car_(x,y,z,ry,col,m){m=m||{};const c=Math.cos(ry||0),s=Math.sin(ry||0),sp=m.spec??.6,self=this;
   const W=(lx,ly,lz,sx,sy,sz,cl,o,r,M)=>{self.dr(M||self.cube,x+lx*c+lz*s,y+ly,z-lx*s+lz*c,sx,sy,sz,cl,(ry||0)+(r||0),o)};
   const gl=[.04,.07,.1],dk=[.04,.04,.05],P={spec:sp},G={spec:.95};
   W(0,.55,0,.95,.28,2.2,col,P);W(0,.9,1.35,.9,.07,.85,col,P);W(0,1.08,-.15,.78,.2,.85,gl,G);W(0,1.08,1.05,.78,.2,.35,gl,G,0,self.wed);W(0,1.08,-1.3,.78,.2,.3,gl,G,3.1416,self.wed);W(0,1.3,-.15,.72,.03,.7,col,P);
   W(0,.4,2.22,.92,.12,.06,dk);W(0,.4,-2.22,.92,.12,.06,dk);W(0,1.24,-2.05,.8,.03,.2,dk,{spec:.4});for(const k of[-1,1]){W(k*.67,.62,2.2,.2,.07,.03,[1,.95,.8],{emis:2.5});W(k*.7,.65,-2.2,.22,.06,.03,[1,.1,.05],{emis:2});W(k*1.0,1.0,.75,.06,.06,.1,col,P);
    for(const f of[-1.35,1.35]){W(k*.95,.38,f,.14,.38,.38,dk,0,0,self.cyl);W(k*1.02,.38,f,.12,.22,.22,[.72,.74,.78],{spec:.8},0,self.cyl)}}},
- soldier(x,y,z,ry,sc,col,t,shoot){sc=sc||1;col=col||[.86,.66,.1];const c=Math.cos(ry||0),s=Math.sin(ry||0),self=this,sw=Math.sin((t||0)*8);
+ soldier(...a){this.ng=1;const r=this.soldier_(...a);this.ng=0;return r},
+ soldier_(x,y,z,ry,sc,col,t,shoot){sc=sc||1;col=col||[.86,.66,.1];const c=Math.cos(ry||0),s=Math.sin(ry||0),self=this,sw=Math.sin((t||0)*8);
   const W=(lx,ly,lz,sx,sy,sz,cl,o,m)=>{lx*=sc;ly*=sc;lz*=sc;self.dr(m||self.cube,x+lx*c+lz*s,y+ly,z-lx*s+lz*c,sx*sc,sy*sc,sz*sc,cl,ry||0,o||{spec:.35})};
   const C=(lx,ly,lz,rx,hh,rz,cl,o)=>W(lx,ly,lz,rx,hh,rz,cl,o,self.cyl);
   const dk=[.13,.14,.17],md=[.21,.22,.25],ac=col,st=[.17,.19,.22],ms={spec:.95};
@@ -125,7 +128,8 @@ const GL3={q:1,
   W(rx,ry0-.02,.1,.055,.09,.12,md,{spec:.5});C(rx,ry0-.14,.52,.075,.1,.075,st,ms);C(rx,ry0-.1,.5,.02,.02,.02,ac);
   C(.2,1.1,.36,.045,.05,.045,dk);C(.2,1.17,.82,.045,.05,.045,dk);
   if(shoot){W(rx,ry0+.01,1.6,.07,.07,.14,[1,.85,.25],{emis:4});W(rx,ry0+.01,1.82,.12,.025,.04,[1,.7,.2],{emis:4});W(rx,ry0+.01,1.82,.025,.12,.04,[1,.7,.2],{emis:4});W(rx,ry0+.01,1.57,.035,.035,.1,[1,1,1],{emis:5})}},
- monster(x,y,z,ry,sc,t){sc=sc||1;const c=Math.cos(ry||0),s=Math.sin(ry||0),self=this,tt=t||0,sw=Math.sin(tt*5),pu=.5+.5*Math.sin(tt*4),op=.1+.1*Math.sin(tt*3);
+ monster(...a){this.ng=1;const r=this.monster_(...a);this.ng=0;return r},
+ monster_(x,y,z,ry,sc,t){sc=sc||1;const c=Math.cos(ry||0),s=Math.sin(ry||0),self=this,tt=t||0,sw=Math.sin(tt*5),pu=.5+.5*Math.sin(tt*4),op=.1+.1*Math.sin(tt*3);
   const W=(lx,ly,lz,sx,sy,sz,cl,o,m)=>{lx*=sc;ly*=sc;lz*=sc;self.dr(m||self.cube,x+lx*c+lz*s,y+ly,z-lx*s+lz*c,sx*sc,sy*sc,sz*sc,cl,ry||0,o||{spec:.2})};
   const C=(lx,ly,lz,rx,hh,rz,cl,o)=>W(lx,ly,lz,rx,hh,rz,cl,o,self.cyl);
   const g1=[.46,.35,.26],g2=[.62,.5,.36],bl=[.72,.62,.45],bn=[.92,.88,.76],rk=[.36,.28,.21],am=[1,.55,.08];
@@ -171,7 +175,7 @@ const GL3={q:1,
  box(x,y,z,sx,sy,sz,col,ry,m){this.dr(this.cube,x,y,z,sx,sy,sz,col,ry,m)},
  dr(M,x,y,z,sx,sy,sz,col,ry,m){if(this.cull!==false&&this.tn){const e=this.vm,r=Math.max(sx,sy,sz)*1.8,vz=e[2]*x+e[6]*y+e[10]*z+e[14];if(vz>r||-vz>this.fr+r||Math.abs(e[0]*x+e[4]*y+e[8]*z+e[12])>-vz*this.tn*this.as+r){this.nc=(this.nc||0)+1;return}}this.nd=(this.nd||0)+1;const g=this.g,u=this.u,c=Math.cos(ry||0),s=Math.sin(ry||0);m=m||{};const mw=new Float32Array([sx*c,0,-sx*s,0,0,sy,0,0,sz*s,0,sz*c,0,x,y,z,1]);const mvp=this.mulm(this.mulm(this.pm,this.vm),mw);
   g.bindBuffer(g.ARRAY_BUFFER,M.p);g.enableVertexAttribArray(this.a.p);g.vertexAttribPointer(this.a.p,3,g.FLOAT,false,0,0);g.bindBuffer(g.ARRAY_BUFFER,M.n);g.enableVertexAttribArray(this.a.n);g.vertexAttribPointer(this.a.n,3,g.FLOAT,false,0,0);
-  g.uniformMatrix4fv(u.mvp,false,mvp);g.uniformMatrix4fv(u.mw,false,mw);g.uniform3f(u.c,col[0],col[1],col[2]);g.uniform3f(u.m,m.spec||0,m.emis||0,0);
+  g.uniformMatrix4fv(u.mvp,false,mvp);g.uniformMatrix4fv(u.mw,false,mw);g.uniform3f(u.c,col[0],col[1],col[2]);g.uniform3f(u.m,m.spec||0,m.emis||0,m.grain===0||this.ng?1:0);
   if(m.shade){g.uniform1f(u.al,m.a||.2);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false);g.drawArrays(g.TRIANGLES,0,M.k);g.disable(g.BLEND);g.depthMask(true);return}const gl=m.glow&&this.q>.5;if(m.glow&&!gl)return;g.uniform1f(u.al,gl?(m.a||.15):1);
   if(gl){g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE);g.depthMask(false)}g.drawArrays(g.TRIANGLES,0,M.k);if(gl){g.disable(g.BLEND);g.depthMask(true)}}
 };
