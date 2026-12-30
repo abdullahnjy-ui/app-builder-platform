@@ -120,6 +120,12 @@
       if (vz > r || -vz > G.fr + r || Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) > -vz * G.tn * G.as + r) { G.nc = (G.nc || 0) + 1; return false; }
       return true;
     }
+    // ضرب مصفوفات خاص بالمحرك: لا يعتمد على GL3.mulm لأن النموذج قد يعيد كتابتها بتوقيع مختلف
+    function mm4(a, b) {
+      var r = new Float32Array(16);
+      for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) { var s = 0; for (var k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; r[i * 4 + j] = s; }
+      return r;
+    }
     function lum(h) { return h[0] * .3 + h[1] * .59 + h[2] * .11; }
     // يرسم مربعاً مفرداً. md: 0 لوحة، 1 جدار زجاجي/أرض، 2 واجهة محلات، 3 سيارة
     function quad(G, name, mw, ts, md, fl, tc, nm, sh, poly) {
@@ -127,7 +133,7 @@
       var t = tex(g, name); if (!t) return false;
       g.useProgram(P); g.bindBuffer(g.ARRAY_BUFFER, QB); g.enableVertexAttribArray(L.p); g.vertexAttribPointer(L.p, 2, g.FLOAT, false, 0, 0);
       g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); g.uniform1i(L.tx, 0);
-      g.uniformMatrix4fv(L.mvp, false, G.mulm(G.mulm(G.pm, G.vm), mw)); g.uniformMatrix4fv(L.mw, false, mw);
+      g.uniformMatrix4fv(L.mvp, false, mm4(mm4(G.pm, G.vm), mw)); g.uniformMatrix4fv(L.mw, false, mw);
       g.uniform4f(L.ts, ts[0], ts[1], ts[2] || 0, ts[3] || 0); g.uniform1f(L.fl, fl ? 1 : 0);
       var S = G.sun || [-.4, 1, .6];
       g.uniform3fv(L.hz, G.hz); g.uniform3fv(L.zn, G.zn); g.uniform3fv(L.sd, G.sd); g.uniform3f(L.ld, S[0], S[1], S[2]); g.uniform3fv(L.cp, G.eye);
@@ -216,6 +222,14 @@
       }
       return true;
     };
+    // حماية: أي خطأ داخل المحرك يعني «لم أرسم» فتعمل الأشكال البديلة بدل أن يسقط الإطار كله؛ وبعد 3 أخطاء يتوقف الاسم عن المحاولة
+    ["soldier", "car", "tree", "prop", "ped", "floor", "tower"].forEach(function (n) {
+      var f = PK[n], bad = 0;
+      PK[n] = function () {
+        if (bad >= 3) return false;
+        try { return f.apply(this, arguments); } catch (e) { bad++; return false; }
+      };
+    });
   }
 
   function js(html) {
