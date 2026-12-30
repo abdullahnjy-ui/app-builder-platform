@@ -87,14 +87,14 @@ async function tryClaude(p) {
     method: "POST",
     headers: { "x-api-key": AKEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     signal: cap(11 * 60_000),
-    body: JSON.stringify({ model: AMODEL, max_tokens: p.maxOut || 48000, stream: true, ...(noThink ? { thinking: { type: "disabled" } } : {}), system: p.system, messages: [{ role: "user", content: p.text }] }),
+    body: JSON.stringify({ model: AMODEL, max_tokens: p.maxOut || 48000, stream: true, ...(noThink ? { thinking: { type: "between_tools" } } : {}), system: p.system, messages: [{ role: "user", content: p.text }] }),
   });
   const noThink = process.env.THINK !== "1";
   let r = await call(noThink);
   if (!r.ok && noThink && r.status === 400) {
     const w = await why(r);
     if (!/thinking/i.test(w)) throw new Error("anthropic 400" + w);
-    log("thinking=disabled rejected; retrying without it" + w);
+    log("thinking=between_tools rejected; retrying without it" + w);
     r = await call(false);
   }
   if (!r.ok) throw new Error("anthropic " + r.status + (await why(r)));
