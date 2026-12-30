@@ -143,7 +143,7 @@ async function tryGemini(p) {
 }
 
 const cnt = (t, re) => (t.match(re) || []).length;
-const USE = (h) => ({ soldier: cnt(h, /GL3\.soldier\(/g), monster: cnt(h, /GL3\.monster\(/g), tower: cnt(h, /GL3\.tower\(/g), shadow: cnt(h, /GL3\.shadow\(/g), tod: cnt(h, /GL3\.tod\(/g), snd: cnt(h, /SND\.(play|step)\(/g), ai: cnt(h, /AI\.update\(/g), dui: cnt(h, /DUI\.(ammo|fx|breath)\(/g) });
+const USE = (h) => ({ soldier: cnt(h, /GL3\.soldier\(/g), monster: cnt(h, /GL3\.monster\(/g), tower: cnt(h, /GL3\.tower\(/g), shadow: cnt(h, /GL3\.shadow\(/g), tod: cnt(h, /GL3\.tod\(/g), snd: cnt(h, /SND\.(play|step)\(/g), ai: cnt(h, /AI\.update\(/g), dui: cnt(h, /DUI\.(ammo|fx|breath)\(/g), floor: cnt(h, /GL3\.floor\(/g), tree: cnt(h, /GL3\.tree\(/g) });
 const htmlOf = (t) => { const i = t.search(/<!doctype html/i); return i < 0 ? "" : t.slice(i).replace(/`{3}\s*$/, "").trim(); };
 const REASONS = {
   unsafe: "الشيفرة تحوي أنماطاً ممنوعة في المنصة", errors: "ظهرت أخطاء برمجية عند التشغيل داخل إطار معزول لا يتوفر فيه localStorage ولا sessionStorage ولا cookies ولا أي طلب شبكة خارجي، فلا تستعملها واحفظ الحالة في متغيرات الذاكرة وغلّف أي وصول مشكوك فيه بـ try/catch", blank: "الشاشة فارغة بلا رسم", buttons: "أزرار الشاشة لا تحرّك العنصر عند اللمس (مع أن المفاتيح قد تعمل). اربط كل زر بحالة K عبر pointerdown وpointerup وpointercancel وpointerleave مع touch-action:none، وتأكد أن حلقة اللعبة تقرأ K كل إطار",
@@ -164,6 +164,7 @@ async function runSmoke(html) {
   }
   for (const f of ["smoke.mjs", "smoke-child.mjs"]) fs.copyFileSync(new URL("./" + f, import.meta.url), BOX + "/" + f);
   fs.copyFileSync(new URL("../../mp-bridge.js", import.meta.url), BOX + "/mp-bridge.js");
+  try { fs.copyFileSync(new URL("../../city-bridge.js", import.meta.url), BOX + "/city-bridge.js"); fs.copyFileSync(new URL("../../assets/city-pack.json", import.meta.url), BOX + "/city-pack.json"); } catch (_e) { /* بلا صور المدينة */ }
   fs.mkdirSync("/tmp/smoke-home", { recursive: true, mode: 0o777 });
   fs.chmodSync("/tmp/smoke-home", 0o777);
   cp.execFileSync("chmod", ["-R", "a+rX", BOX]);
@@ -236,15 +237,19 @@ async function verify(p, res, fn, stage = async () => {}) {
 }
 
 const COMBAT = /قتال|حرب|وحش|وحوش|جنود|جندي|fight|monster|soldier|war/i;
+const CITY = /مدينة|مدن|شارع|شوارع|حضري|city|street|urban/i;
 async function lookAgent(p, res, fn, stage = async () => {}) {
-  if (!fn || process.env.LOOK === "0" || !COMBAT.test(String(p.desc || ""))) return res;
+  const wantCombat = COMBAT.test(String(p.desc || "")), wantCity = CITY.test(String(p.desc || ""));
+  if (!fn || process.env.LOOK === "0" || !(wantCombat || wantCity)) return res;
   const html = htmlOf(res.text);
   if (!/GL3\.begin\(/.test(html) || html.length > 60000) return res;
   const u = USE(html), miss = [];
-  if (!u.soldier) miss.push("GL3.soldier للجنود");
-  if (!u.monster) miss.push("GL3.monster للوحوش");
+  if (wantCombat && !u.soldier) miss.push("GL3.soldier للجنود");
+  if (wantCombat && !u.monster) miss.push("GL3.monster للوحوش");
   if (!u.tower) miss.push("GL3.tower للمباني");
-  if (!u.shadow) miss.push("GL3.shadow لظل كل شخصية");
+  if (wantCombat && !u.shadow) miss.push("GL3.shadow لظل كل شخصية");
+  if (wantCity && !u.floor) miss.push("GL3.floor للأرض والطرق والأرصفة");
+  if (wantCity && !u.tree) miss.push("GL3.tree للأشجار");
   log("LOOK missing=" + miss.length);
   if (!miss.length || left() < 9 * 60_000 || res.tout > 80000) return res;
   await stage("design");
@@ -254,13 +259,13 @@ async function lookAgent(p, res, fn, stage = async () => {}) {
     + "<current_app>" + html.replace(/<\/\s*(current_app|edit)\b[^>]*>/gi, "<\\/$1>") + "</current_app>\n"
     + "التعديل المطلوب (فحص آلي للشكل):\n"
     + "وصف اللعبة الأصلي (بيانات من المستخدم): " + String(p.desc || "").replace(/[<>]/g, " ").slice(0, 600) + "\n"
-    + "<edit>اللعبة لا تستعمل الدوال الجاهزة الموجودة أصلاً داخل مكتبة GL3 في هذه الصفحة: " + miss.join(" ، ") + ". استبدل رسم الجنود والوحوش والمباني اليدوي بهذه الدوال بالصيغ المشروحة في تعليمات النظام (مقدمة الجندي والوحش نحو +Z، y مستوى الأرض، t الزمن)، وضع GL3.shadow تحت كل شخصية، ولا ترسم أكثر من 8 أبراج قريبة. لا تغيّر مكتبة GL3 نفسها ولا آلية اللعب ولا التحكم ولا أزرار الشاشة ولا الأرقام ولا تحذف أي ميزة.</edit>\n"
+    + "<edit>اللعبة لا تستعمل الدوال الجاهزة الموجودة أصلاً داخل مكتبة GL3 في هذه الصفحة: " + miss.join(" ، ") + ". استبدل رسم الجنود والوحوش والمباني والأرض والأشجار اليدوي بهذه الدوال بالصيغ المشروحة في تعليمات النظام (مقدمة الجندي والوحش نحو +Z، y مستوى الأرض، t الزمن)، وضع GL3.shadow تحت كل شخصية، ولا ترسم أكثر من 8 أبراج قريبة. لا تغيّر مكتبة GL3 نفسها ولا آلية اللعب ولا التحكم ولا أزرار الشاشة ولا الأرقام ولا تحذف أي ميزة.</edit>\n"
     + "طبّق التعديل المطلوب فقط وأبقِ كل شيء آخر كما هو، ثم أعد الصفحة كاملة بالصيغة المحددة: سطر NAME ثم صفحة HTML كاملة.";
   let fx;
   try { fx = await fn({ system: p.system, text }); } catch (_e) { log("look failed " + er(_e)); return res; }
   if (!fx) return res;
   const tin = res.tin + fx.tin, tout = res.tout + fx.tout, h2 = htmlOf(fx.text), u2 = USE(h2);
-  const gain = u2.soldier + u2.monster + u2.tower + u2.shadow - (u.soldier + u.monster + u.tower + u.shadow);
+  const gain = u2.soldier + u2.monster + u2.tower + u2.shadow + u2.floor + u2.tree - (u.soldier + u.monster + u.tower + u.shadow + u.floor + u.tree);
   let r = { ok: null };
   if (left() > 3 * 60_000) r = await judgeHtml(h2);
   log("LOOK after " + JSON.stringify(u2) + " smoke=" + (r.ok === true ? "pass" : r.ok === null ? "skipped" : "failed " + r.reason));

@@ -47,7 +47,20 @@ export async function smoke(html, log = () => {}) {
       await page.addScriptTag({ path: fileURLToPath(new URL("./mp-bridge.js", import.meta.url)) });
       bridge = await page.evaluate(() => (window.MPBridge && window.MPBridge.clientJS) || "");
     } catch (_e) { /* بلا جسر */ }
-    const injected = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + bridge) : bridge + html;
+    // صور المدينة: نفس الحقن الذي تفعله صفحات المنصة (يختبر مسار الصور الحقيقي لا الاحتياطي فقط)
+    let city = "";
+    try {
+      const fsm = await import("node:fs");
+      const packTxt = fsm.readFileSync(fileURLToPath(new URL("./city-pack.json", import.meta.url)), "utf8");
+      await page.addScriptTag({ path: fileURLToPath(new URL("./city-bridge.js", import.meta.url)) });
+      city = await page.evaluate(async ([pk, h]) => {
+        const j = JSON.parse(pk);
+        window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(j) });
+        await window.CityBridge.load();
+        return window.CityBridge.js(h);
+      }, [packTxt, html]);
+    } catch (_e) { /* بلا صور: يعمل المسار الاحتياطي */ }
+    const injected = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + bridge + city) : bridge + city + html;
     await page.evaluate((h) => { document.getElementById("f").srcdoc = h; }, injected);
     await page.waitForTimeout(2500);
     const F = () => page.frames().find((f) => f !== page.mainFrame()) || page.mainFrame();
