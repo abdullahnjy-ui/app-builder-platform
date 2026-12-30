@@ -229,12 +229,13 @@
       }
       return true;
     };
+    PK.dbg = function () { var o = {}; for (var k in C) { var c = C[k]; if (c && c.i) o[k] = c.t ? "gpu" : c.bad ? "bad" : c.im ? "img" : "wait"; } return o; };
     // حماية: أي خطأ داخل المحرك يعني «لم أرسم» فتعمل الأشكال البديلة بدل أن يسقط الإطار كله؛ وبعد 3 أخطاء يتوقف الاسم عن المحاولة
     ["soldier", "monster", "car", "tree", "prop", "ped", "floor", "tower"].forEach(function (n) {
       var f = PK[n], bad = 0;
       PK[n] = function () {
         if (bad >= 3) return false;
-        try { return f.apply(this, arguments); } catch (e) { bad++; return false; }
+        try { return f.apply(this, arguments); } catch (e) { bad++; PK.err = n + ": " + String(e && e.message || e).slice(0, 160); return false; }
       };
     });
   }
