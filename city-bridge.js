@@ -2,7 +2,9 @@
    الصور ملف ثابت من المنصة نفسها (assets/city-pack.json) وتُدرج في الصفحة كـ data: فتبقى اللعبة ملفاً واحداً بلا أي طلب شبكة.
    لا مفاتيح هنا ولا اتصال من داخل اللعبة. إن غابت الصور تعمل اللعبة بالأشكال الهندسية الاحتياطية. */
 (function () {
-  var PACK_URL = "assets/city-pack.json";
+  var PACK_URL = "assets/city-pack.json", THREE_URL = "assets/three.min.js",
+      // بصمة SHA-256 للنسخة المثبّتة r169: أي ملف مختلف يُرفض ولا يُحقن (حدّثها مع الملف معاً)
+      THREE_SHA = "33b2d2d2c7310f8dae7947d230de46652e4a27cb29ef1f2936dfd9998c6c15a7";
   var RULES = [
     [/GL3\.soldier\(/, ["sol0", "sol1", "sol2", "sol3"]],
     [/GL3\.monster\(/, ["mon0", "mon1", "mon2", "mon3"]],
@@ -13,7 +15,7 @@
     [/GL3\.tower\(/, ["t_fac", "t_shp"]],
     [/GL3\.floor\(/, ["t_asp", "t_pav", "t_rod", "t_prk"]]
   ];
-  var pack = null, pend = null, done = false;
+  var pack = null, three = null, pend = null, done = false;
 
   function pick(html) {
     html = String(html || "");
@@ -24,13 +26,18 @@
     }
     return out;
   }
-  function needs(html) { return pick(html).length > 0; }
+  // اللعبة تستعمل THREE الجاهز من المنصة: تستعمل THREE.xxx ولا تحمّل المكتبة بنفسها
+  function usesThree(html) {
+    html = String(html || "");
+    if (!/(^|[^\w$.])THREE\.[A-Z]/.test(html)) return false;
+    return !/(<script[^>]*\bsrc\s*=[^>]*three|\bimport\b[^;\n]*["']three["']|(var|let|const)\s+THREE\b|window\.THREE\s*=)/i.test(html);
+  }
+  function needs(html) { return pick(html).length > 0 || usesThree(html); }
   function ready() { return done; }
   function load() {
-    if (pack) return Promise.resolve(pack);
     if (pend) return pend;
-    var wait = new Promise(function (r) { setTimeout(function () { r(null); }, 8000); });
-    var get = fetch(PACK_URL, { credentials: "omit" })
+    var wait = new Promise(function (r) { setTimeout(function () { r(null); }, 10000); });
+    var getPack = fetch(PACK_URL, { credentials: "omit" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (!j || !j.i) return null;
@@ -43,7 +50,18 @@
         return pack;
       })
       .catch(function () { return null; });
-    pend = Promise.race([get, wait]).then(function (v) { done = true; return v; });
+    var getThree = fetch(THREE_URL, { credentials: "omit" })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (t) {
+        if (!t || t.length < 300000 || t.indexOf("REVISION") < 0 || !window.crypto || !crypto.subtle) return null;
+        return crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)).then(function (b) {
+          var hex = Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+          if (hex === THREE_SHA) three = t;
+          return null;
+        });
+      })
+      .catch(function () { return null; });
+    pend = Promise.race([Promise.all([getPack, getThree]).then(function (a) { return a[0]; }), wait]).then(function (v) { done = true; return v || pack; });
     return pend;
   }
 
@@ -241,15 +259,17 @@
   }
 
   function js(html) {
-    if (!pack) return "";
+    var out = "";
+    if (three && usesThree(html)) out += "<script>" + three.replace(/<\/script/gi, "<\\/script") + "<\/script>";
+    if (!pack) return out;
     var names = pick(html);
-    if (!names.length) return "";
+    if (!names.length) return out;
     var d = {};
     for (var i = 0; i < names.length; i++) if (pack.i[names[i]]) d[names[i]] = pack.i[names[i]];
-    if (!Object.keys(d).length) return "";
+    if (!Object.keys(d).length) return out;
     var j = JSON.stringify(d).replace(/</g, "\\u003c");
-    return "<script>window.__PKD=" + j + ";<\/script><script>(" + engine.toString() + ")()<\/script>";
+    return out + "<script>window.__PKD=" + j + ";<\/script><script>(" + engine.toString() + ")()<\/script>";
   }
 
-  window.CityBridge = { needs: needs, ready: ready, load: load, js: js, engineSource: engine.toString() };
+  window.CityBridge = { needs: needs, ready: ready, load: load, js: js, usesThree: usesThree, engineSource: engine.toString() };
 })();
