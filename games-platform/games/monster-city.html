@@ -468,7 +468,7 @@ function update(dt){gameT+=dt;
  {const k=Math.min(1,dt*20),oy=P.yaw,op=P.pitch;P.yaw+=(P.yt-P.yaw)*k;P.pitch+=(P.pt-P.pitch)*k;P.yr=(P.yaw-oy)/Math.max(dt,1e-3);P.pr=(P.pitch-op)/Math.max(dt,1e-3)}
  if(coreHp<=0){hurtCore(0,{x:0,z:0});return}
  /* حركة اللاعب */
- {const a=Math.abs(joy.x),jt=a>.15?Math.sign(joy.x)*Math.pow((a-.15)/.85,1.6):0;P.yt-=jt*1.5*dt}
+ {const a=Math.abs(joy.x),jt=a>.15?Math.sign(joy.x)*Math.pow((a-.15)/.85,2):0;P.yt-=jt*.8*dt}
  let mx=(KEY.d?1:0)-(KEY.a?1:0),my=-joy.y+(KEY.w?1:0)-(KEY.s?1:0);const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}
  const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw),spd=8.2;
  const tvx=(fx*my+rx*mx)*spd,tvz=(fz*my+rz*mx)*spd;P.vx+=(tvx-P.vx)*Math.min(1,dt*9);P.vz+=(tvz-P.vz)*Math.min(1,dt*9);
@@ -530,7 +530,7 @@ $("rel").addEventListener("pointerdown",e=>{e.preventDefault();aud();reloadStart
 $("gre").addEventListener("pointerdown",e=>{e.preventDefault();aud();throwG()});
 /* النظر: سحب باللمس أو الفأرة مع قفل المؤشر */
 cv.addEventListener("pointerdown",e=>{aud();if(e.pointerType==="touch"){look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;try{cv.setPointerCapture(e.pointerId)}catch(x){}}else{if(state==="play"&&document.pointerLockElement!==cv){try{cv.requestPointerLock()}catch(x){}}if(e.button===0)KEY.fire=true}});
-cv.addEventListener("pointermove",e=>{if(look.id===e.pointerId){P.yt-=(e.clientX-look.x)*.0048;P.pt=Math.max(-1.35,Math.min(1.35,P.pt-(e.clientY-look.y)*.0048));look.x=e.clientX;look.y=e.clientY}});
+cv.addEventListener("pointermove",e=>{if(look.id===e.pointerId){P.yt-=(e.clientX-look.x)*.0032;P.pt=Math.max(-1.35,Math.min(1.35,P.pt-(e.clientY-look.y)*.0032));look.x=e.clientX;look.y=e.clientY}});
 for(const n of["pointerup","pointercancel"])cv.addEventListener(n,e=>{if(look.id===e.pointerId)look.id=null;if(e.pointerType!=="touch"&&e.button===0)KEY.fire=false});
 document.addEventListener("mousemove",e=>{if(document.pointerLockElement===cv&&state==="play"){P.yt-=e.movementX*.0022;P.pt=Math.max(-1.35,Math.min(1.35,P.pt-e.movementY*.0022))}});
 addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(k==="w"||k==="arrowup")KEY.w=1;else if(k==="s"||k==="arrowdown")KEY.s=1;else if(k==="a"||k==="arrowleft")KEY.a=1;else if(k==="d"||k==="arrowright")KEY.d=1;else if(k===" "){KEY.fire=true;e.preventDefault()}else if(k==="r")reloadStart();else if(k==="g")throwG();else if(k==="m"){aud();setMus(!musOn)}else if(k==="p")pause(state==="play")});
