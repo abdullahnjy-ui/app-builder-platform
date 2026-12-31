@@ -182,7 +182,7 @@ function mkIsland(sd){const N=90,g=new THREE.PlaneGeometry(44,44,N,N);g.rotateX(
   if(y>-.2&&y<.7&&sl<.3)beach.push(i);if((y>3.2&&sl>.1)||sl>.38)rock.push(i);
   col[i*3]=c[0]+j;col[i*3+1]=c[1]+j;col[i*3+2]=c[2]+j}
  g.setAttribute("color",new THREE.BufferAttribute(col,3));g.userData.beach=beach;g.userData.rock=rock;return g}
-const ISG=[mkIsland(3),mkIsland(11),mkIsland(29),mkIsland(47)],ISM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0});
+const ISG=[mkIsland(3),mkIsland(11),mkIsland(29),mkIsland(47)],ISM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0});ISM.color.setScalar(.72);
 const SC=[];
 const CL=[];
 function puffTex(sd){const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");let q=sd;const r=()=>{q=(q*16807)%2147483647;return q/2147483647};
@@ -553,9 +553,11 @@ const TBR=mergeG([{g:new THREE.CylinderGeometry(.16,.24,1.5,5),y:.75,c:0x55402b}
 const HSG=mergeG([{g:new THREE.BoxGeometry(4,2.6,5),y:1.3,c:0xe3d9c3},{g:new THREE.ConeGeometry(3.7,1.9,4),y:3.55,c:0x9a4a32}]);
 HSG.rotateY(0);
 const TMT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,side:THREE.DoubleSide});
+/* رياح: تتمايل الأشجار (جذوعها وأوراقها) في مظلل الرؤوس، والتمايل يزداد مع الارتفاع وتختلف مرحلته من شجرة لأخرى */
+const TMW=TMT.clone();TMW.onBeforeCompile=function(sh){sh.uniforms.uT={value:0};TMW.userData.sh=sh;sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uT;").replace("#include <begin_vertex>","#include <begin_vertex>\n{float hh=clamp(transformed.y/4.,0.,1.);hh*=hh;\n#ifdef USE_INSTANCING\nvec3 ip=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]);\n#else\nvec3 ip=vec3(0.);\n#endif\nfloat ph=uT*1.7+ip.x*.11+ip.z*.07;\ntransformed.x+=(sin(ph)*.16+sin(ph*2.3+transformed.y)*.05)*hh;\ntransformed.z+=cos(ph*.8)*.1*hh;\ntransformed.x+=sin(uT*6.+transformed.x*9.+transformed.z*7.+ip.x)*.03*hh;}")};
 function treeAt(m,k,x,y,z,s,rr){const d=new THREE.Object3D();d.position.set(x,y,z);d.rotation.y=rr()*6.28;d.scale.set(s*(.85+rr()*.3),s*(.85+rr()*.35),s*(.85+rr()*.3));d.updateMatrix();m.setMatrixAt(k,d.matrix);const j=.72+rr()*.55;m.setColorAt(k,new THREE.Color(j*(.95+rr()*.1),j,j*(.9+rr()*.15)))}
 function plantTile(t,sd){let q=sd;const rr=()=>{q=(q*16807)%2147483647;return q/2147483647},NC=520,NB=430;
- const tc=new THREE.InstancedMesh(TCN,TMT,NC),tb=new THREE.InstancedMesh(TBR,TMT,NB),hs=new THREE.InstancedMesh(HSG,TMT,30);let nc=0,nb=0,nh=0;
+ const tc=new THREE.InstancedMesh(TCN,TMW,NC),tb=new THREE.InstancedMesh(TBR,TMW,NB),hs=new THREE.InstancedMesh(HSG,TMT,30);let nc=0,nb=0,nh=0;
  for(let a=0;a<12000&&(nc<NC||nb<NB);a++){const x=(rr()-.5)*300,z=(rr()-.5)*396,ax=Math.abs(x);if(ax<26||ax>146)continue;const h=lh(x,z),rel=h-LY,fm=lf(x,z,.035,3),dens=fm<.4?1:fm<.52?.3:.07;if(rr()>dens||rel>11)continue;
   if(Math.hypot(lh(x+3,z)-h,lh(x,z+3)-h)/3>.7)continue;const con=rel>3||rr()<.45,s=.75+rr()*.85;
   if(con){if(nc<NC)treeAt(tc,nc++,x,h-.1,z,s,rr)}else if(nb<NB)treeAt(tb,nb++,x,h-.1,z,s,rr)}
@@ -566,7 +568,7 @@ function landQ(){const f=[.3,.6,1][ql];for(const t of LND){t.tc.count=Math.floor
 /* صخور صغيرة وأشجار على الجزر: الصخور على الشواطئ والمنحدرات، والأشجار على العشب فقط */
 const ROKG=(function(){const g=new THREE.IcosahedronGeometry(1,1),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),h=Math.sin(x*12.9+y*78.2+z*37.7)*43758.5,j=1+((h-Math.floor(h))-.5)*.5;p.setXYZ(i,x*j,y*j*.75,z*j)}g.computeVertexNormals();return mergeG([{g:g,y:.5,c:0x8d877d}])})();
 const ISLT=[];
-(function(){let q=555;const rr=()=>{q=(q*16807)%2147483647;return q/2147483647},NI=70,NR=50;for(const o of SC.filter(s=>s.o.isMesh).map(s=>s.o)){const G0=o.geometry,P=G0.attributes.position,Nm=G0.attributes.normal,c=new THREE.InstancedMesh(TCN,TMT,NI),b=new THREE.InstancedMesh(TBR,TMT,NI),rk=new THREE.InstancedMesh(ROKG,TMT,NR);let nc=0,nb=0,nr=0;const d=new THREE.Object3D();
+(function(){let q=555;const rr=()=>{q=(q*16807)%2147483647;return q/2147483647},NI=70,NR=50;for(const o of SC.filter(s=>s.o.isMesh).map(s=>s.o)){const G0=o.geometry,P=G0.attributes.position,Nm=G0.attributes.normal,c=new THREE.InstancedMesh(TCN,TMW,NI),b=new THREE.InstancedMesh(TBR,TMW,NI),rk=new THREE.InstancedMesh(ROKG,TMT,NR);let nc=0,nb=0,nr=0;const d=new THREE.Object3D();
   const rks=G0.userData.beach.concat(G0.userData.rock);
   for(let a=0;a<NR*3&&nr<NR&&rks.length;a++){const i=rks[(rr()*rks.length)|0],s=.3+rr()*.8;d.position.set(P.getX(i),P.getY(i)-.05,P.getZ(i));d.rotation.set(rr()*.6,rr()*6.28,rr()*.6);d.scale.set(s*(.8+rr()*.7),s*(.6+rr()*.6),s*(.8+rr()*.7));d.updateMatrix();rk.setMatrixAt(nr,d.matrix);const k=.75+rr()*.5;rk.setColorAt(nr,new THREE.Color(k,k*(.97+rr()*.05),k*(.92+rr()*.08)));nr++}
   for(let a=0;a<4000&&(nc<NI||nb<NI);a++){const i=(rr()*P.count)|0,y=P.getY(i);if(y<1.5||y>4.3||Nm.getY(i)<.82)continue;const s=.85+rr()*.9;if(y>2.8||rr()<.4){if(nc<NI)treeAt(c,nc++,P.getX(i),y-.1,P.getZ(i),s,rr)}else if(nb<NI)treeAt(b,nb++,P.getX(i),y-.1,P.getZ(i),s,rr)}
@@ -663,7 +665,7 @@ function update(dt){
 
 function render(dt){
  if(state!=="pause")fxUpdate(dt);FLU.uTime.value=tNow;FLU.uThr.value=.75+(K.f?.25:0);WU.uTime.value=tNow;WU.uOff.value+=(state==='play'?sp0():22)*dt;{const hh=pos.y+6;blob.position.set(pos.x-hh*.52,BY,-hh*.35);blob.scale.setScalar(3.4+hh*.12);blob.material.opacity=Math.max(.08,.5-hh*.035);blob.visible=P.visible}P.userData.fl.scale.set(1,1,.8+Math.random()*.5);if(flashV>0){flashV=Math.max(0,flashV-dt*1.6);$("flash").style.opacity=flashV}
- sunSpr.lookAt(C.position);humUpd();landUpd(dt,state==="play"?sp0():22);bombSight();const gl=Math.max(0,Math.min(1,(1-gk)/.4));
+ sunSpr.lookAt(C.position);humUpd();landUpd(dt,state==="play"?sp0():22);if(TMW.userData.sh)TMW.userData.sh.uniforms.uT.value=tNow;bombSight();const gl=Math.max(0,Math.min(1,(1-gk)/.4));
  for(const s of SC){s.o.position.z+=s.s*(sp0()+2)*dt*(s.s>1?.6:1);if(s.o.position.z>60){s.o.position.z-=540;s.o.position.x=(Math.random()<.5?-1:1)*(s.s>1?Math.random()*130:34+Math.random()*70)}}
  for(let i=0;i<WL.length;i++){const m=WL[i];if(i>=LINES){m.visible=false;continue}m.visible=state==="play";m.position.z+=150*dt;if(m.position.z>14){m.position.z=-80-Math.random()*20;m.position.x=(Math.random()-.5)*34;m.position.y=Math.random()*14-1}}
  shake=Math.max(0,shake-dt*1.4);const sx=(Math.random()-.5)*shake*1.2,sy=(Math.random()-.5)*shake*1.2;
