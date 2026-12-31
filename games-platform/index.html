@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>منصة الألعاب</title>
+<style>
+:root{--bg:#0b1220;--card:#151d30;--line:#2a3550;--accent:#2a6fdb;--txt:#f2f5fb;--mut:#9aa6c0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:"Noto Naskh Arabic","Droid Arabic Naskh",Tahoma,sans-serif;line-height:1.7}
+header{padding:22px 16px 8px;max-width:980px;margin:auto}
+h1{margin:0;font-size:28px}header p{margin:4px 0 0;color:var(--mut)}
+nav{display:flex;gap:8px;flex-wrap:wrap;max-width:980px;margin:12px auto;padding:0 16px}
+nav button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:16px;cursor:pointer}
+nav button.on{background:var(--accent);border-color:#fff}
+main{max-width:980px;margin:auto;padding:8px 16px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card h2{margin:0;font-size:21px}.card p{margin:0;color:var(--mut);font-size:15px}
+.tag{font-size:13px;color:var(--mut)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.row button,.row a{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#1d2742;color:var(--txt);font:inherit;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.row .play{background:var(--accent);border-color:#fff;font-weight:700}
+.msg{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#fff;color:#111;padding:10px 18px;border-radius:12px;font-weight:700;display:none;z-index:9}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:16px;max-width:420px;width:92%}
+dialog label{display:block;margin:8px 0 2px;color:var(--mut)}
+dialog input,dialog textarea,dialog select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f1627;color:var(--txt);font:inherit;font-size:16px}
+dialog .row{justify-content:flex-start}
+</style></head><body>
+<header><h1>🎮 منصة الألعاب</h1><p>ألعاب أصلية بتصميم خاص، مرتبة حسب الموضوع.</p></header>
+<nav id="nav"></nav>
+<main id="list"></main>
+<div class="msg" id="msg"></div>
+<dialog id="dlg"><h2 style="margin:0 0 6px">تعديل اللعبة</h2>
+<label for="eT">الاسم</label><input id="eT" maxlength="60">
+<label for="eD">الوصف</label><textarea id="eD" rows="3" maxlength="300"></textarea>
+<label for="eC">القسم</label><select id="eC"></select>
+<p class="tag">التعديل يُحفظ في هذا المتصفح فقط، ولا يغيّر ملف اللعبة نفسه.</p>
+<div class="row"><button class="play" id="eS">حفظ</button><button id="eX">إلغاء</button></div></dialog>
+<script>
+(function(){
+"use strict";
+var $=function(i){return document.getElementById(i)};
+var DB=null,cur="all",edit=null,KEY="gp_edits_v1";
+function ld(){try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){return{}}}
+function sv(o){try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
+function toast(t){var m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){m.style.display="none"},2200)}
+function abs(f){return new URL(f,location.href).href}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function games(){var ed=ld();return DB.games.map(function(g){var o=ed[g.id]||{};return{id:g.id,file:g.file,engine:g.engine,title:o.title||g.title,desc:o.desc||g.desc,category:o.category||g.category}})}
+function drawNav(){var n=$("nav");n.textContent="";var all=[{id:"all",name:"الكل",icon:"🎮"}].concat(DB.categories);
+ all.forEach(function(c){var b=el("button",c.id===cur?"on":"",c.icon+" "+c.name);b.onclick=function(){cur=c.id;drawNav();drawList()};n.appendChild(b)})}
+function dl(g){
+ fetch(g.file).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(h){
+  var p=g.engine==="three"?fetch("../assets/three.min.js").then(function(r){if(!r.ok)throw 0;return r.text()}):Promise.resolve("");
+  return p.then(function(th){
+   if(th){var tag='<script src="'+"../../"+'assets/three.min.js"><\/script>';if(h.indexOf(tag)<0)throw 0;h=h.split(tag).join("<script>"+th.split("</script").join("<\\/script")+"<\/script>")}
+   var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([h],{type:"text/html"}));a.download=g.id+".html";document.body.appendChild(a);a.click();a.remove();toast("بدأ التنزيل")})
+ }).catch(function(){toast("تعذّر التنزيل")})}
+function cp(g){var u=abs(g.file);
+ function fb(){var t=document.createElement("textarea");t.value=u;document.body.appendChild(t);t.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}t.remove();toast(ok?"تم نسخ الرابط":"تعذّر النسخ")}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(function(){toast("تم نسخ الرابط")},fb);else fb()}
+function openEdit(g){edit=g.id;$("eT").value=g.title;$("eD").value=g.desc;var s=$("eC");s.textContent="";DB.categories.forEach(function(c){var o=el("option","",c.name);o.value=c.id;if(c.id===g.category)o.selected=true;s.appendChild(o)});$("dlg").showModal()}
+function drawList(){var l=$("list");l.textContent="";var cats={};DB.categories.forEach(function(c){cats[c.id]=c});
+ games().filter(function(g){return cur==="all"||g.category===cur}).forEach(function(g){
+  var c=el("div","card");c.appendChild(el("span","tag",(cats[g.category]?cats[g.category].icon+" "+cats[g.category].name:"")));c.appendChild(el("h2","",g.title));c.appendChild(el("p","",g.desc));
+  var r=el("div","row");var a=el("a","play","▶ العب");a.href=g.file;r.appendChild(a);
+  [["⬇ تنزيل",dl],["🔗 نسخ الرابط",cp],["✏️ تعديل",openEdit]].forEach(function(x){var b=el("button","",x[0]);b.onclick=function(){x[1](g)};r.appendChild(b)});
+  c.appendChild(r);l.appendChild(c)});
+ if(!l.children.length)l.appendChild(el("p","tag","لا توجد ألعاب في هذا القسم بعد."))}
+$("eX").onclick=function(){$("dlg").close()};
+$("eS").onclick=function(){var t=$("eT").value.trim();if(!t){toast("اكتب اسم اللعبة");return}var o=ld();o[edit]={title:t,desc:$("eD").value.trim(),category:$("eC").value};sv(o);$("dlg").close();drawList();toast("تم الحفظ")};
+fetch("games.json").then(function(r){return r.json()}).then(function(d){DB=d;drawNav();drawList()}).catch(function(){$("list").textContent="تعذّر تحميل قائمة الألعاب."});
+})();
+</script></body></html>

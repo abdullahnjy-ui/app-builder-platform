@@ -1,0 +1,10 @@
+{
+ "categories": [
+  {"id":"war","name":"الحروب","icon":"⚔️"},
+  {"id":"racing","name":"السباقات","icon":"🏁"},
+  {"id":"adventure","name":"المغامرات","icon":"🧭"}
+ ],
+ "games": [
+  {"id":"air-war","file":"games/air-war.html","category":"war","title":"حرب الطائرات","desc":"قُد مقاتلتك فوق البحر وواجه خمس موجات من الطائرات المعادية، وفي الأخيرة زعيم كبير.","engine":"three"}
+ ]
+}
