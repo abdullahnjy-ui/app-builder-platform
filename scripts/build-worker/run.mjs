@@ -178,7 +178,7 @@ async function runSmoke(html) {
   }
   for (const f of ["smoke.mjs", "smoke-child.mjs"]) fs.copyFileSync(new URL("./" + f, import.meta.url), BOX + "/" + f);
   fs.copyFileSync(new URL("../../mp-bridge.js", import.meta.url), BOX + "/mp-bridge.js");
-  try { fs.copyFileSync(new URL("../../city-bridge.js", import.meta.url), BOX + "/city-bridge.js"); fs.copyFileSync(new URL("../../assets/city-pack.json", import.meta.url), BOX + "/city-pack.json"); } catch (_e) { /* بلا صور المدينة */ }
+  try { fs.copyFileSync(new URL("../../city-bridge.js", import.meta.url), BOX + "/city-bridge.js"); fs.copyFileSync(new URL("../../assets/city-pack.json", import.meta.url), BOX + "/city-pack.json"); fs.copyFileSync(new URL("../../assets/three.min.js", import.meta.url), BOX + "/three.min.js"); } catch (_e) { /* بلا صور المدينة */ }
   fs.mkdirSync("/tmp/smoke-home", { recursive: true, mode: 0o777 });
   fs.chmodSync("/tmp/smoke-home", 0o777);
   cp.execFileSync("chmod", ["-R", "a+rX", BOX]);
