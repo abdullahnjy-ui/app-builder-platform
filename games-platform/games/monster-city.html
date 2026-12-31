@@ -70,7 +70,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <button id="gre" aria-label="قنبلة"><i>💣</i>قنبلة <b id="gn">3</b></button>
 <div id="start" class="pane"><h1>🏙️ مدينة الوحوش</h1>
  <p>غزت الوحوش المدينة وأنت المدافع الأخير عن «قلب المدينة» المضيء في الوسط. اقتل الوحوش قبل أن تحطّمه، واحتمِ خلف المباني، وانتبه للمجنّحات ولزعيم كل خمس موجات.</p>
- <p>العصا يساراً للتحرك، واسحب باليمين للنظر، وزر «إطلاق» للرمي (يساعدك التصويب التلقائي على الهاتف). على الحاسوب: WASD والفأرة، نقرة للإطلاق، R تعبئة، G قنبلة.</p>
+ <p>العصا يساراً: للأمام والخلف تتحرك، ويميناً أو يساراً تدور دورة كاملة. واسحب باليمين للنظر، وزر «إطلاق» للرمي (يساعدك التصويب التلقائي على الهاتف). على الحاسوب: WASD والفأرة، نقرة للإطلاق، R تعبئة، G قنبلة.</p>
  <p id="best"></p>
  <p>جودة الرسوم:</p><div class="qrow" id="qrow"><button class="qb" data-q="auto">تلقائي</button><button class="qb" data-q="0">منخفضة</button><button class="qb" data-q="1">متوسطة</button><button class="qb" data-q="2">عالية</button></div>
  <button class="btn" id="go">ابدأ الدفاع</button></div>
@@ -443,7 +443,8 @@ function update(dt){gameT+=dt;
  {const k=Math.min(1,dt*20),oy=P.yaw,op=P.pitch;P.yaw+=(P.yt-P.yaw)*k;P.pitch+=(P.pt-P.pitch)*k;P.yr=(P.yaw-oy)/Math.max(dt,1e-3);P.pr=(P.pitch-op)/Math.max(dt,1e-3)}
  if(coreHp<=0){hurtCore(0,{x:0,z:0});return}
  /* حركة اللاعب */
- let mx=joy.x+(KEY.d?1:0)-(KEY.a?1:0),my=-joy.y+(KEY.w?1:0)-(KEY.s?1:0);const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}
+ {const jt=Math.abs(joy.x)>.15?joy.x:0;P.yt-=jt*2.9*dt}
+ let mx=(KEY.d?1:0)-(KEY.a?1:0),my=-joy.y+(KEY.w?1:0)-(KEY.s?1:0);const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}
  const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw),spd=8.2;
  const tvx=(fx*my+rx*mx)*spd,tvz=(fz*my+rz*mx)*spd;P.vx+=(tvx-P.vx)*Math.min(1,dt*9);P.vz+=(tvz-P.vz)*Math.min(1,dt*9);
  const o={x:P.x+P.vx*dt,z:P.z+P.vz*dt,hit:0};pushOut(o,.55);const rc=Math.hypot(o.x,o.z);if(rc<CORE_R+.6){o.x*=(CORE_R+.6)/rc;o.z*=(CORE_R+.6)/rc}o.x=Math.max(-96,Math.min(96,o.x));o.z=Math.max(-96,Math.min(96,o.z));P.x=o.x;P.z=o.z;
