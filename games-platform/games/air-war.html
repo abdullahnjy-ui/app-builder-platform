@@ -117,10 +117,24 @@ function boom(x,y,z,n,sz){for(let i=0;i<(n||16);i++){let p=PT.find(o=>!o.on);if(
 /* الصوت */
 let AC=null,mute=false;
 function aud(){if(AC||mute)return;try{const A=window.AudioContext||window.webkitAudioContext;if(A)AC=new A()}catch(e){AC=null}if(AC&&AC.state==="suspended")AC.resume();mkHum()}
-let hum=null;function mkHum(){if(!AC||hum)return;try{const o=AC.createOscillator(),g=AC.createGain();o.type="sawtooth";o.frequency.value=62;g.gain.value=0;const f=AC.createBiquadFilter();f.type="lowpass";f.frequency.value=260;o.connect(f);f.connect(g);g.connect(AC.destination);o.start();hum={o:o,g:g}}catch(e){hum=null}}
-function noise(d,f,v,type){if(!AC||mute)return;const t=AC.currentTime,n=Math.floor(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
- const s=AC.createBufferSource();s.buffer=b;const fl=AC.createBiquadFilter();fl.type=type||"lowpass";fl.frequency.value=f;const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(AC.destination);s.start(t)}
-function sfx(k){if(k==="shot")noise(.07,2600,.12,"bandpass");else if(k==="boom"){noise(.55,500,.5);noise(.3,140,.5)}else if(k==="hit")noise(.25,300,.45)}
+let hum=null,OUT=null;
+function out(){if(!OUT){const c=AC.createDynamicsCompressor(),g=AC.createGain();g.gain.value=.9;c.connect(g);g.connect(AC.destination);OUT=c}return OUT}
+function mkHum(){if(!AC||hum)return;try{const o=out(),sr=AC.sampleRate,n=sr*2,b=AC.createBuffer(1,n,sr),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=l*.96+(Math.random()*2-1)*.04;d[i]=l*7}
+ const src=AC.createBufferSource();src.buffer=b;src.loop=true;const bp=AC.createBiquadFilter();bp.type="bandpass";bp.Q.value=.7;bp.frequency.value=500;const gR=AC.createGain();gR.gain.value=0;src.connect(bp);bp.connect(gR);gR.connect(o);src.start();
+ const o1=AC.createOscillator(),o2=AC.createOscillator(),lp=AC.createBiquadFilter(),gT=AC.createGain();o1.type=o2.type="sawtooth";o1.frequency.value=80;o2.frequency.value=81.5;lp.type="lowpass";lp.frequency.value=420;gT.gain.value=0;o1.connect(lp);o2.connect(lp);lp.connect(gT);gT.connect(o);o1.start();o2.start();
+ const w=AC.createOscillator(),gW=AC.createGain();w.type="sine";w.frequency.value=1100;gW.gain.value=0;w.connect(gW);gW.connect(o);w.start();
+ hum={bp:bp,gR:gR,o1:o1,o2:o2,gT:gT,w:w,gW:gW,th:0}}catch(e){hum=null}}
+function humUpd(){if(!hum)return;const on=!mute&&(state==="play"||state==="menu");let th=0;if(on)th=state==="play"?.45+Math.min(.3,Math.abs(vel.x)*.012)+(K.f?.25:0):.3;
+ hum.th+=(th-hum.th)*.08;const t=hum.th,k=on?1:0;
+ hum.gR.gain.value=k*(.03+t*.16);hum.bp.frequency.value=320+t*950;hum.o1.frequency.value=68+t*70;hum.o2.frequency.value=69.5+t*71;hum.gT.gain.value=k*(.015+t*.05);hum.w.frequency.value=850+t*1500;hum.gW.gain.value=k*(.002+t*.009)}
+function noise(d,f,v,type,f2,dl){if(!AC||mute)return;const t=AC.currentTime+(dl||0),n=Math.floor(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,1.6);
+ const s=AC.createBufferSource();s.buffer=b;const fl=AC.createBiquadFilter();fl.type=type||"lowpass";fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+d);const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(out());s.start(t)}
+function tone(type,f0,f1,d,v,dl){if(!AC||mute)return;const t=AC.currentTime+(dl||0),o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(out());o.start(t);o.stop(t+d+.02)}
+function sfx(k){if(k==="shot"){noise(.05,2400,.16,"bandpass");tone("sine",190,55,.07,.22)}
+ else if(k==="boom"){noise(1,1500,.75,"lowpass",90);tone("sine",110,26,.85,.8);noise(.22,4500,.22,"highpass")}
+ else if(k==="hit"){tone("square",330,90,.18,.22);noise(.2,3200,.3,"bandpass")}
+ else if(k==="pick"){tone("sine",660,990,.12,.25);tone("sine",990,1320,.14,.22,.1)}
+ else if(k==="wave"){tone("triangle",220,330,.3,.25);tone("triangle",330,440,.4,.25,.25)}}
 
 /* الحالة */
 let combo=0,lastKill=-9,gunT=0,flashV=0,best=0,state="menu",W=1,score=0,hp=100,inv=0,spawnQ=0,spawnT=0,between=0,cd=0,shake=0,bigT=0,tNow=0,last=0;
@@ -134,7 +148,7 @@ function kill(e){combo=(tNow-lastKill<2.4)?combo+1:1;lastKill=tNow;score+=e.pts*
  $("cmb").textContent=combo>1?"×"+Math.min(combo,5)+" كومبو":"";
  const r=Math.random();if(e.boss||e.kind==="bomber"||r<.18)dropPU(e.x,e.y,e.z,r<.5||e.boss?"hp":"gun");else if(r<.26)dropPU(e.x,e.y,e.z,"gun")}
 function say(t,ms){$("big").textContent=t;bigT=(ms||1800)/1000}
-function startWave(){if(W>5){end(true);return}$("wv").textContent=W;spawnQ=total[W-1];spawnT=1;say(W===5?"الموجة الأخيرة!":"الموجة "+W,2000)}
+function startWave(){sfx("wave");if(W>5){end(true);return}$("wv").textContent=W;spawnQ=total[W-1];spawnT=1;say(W===5?"الموجة الأخيرة!":"الموجة "+W,2000)}
 function reset(){for(const e of E){S.remove(e.m)}E.length=0;for(const b of EB.concat(PB)){b.on=0;b.m.visible=false}for(const p of PT){p.on=0;p.m.visible=false}
  W=1;score=0;combo=0;gunT=0;for(const q of PU){q.on=0;q.m.visible=false}$("cmb").textContent="";$("gun").textContent="";hp=100;inv=0;pos.x=0;pos.y=4;vel.x=vel.y=0;$("sc").textContent=0;setHp();startWave()}
 function setHp(){const h=$("hp");h.style.width=Math.max(0,hp)+"%";h.style.background=hp<30?"var(--danger)":"var(--ok)"}
@@ -155,7 +169,7 @@ function update(dt){
   if(gunT>0){bullet(bm1,PB,pos.x,pos.y,-3,-22,0,-146,1.6);bullet(bm1,PB,pos.x,pos.y,-3,22,0,-146,1.6)}sfx("shot")}
  for(const q of PU){if(!q.on)continue;q.m.position.z+=sp0()*dt;q.m.rotation.y+=dt*3;q.m.rotation.x+=dt*1.5;
   if(q.m.position.z>12){q.on=0;q.m.visible=false;continue}
-  if(Math.abs(q.m.position.z)<3&&Math.hypot(q.m.position.x-pos.x,q.m.position.y-pos.y)<3){q.on=0;q.m.visible=false;if(q.t==="hp"){hp=Math.min(100,hp+30);setHp();say("+ صحة",900)}else{gunT=12;say("سلاح ثلاثي!",900)}sfx("shot")}}
+  if(Math.abs(q.m.position.z)<3&&Math.hypot(q.m.position.x-pos.x,q.m.position.y-pos.y)<3){q.on=0;q.m.visible=false;if(q.t==="hp"){hp=Math.min(100,hp+30);setHp();say("+ صحة",900)}else{gunT=12;say("سلاح ثلاثي!",900)}sfx("pick")}}
  /* ولادة الأعداء */
  if(spawnQ>0){spawnT-=dt;if(spawnT<=0){spawnEnemy(W===5&&spawnQ===1?"boss":pickKind());spawnQ--;spawnT=W>=4?.55:1.0}}
  else if(E.length===0&&state==="play"){between+=dt;if(between>2.2){between=0;W++;startWave()}}
@@ -187,7 +201,7 @@ function hurt(d){flashV=.6;hp-=d;inv=1;shake=.5;sfx("hit");setHp();if(hp<=0&&sta
 
 function render(dt){
  /* تمرير المشهد */
- seaT.offset.y+=dt*.55;P.userData.fl.scale.set(1,.8+Math.random()*.5,1);if(flashV>0){flashV=Math.max(0,flashV-dt*1.6);$("flash").style.opacity=flashV}if(window.__sun)window.__sun.lookAt(C.position);if(hum){hum.g.gain.value=(state==="play"&&!mute)?.025:0;hum.o.frequency.value=62+(K.f?10:0)+Math.abs(vel.x)*.6}
+ seaT.offset.y+=dt*.55;P.userData.fl.scale.set(1,.8+Math.random()*.5,1);if(flashV>0){flashV=Math.max(0,flashV-dt*1.6);$("flash").style.opacity=flashV}if(window.__sun)window.__sun.lookAt(C.position);humUpd()
  for(const s of SC){s.o.position.z+=s.s*(30+W*3)*dt*(s.s>1?.6:1);if(s.o.position.z>60){s.o.position.z-=540;s.o.position.x=(Math.random()<.5?-1:1)*(s.s>1?Math.random()*130:30+Math.random()*70)}}
  shake=Math.max(0,shake-dt*1.4);const sx=(Math.random()-.5)*shake*1.2,sy=(Math.random()-.5)*shake*1.2;
  C.position.set(pos.x*.9+sx,pos.y*.5+3.4+sy,10.5);C.lookAt(pos.x*.9,pos.y*.5+1.6,-24);
