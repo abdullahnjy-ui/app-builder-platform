@@ -18,11 +18,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #xh.hit:before,#xh.hit:after{background:#ff4a3a;opacity:1}#xh.hs:before,#xh.hs:after{background:#ffd84a;opacity:1}
 #amo{position:fixed;right:14px;top:44px;z-index:8;font-size:20px;font-weight:800;text-shadow:0 2px 6px #000;pointer-events:none}
 #amo small{font-size:13px;color:#ffd9a0;font-weight:700}
-#boss{position:fixed;top:36px;left:20%;right:20%;z-index:8;display:none;text-align:center;font-size:13px;font-weight:800;pointer-events:none}
+#boss{position:fixed;top:108px;left:28%;right:28%;z-index:8;display:none;text-align:center;font-size:13px;font-weight:800;pointer-events:none}
 #boss .bar{height:12px;border:2px solid #fff;border-radius:8px;background:#222;overflow:hidden}#boss i{display:block;height:100%;background:#d9261c;width:100%}
-#snd,#pz,#home{position:fixed;top:44px;z-index:8;width:58px;height:60px;border-radius:12px;border:2px solid #fff;background:var(--surface);color:#fff;font-family:inherit;padding:2px 0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-#snd i,#pz i,#home i{font-style:normal;font-size:21px;line-height:1.2}#snd small,#pz small,#home small{font-size:11px;font-weight:700;line-height:1.2}
-#snd{left:8px}#pz{left:72px}#home{left:136px}
+#snd,#pz,#home,#mus{position:fixed;top:44px;z-index:8;width:58px;height:60px;border-radius:12px;border:2px solid #fff;background:var(--surface);color:#fff;font-family:inherit;padding:2px 0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#snd i,#pz i,#home i,#mus i{font-style:normal;font-size:21px;line-height:1.2}#snd small,#pz small,#home small,#mus small{font-size:11px;font-weight:700;line-height:1.2}
+#snd{left:8px}#pz{left:72px}#home{left:136px}#mus{left:200px}
 #rd{position:fixed;left:8px;top:112px;width:92px;height:92px;border-radius:50%;z-index:6;background:rgba(10,8,16,.55);border:2px solid #fff6;pointer-events:none}
 #ql{position:fixed;left:8px;top:208px;z-index:8;font-size:12px;color:#fdc;text-shadow:0 1px 4px #000;pointer-events:none}
 #big{position:fixed;top:26%;left:0;right:0;text-align:center;font-size:44px;font-weight:800;z-index:7;pointer-events:none;text-shadow:0 2px 12px #000}
@@ -46,8 +46,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .qrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .qb{min-height:44px;min-width:70px;border-radius:10px;border:2px solid #fff6;background:#2a1d33;color:#fff;font:inherit;font-size:15px}
 .qb.on{background:var(--accent);border-color:#fff}
-@media (max-width:400px){#snd,#pz,#home{width:50px}#snd{left:4px}#pz{left:58px}#home{left:112px}}
-@media (max-height:440px){.pane{gap:6px;padding:10px}.pane h1{font-size:24px}.pane p{font-size:13px;line-height:1.5}.btn{min-height:46px;font-size:18px}.qb{min-height:36px}#snd,#pz,#home{top:36px;height:42px}#snd small,#pz small,#home small{display:none}#amo{top:36px}#rd{top:84px;width:74px;height:74px}#ql{top:162px}#big{top:20%;font-size:34px}#sub{top:calc(20% + 44px);font-size:16px}#joy{width:124px;height:124px;bottom:14px}#fire{width:90px;height:90px;bottom:18px}#rel{width:58px;height:58px;right:120px;bottom:22px}#gre{width:62px;height:62px;right:30px;bottom:116px}}
+@media (max-width:400px){#snd,#pz,#home,#mus{width:50px}#snd{left:4px}#pz{left:58px}#home{left:112px}#mus{left:166px}}
+@media (max-height:440px){.pane{gap:6px;padding:10px}.pane h1{font-size:24px}.pane p{font-size:13px;line-height:1.5}.btn{min-height:46px;font-size:18px}.qb{min-height:36px}#snd,#pz,#home,#mus{top:36px;height:42px}#snd small,#pz small,#home small,#mus small{display:none}#amo{top:36px}#boss{top:82px}#rd{top:84px;width:74px;height:74px}#ql{top:162px}#big{top:20%;font-size:34px}#sub{top:calc(20% + 44px);font-size:16px}#joy{width:124px;height:124px;bottom:14px}#fire{width:90px;height:90px;bottom:18px}#rel{width:58px;height:58px;right:120px;bottom:22px}#gre{width:62px;height:62px;right:30px;bottom:116px}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud">
@@ -60,6 +60,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="boss"><span id="bn">الملك</span><div class="bar"><i id="bh"></i></div></div>
 <button id="home" aria-label="الرجوع للخيارات"><i>🏠</i><small>الرئيسية</small></button>
 <button id="pz" aria-label="إيقاف مؤقت"><i id="pzI">⏸</i><small id="pzL">إيقاف</small></button>
+<button id="mus" aria-label="الموسيقى"><i id="musI">🎵</i><small id="musL">الموسيقى</small></button>
 <button id="snd" aria-label="الصوت"><i id="sndI">🔊</i><small>الصوت</small></button>
 <canvas id="rd" width="184" height="184"></canvas>
 <div id="ql"></div><div id="xh"></div><div id="amo"></div><div id="big"></div><div id="sub"></div>
@@ -70,7 +71,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <button id="gre" aria-label="قنبلة"><i>💣</i>قنبلة <b id="gn">3</b></button>
 <div id="start" class="pane"><h1>🏙️ مدينة الوحوش</h1>
  <p>غزت الوحوش المدينة وأنت المدافع الأخير عن «قلب المدينة» المضيء في الوسط. اقتل الوحوش قبل أن تحطّمه، واحتمِ خلف المباني، وانتبه للمجنّحات ولزعيم كل خمس موجات.</p>
- <p>العصا يساراً: للأمام والخلف تتحرك، ويميناً أو يساراً تدور دورة كاملة. واسحب باليمين للنظر، وزر «إطلاق» للرمي (يساعدك التصويب التلقائي على الهاتف). على الحاسوب: WASD والفأرة، نقرة للإطلاق، R تعبئة، G قنبلة.</p>
+ <p>العصا يساراً: للأمام والخلف تتحرك، ويميناً أو يساراً تدور دورة كاملة. واسحب باليمين للنظر، وزر «إطلاق» للرمي (يساعدك التصويب التلقائي على الهاتف). على الحاسوب: WASD والفأرة، نقرة للإطلاق، R تعبئة، G قنبلة، M للموسيقى، Esc للإيقاف.</p>
  <p id="best"></p>
  <p>جودة الرسوم:</p><div class="qrow" id="qrow"><button class="qb" data-q="auto">تلقائي</button><button class="qb" data-q="0">منخفضة</button><button class="qb" data-q="1">متوسطة</button><button class="qb" data-q="2">عالية</button></div>
  <button class="btn" id="go">ابدأ الدفاع</button></div>
@@ -272,7 +273,7 @@ function aud(){if(AC){if(AC.state==="suspended")AC.resume();return}
  NOISE=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);{const d=NOISE.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
  const len=AC.sampleRate*1.8,ib=AC.createBuffer(2,len,AC.sampleRate);for(let c=0;c<2;c++){const d=ib.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6)}
  REV=AC.createConvolver();REV.buffer=ib;const rg=AC.createGain();rg.gain.value=.4;REV.connect(rg);rg.connect(MB);
- try{startAmb()}catch(e){}}
+ try{startAmb()}catch(e){}try{mkMusic()}catch(e){}}
 function dest(x,z,rev){if(!AC)return null;const g=AC.createGain();if(x==null){g.connect(MB)}else{const p=AC.createPanner();p.panningModel="equalpower";p.distanceModel="inverse";p.refDistance=10;p.rolloffFactor=1.25;p.maxDistance=400;if(p.positionX){p.positionX.value=x;p.positionY.value=2;p.positionZ.value=z}else p.setPosition(x,2,z);g.connect(p);p.connect(MB)}
  if(rev&&REV){const s=AC.createGain();s.gain.value=rev;g.connect(s);s.connect(REV)}return g}
 function tone(type,f0,f1,dur,vol,d,att){if(!AC||!d)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+(att||.01));g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(d);o.start(t);o.stop(t+dur+.05)}
@@ -294,6 +295,30 @@ function startAmb(){const w=AC.createBufferSource(),wf=AC.createBiquadFilter(),w
 function ambUp(threat,coreLow){if(!AC||!AMB)return;const t=AC.currentTime;AMB.dg.gain.setTargetAtTime(mute?0:.04+threat*.11,t,.8);AMB.df.frequency.setTargetAtTime(180+threat*420,t,.8);const n=performance.now();
  if(n>AMB.next){AMB.next=n+rr(5000,13000);const a=Math.random()*TAU,r=rr(120,200);sBoom(Math.cos(a)*r,Math.sin(a)*r,1.6)}
  if(coreLow&&n>AMB.alarm){AMB.alarm=n+1300;const d=dest(null,0);tone("square",880,880,.16,.12,d);setTimeout(()=>tone("square",660,660,.16,.12,dest(null,0)),200)}}
+/* ---------- موسيقى أصلية ملحمية (مولَّدة بالكود، تتصاعد مع الخطر) ---------- */
+let musOn=true,MU=null,mNext=0,mSi=0,musT=null;
+try{if(localStorage.getItem("monstercity_mus")==="0")musOn=false}catch(e){}
+const mf=m=>440*Math.pow(2,(m-69)/12);
+const PROG=[{r:38,c:[0,3,7]},{r:34,c:[0,4,7]},{r:41,c:[0,4,7]},{r:36,c:[0,4,7]}];
+const LEAD=[[62,0,0,0,65,0,69,0,67,0,65,0,62,0,0,0],[70,0,0,0,69,0,65,0,62,0,65,0,69,0,0,0],[69,0,0,0,72,0,69,0,65,0,69,0,72,0,0,0],[67,0,70,0,69,0,67,0,64,0,67,0,70,0,74,0]];
+function mkMusic(){if(!AC||MU)return;try{MU=AC.createGain();MU.gain.value=0;MU.connect(MB);mNext=AC.currentTime+.15;musT=setInterval(musTick,60)}catch(e){MU=null}}
+function mV(type,f,t,dur,vol,lp,att){const o=AC.createOscillator(),fl=AC.createBiquadFilter(),g=AC.createGain();o.type=type;o.frequency.value=f;fl.type="lowpass";fl.frequency.value=lp;const a=att||.01;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(fl);fl.connect(g);g.connect(MU);o.start(t);o.stop(t+dur+.05)}
+function mN(t,dur,f,vol,type,q){const s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NOISE;fl.type=type;fl.frequency.value=f;if(q)fl.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(fl);fl.connect(g);g.connect(MU);s.start(t,Math.random()*.5);s.stop(t+dur+.02)}
+function mKick(t){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(40,t+.14);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.26);o.connect(g);g.connect(MU);o.start(t);o.stop(t+.28)}
+function mTom(t,f){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.6,t+.25);g.gain.setValueAtTime(.6,t);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g);g.connect(MU);o.start(t);o.stop(t+.34)}
+function musTick(){if(!AC||!MU)return;MU.gain.value=(mute||!musOn||state==="pause")?0:.5;
+ if(AC.state!=="running"||mute||!musOn||state==="pause"){mNext=AC.currentTime+.12;return}
+ const play=state==="play",menu=state==="menu",over=state==="over";const al=play?alive():0,combat=play&&(al>0||spawnQ.length>0),boss=play&&M.some(m=>m.k==="bo"&&m.st!=="die"),big=al>10;
+ const bpm=(menu||over)?78:combat?(boss?118:104)+Math.min(W,20):90,sd=60/bpm/4;
+ while(mNext<AC.currentTime+.2){const t=mNext,s=mSi%16,bar=Math.floor(mSi/16)%4,pr=PROG[bar],root=pr.r;
+  if(s===0){const dur=sd*16;for(const iv of pr.c){mV("sawtooth",mf(root+12+iv),t,dur,.045,700,.6);mV("sawtooth",mf(root+12+iv)*1.007,t,dur,.035,650,.7)}mV("sine",mf(root),t,dur,.12,260,.2)}
+  if(play&&s%2===0)mV("sawtooth",mf(root),t,sd*1.6,s%4===0?.15:.1,380,.01);
+  const nt=LEAD[bar][s];if(nt)mV("triangle",mf(nt),t,sd*3.2,.09,2400,.03),mV("sine",mf(nt+12),t,sd*3.2,.03,3000,.03);
+  if(combat&&s%2===1)mV("sawtooth",mf(root+24+pr.c[(s>>1)%3]),t,sd*1.2,.035,2200,.005);
+  if(combat){if(s%8===0||(boss&&s%4===0)||(big&&s===10))mKick(t);if(s===4||s===12)mN(t,.2,1600,.3,"bandpass",.8);if(s%2===0)mN(t,.04,7000,.08,"highpass");
+   if(boss){if(s===14||s===15)mTom(t,s===14?140:100);if(s===0||s===8){mV("sawtooth",mf(root+12),t,sd*6,.1,1200,.02);mV("sawtooth",mf(root+19),t,sd*6,.07,1200,.02)}}}
+  mNext+=sd;mSi++}}
+function setMus(v){musOn=v;try{localStorage.setItem("monstercity_mus",v?"1":"0")}catch(e){}$("musI").textContent=v?"🎵":"🔕";$("musL").textContent=v?"الموسيقى":"مكتومة"}
 /* ---------- اللاعب والحالة ---------- */
 const MD={cr:{hp:34,r:.9,spd:8.6,dmg:7,reach:2,score:10,bodyY:.85,bodyR:1.05,headY:.95,headF:1.15,headR:.5,sc:1},
  br:{hp:210,r:1.6,spd:4.3,dmg:20,reach:3.6,score:40,bodyY:2.9,bodyR:1.6,headY:4.15,headF:.55,headR:.65,sc:1},
@@ -508,12 +533,14 @@ cv.addEventListener("pointerdown",e=>{aud();if(e.pointerType==="touch"){look.id=
 cv.addEventListener("pointermove",e=>{if(look.id===e.pointerId){P.yt-=(e.clientX-look.x)*.0048;P.pt=Math.max(-1.35,Math.min(1.35,P.pt-(e.clientY-look.y)*.0048));look.x=e.clientX;look.y=e.clientY}});
 for(const n of["pointerup","pointercancel"])cv.addEventListener(n,e=>{if(look.id===e.pointerId)look.id=null;if(e.pointerType!=="touch"&&e.button===0)KEY.fire=false});
 document.addEventListener("mousemove",e=>{if(document.pointerLockElement===cv&&state==="play"){P.yt-=e.movementX*.0022;P.pt=Math.max(-1.35,Math.min(1.35,P.pt-e.movementY*.0022))}});
-addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(k==="w"||k==="arrowup")KEY.w=1;else if(k==="s"||k==="arrowdown")KEY.s=1;else if(k==="a"||k==="arrowleft")KEY.a=1;else if(k==="d"||k==="arrowright")KEY.d=1;else if(k===" "){KEY.fire=true;e.preventDefault()}else if(k==="r")reloadStart();else if(k==="g")throwG();else if(k==="p")pause(state==="play")});
+addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(k==="w"||k==="arrowup")KEY.w=1;else if(k==="s"||k==="arrowdown")KEY.s=1;else if(k==="a"||k==="arrowleft")KEY.a=1;else if(k==="d"||k==="arrowright")KEY.d=1;else if(k===" "){KEY.fire=true;e.preventDefault()}else if(k==="r")reloadStart();else if(k==="g")throwG();else if(k==="m"){aud();setMus(!musOn)}else if(k==="p")pause(state==="play")});
 addEventListener("keyup",e=>{const k=e.key.toLowerCase();if(k==="w"||k==="arrowup")KEY.w=0;else if(k==="s"||k==="arrowdown")KEY.s=0;else if(k==="a"||k==="arrowleft")KEY.a=0;else if(k==="d"||k==="arrowright")KEY.d=0;else if(k===" ")KEY.fire=false});
 function pause(on){if(on&&state==="play"){state="pause";K.f=0;KEY.fire=false;$("big").textContent="متوقفة";$("sub").textContent="";bigT=1e9;$("pzI").textContent="▶";$("pzL").textContent="متابعة";if(AC)AC.suspend()}
- else if(!on&&state==="pause"){state="play";bigT=0;$("big").textContent="";$("pzI").textContent="⏸";$("pzL").textContent="إيقاف";if(AC&&!mute)AC.resume()}}
+ else if(!on&&state==="pause"){state="play";if(!touch){try{cv.requestPointerLock()}catch(e){}}bigT=0;$("big").textContent="";$("pzI").textContent="⏸";$("pzL").textContent="إيقاف";if(AC&&!mute)AC.resume()}}
 $("pz").onclick=()=>pause(state==="play");
+document.addEventListener("pointerlockchange",()=>{if(!document.pointerLockElement&&state==="play"&&!touch)pause(true)});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){K.f=0;KEY.fire=false;pause(true)}});
+$("mus").onclick=()=>{aud();setMus(!musOn)};
 $("snd").onclick=()=>{mute=!mute;$("sndI").textContent=mute?"🔇":"🔊";if(MB)MB.gain.value=mute?0:.85;if(!mute)aud()};
 function goHome(){if(state==="menu")return;killAll();$("pzI").textContent="⏸";$("pzL").textContent="إيقاف";state="menu";bigT=0;$("big").textContent="";$("sub").textContent="";$("end").classList.add("hide");$("start").classList.remove("hide");$("best").textContent=best?"أفضل نتيجة: "+best:"";try{document.exitPointerLock&&document.exitPointerLock()}catch(e){}}
 $("home").onclick=goHome;
@@ -522,8 +549,8 @@ $("again").onclick=()=>{aud();$("end").classList.add("hide");reset();state="play
 for(const b of document.querySelectorAll(".qb"))b.onclick=()=>setMode(b.dataset.q);
 document.addEventListener("contextmenu",e=>e.preventDefault());
 $("best").textContent=best?"أفضل نتيجة: "+best:"";
-setMode(qMode);resize();requestAnimationFrame(loop);
+setMus(musOn);setMode(qMode);resize();requestAnimationFrame(loop);
 /* خطافات اختبار (غير مستخدمة في اللعب) */
-window.__mc={S:()=>({state,W,score,kills,coreHp,hp:P.hp,mag,reserve,gren,alive:alive(),q:spawnQ.length,ql,n:M.length}),spawn:(k,x,z,y)=>spawn(k,x,z,y),kill:()=>{for(const m of M)if(m.st!=="die")killM(m)},P,M,aim:(x,y,z)=>{const dx=x-P.x,dz=z-P.z;P.yaw=P.yt=Math.atan2(-dx,-dz);P.pitch=P.pt=Math.atan2(y-1.7,Math.hypot(dx,dz))},fire:()=>{fireT=0;relT=0;if(mag<=0)mag=30;fireGun()},gre:throwG,setW:w=>{W=w},stomp:m=>stomp(m),hurt:d=>hurtP(d,0,0),core:d=>{coreHp-=d},cam:()=>({x:C.position.x,y:C.position.y,z:C.position.z}),fires:FIRES.length,boxes:BOXES.length};
+window.__mc={mus:()=>({on:musOn,si:mSi,has:!!MU,ac:AC&&AC.state}),S:()=>({state,W,score,kills,coreHp,hp:P.hp,mag,reserve,gren,alive:alive(),q:spawnQ.length,ql,n:M.length}),spawn:(k,x,z,y)=>spawn(k,x,z,y),kill:()=>{for(const m of M)if(m.st!=="die")killM(m)},P,M,aim:(x,y,z)=>{const dx=x-P.x,dz=z-P.z;P.yaw=P.yt=Math.atan2(-dx,-dz);P.pitch=P.pt=Math.atan2(y-1.7,Math.hypot(dx,dz))},fire:()=>{fireT=0;relT=0;if(mag<=0)mag=30;fireGun()},gre:throwG,setW:w=>{W=w},stomp:m=>stomp(m),hurt:d=>hurtP(d,0,0),core:d=>{coreHp-=d},cam:()=>({x:C.position.x,y:C.position.y,z:C.position.z}),fires:FIRES.length,boxes:BOXES.length};
 })();
 </script></body></html>
