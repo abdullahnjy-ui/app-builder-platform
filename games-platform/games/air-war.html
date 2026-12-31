@@ -100,7 +100,7 @@ try{const v=localStorage.getItem("airwar_q");if(v==="auto"||v==="0"||v==="1"||v=
 const touch=(navigator.maxTouchPoints||0)>0;
 function applyQ(l){ql=Math.max(0,Math.min(2,l));R.setPixelRatio(Math.min(window.devicePixelRatio||1,[1,1.5,2][ql]));
  sun.castShadow=ql>0;if(ql>0){const z=ql===2?2048:1024;if(sun.shadow.mapSize.x!==z){sun.shadow.mapSize.set(z,z);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
- S.environment=(ql>0&&ENV)?ENV:null;WU.uAmp.value=ql>0?1:0;GLASS.opacity=ql>0?.36:.5;for(const k in MC){const m=MC[k];m.metalness=ql>0?m.userData.mb:Math.min(m.userData.mb,.3)}cloudQ();landQ();PTMAX=[40,80,140][ql];LINES=[0,16,30][ql];resize();
+ S.environment=(ql>0&&ENV)?ENV:null;WU.uAmp.value=ql>0?1:0;GLASS.opacity=ql>0?.36:.5;for(const k in MC){const m=MC[k];m.metalness=ql>0?m.userData.mb:Math.min(m.userData.mb,.3)}cloudQ();landQ();islQ();PTMAX=[40,80,140][ql];LINES=[0,16,30][ql];resize();
  $("ql").textContent="الجودة: "+QN[ql]+(qMode==="auto"?" (تلقائي)":"")}
 function setMode(m){qMode=m;try{localStorage.setItem("airwar_q",m)}catch(e){}
  for(const b of document.querySelectorAll(".qb"))b.classList.toggle("on",b.dataset.q===m);
@@ -517,7 +517,7 @@ function mergeG(parts){let pc=0,ic=0;for(const q of parts){const n=q.g.attribute
   const I=g.index;if(I){for(let i=0;i<I.count;i++)ix[io+i]=I.getX(i)+po;io+=I.count}else{for(let i=0;i<n;i++)ix[io+i]=po+i;io+=n}po+=n}
  const r=new THREE.BufferGeometry();r.setAttribute("position",new THREE.BufferAttribute(ps,3));r.setAttribute("normal",new THREE.BufferAttribute(nr,3));r.setAttribute("color",new THREE.BufferAttribute(cl,3));r.setIndex(new THREE.BufferAttribute(ix,1));return r}
 const TCN=mergeG([{g:new THREE.CylinderGeometry(.13,.2,1,5),y:.5,c:0x4a3322},{g:new THREE.ConeGeometry(1.15,2.1,7),y:1.9,c:0x1f4a2a},{g:new THREE.ConeGeometry(.92,1.8,7),y:2.95,c:0x25562f},{g:new THREE.ConeGeometry(.62,1.5,7),y:3.9,c:0x2b6135}]);
-const TBR=mergeG([{g:new THREE.CylinderGeometry(.16,.24,1.5,5),y:.75,c:0x55402b},{g:new THREE.IcosahedronGeometry(1.35,2),x:0,y:2.5,z:0,sn:1,c:0x3f7a2c},{g:new THREE.IcosahedronGeometry(.95,2),x:.8,y:2.1,z:.4,sn:1,c:0x4d8a35},{g:new THREE.IcosahedronGeometry(.9,2),x:-.85,y:2.2,z:.3,sn:1,c:0x468231},{g:new THREE.IcosahedronGeometry(.85,2),x:-.3,y:3.1,z:-.35,sn:1,c:0x5a9640}]);
+const TBR=mergeG([{g:new THREE.CylinderGeometry(.16,.24,1.5,5),y:.75,c:0x55402b},{g:new THREE.IcosahedronGeometry(1.35,1),x:0,y:2.5,z:0,sn:1,c:0x3f7a2c},{g:new THREE.IcosahedronGeometry(.95,1),x:.8,y:2.1,z:.4,sn:1,c:0x4d8a35},{g:new THREE.IcosahedronGeometry(.9,1),x:-.85,y:2.2,z:.3,sn:1,c:0x468231},{g:new THREE.IcosahedronGeometry(.85,1),x:-.3,y:3.1,z:-.35,sn:1,c:0x5a9640}]);
 const HSG=mergeG([{g:new THREE.BoxGeometry(4,2.6,5),y:1.3,c:0xe3d9c3},{g:new THREE.ConeGeometry(3.7,1.9,4),y:3.55,c:0x9a4a32}]);
 HSG.rotateY(0);
 const TMT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0});
@@ -531,10 +531,13 @@ function plantTile(t,sd){let q=sd;const rr=()=>{q=(q*16807)%2147483647;return q/
  hs.count=nh;t.tc=tc;t.tb=tb;t.nc=nc;t.nb=nb;for(const m of[tc,tb,hs]){m.frustumCulled=false;t.g.add(m)}}
 for(let i=0;i<3;i++){const g=new THREE.Group(),m=new THREE.Mesh(LANDG,LANDM),sb=new THREE.Mesh(SHG,LANDM),sf=new THREE.Mesh(SHG,LANDM);sb.position.z=211;sf.position.z=-211;sf.rotation.y=Math.PI;g.add(m);g.add(sb);g.add(sf);g.visible=false;S.add(g);const t={g:g,sb:sb,sf:sf};plantTile(t,101+i*977);LND.push(t)}
 function landQ(){const f=[.3,.6,1][ql];for(const t of LND){t.tc.count=Math.floor(t.nc*f);t.tb.count=Math.floor(t.nb*f)}}
-/* أشجار على الجزر في المراحل الجوية */
-(function(){let q=555;const rr=()=>{q=(q*16807)%2147483647;return q/2147483647};for(const o of SC.filter(s=>s.o.isMesh).map(s=>s.o)){const P=o.geometry.attributes.position,c=new THREE.InstancedMesh(TCN,TMT,18),b=new THREE.InstancedMesh(TBR,TMT,18);let nc=0,nb=0;
-  for(let a=0;a<900&&(nc<18||nb<18);a++){const i=(rr()*P.count)|0,y=P.getY(i);if(y<.9||y>4.2)continue;const s=.5+rr()*.6;if(rr()<.5){if(nc<18)treeAt(c,nc++,P.getX(i),y-.1,P.getZ(i),s,rr)}else if(nb<18)treeAt(b,nb++,P.getX(i),y-.1,P.getZ(i),s,rr)}
-  c.count=nc;b.count=nb;c.frustumCulled=b.frustumCulled=false;o.add(c);o.add(b)}})();
+/* أشجار على الجزر في المراحل الجوية: كثيفة وكبيرة بما يكفي لتُرى من بعيد، وعددها يتبع الجودة */
+const ISLT=[];
+(function(){let q=555;const rr=()=>{q=(q*16807)%2147483647;return q/2147483647},NI=70;for(const o of SC.filter(s=>s.o.isMesh).map(s=>s.o)){const P=o.geometry.attributes.position,c=new THREE.InstancedMesh(TCN,TMT,NI),b=new THREE.InstancedMesh(TBR,TMT,NI);let nc=0,nb=0;
+  for(let a=0;a<4000&&(nc<NI||nb<NI);a++){const i=(rr()*P.count)|0,y=P.getY(i);if(y<.7||y>5.5)continue;const s=.85+rr()*.9;if(y>2.8||rr()<.4){if(nc<NI)treeAt(c,nc++,P.getX(i),y-.1,P.getZ(i),s,rr)}else if(nb<NI)treeAt(b,nb++,P.getX(i),y-.1,P.getZ(i),s,rr)}
+  c.frustumCulled=b.frustumCulled=false;c.userData.n=nc;b.userData.n=nb;ISLT.push(c,b);o.add(c);o.add(b)}})();
+function islQ(){const f=[.35,.65,1][ql];for(const m of ISLT)m.count=Math.floor(m.userData.n*f)}
+islQ();
 const ISLM=SC.filter(s=>s.o.isMesh).map(s=>s.o);function showIsl(v){for(const o of ISLM)o.visible=v}
 function hideLand(){landOn=false;for(const t of LND)t.g.visible=false;showIsl(true);BY=-5.9}
 function setLand(on){if(on===landOn)return;landOn=on;
