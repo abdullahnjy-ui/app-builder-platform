@@ -28,6 +28,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .qrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .qb{min-height:44px;min-width:70px;border-radius:10px;border:2px solid #fff6;background:#1d2742;color:#fff;font:inherit;font-size:15px}
 .qb.on{background:var(--accent);border-color:#fff}
+#eng,#home{position:fixed;top:46px;z-index:8;width:44px;height:44px;border-radius:12px;border:2px solid #fff;background:var(--surface);color:#fff;font-size:18px}
+#eng{left:114px}#home{left:166px}
 #snd{position:fixed;top:46px;left:10px;z-index:8;width:44px;height:44px;border-radius:12px;border:2px solid #fff;background:var(--surface);color:#fff;font-size:20px}
 </style></head><body>
 <canvas id="c"></canvas>
@@ -37,6 +39,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
  <div class="bar" aria-label="الصحة"><i id="hp"></i></div>
  <span>⭐ <b id="sc">0</b></span>
 </div>
+<button id="eng" aria-label="كتم صوت المحرك" title="كتم صوت المحرك">✈️</button><button id="home" aria-label="الرجوع للخيارات" title="الرجوع للخيارات">🏠</button>
 <button id="snd" aria-label="الصوت" title="الصوت">🔊</button>
 <div id="flash"></div><button id="pz" aria-label="إيقاف مؤقت">⏸</button><div id="cmb"></div><div id="gun"></div>
 <div id="ql"></div>
@@ -170,7 +173,7 @@ function debris(x,y,z,n,col){for(let i=0;i<n;i++){let d=DB.find(o=>!o.on);if(!d)
  d.on=1;d.m.visible=true;d.m.position.set(x,y,z);d.vx=(Math.random()-.5)*14;d.vy=Math.random()*9;d.vz=Math.random()*10+4;d.rx=(Math.random()-.5)*9;d.rz=(Math.random()-.5)*9;d.m.scale.setScalar(.6+Math.random()*1.2)}}
 
 /* 9) صوت تفاعلي وبيئي (محرك + رياح + مكاني بالموضع والمسافة) */
-let AC=null,mute=false,OUT=null,hum=null,PAN=0,VOL=1;
+let AC=null,mute=false,engMute=false,OUT=null,hum=null,PAN=0,VOL=1;
 function aud(){if(AC||mute)return;try{const A=window.AudioContext||window.webkitAudioContext;if(A)AC=new A()}catch(e){AC=null}if(AC&&AC.state==="suspended")AC.resume();mkHum()}
 function out(){if(!OUT){const c=AC.createDynamicsCompressor(),g=AC.createGain();g.gain.value=.9;c.connect(g);g.connect(AC.destination);OUT=c}return OUT}
 function dest(){const o=out();if(!AC.createStereoPanner){PAN=0;VOL=1;return o}const p=AC.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,PAN));const g=AC.createGain();g.gain.value=VOL;p.connect(g);g.connect(o);PAN=0;VOL=1;return p}
@@ -180,7 +183,7 @@ function mkHum(){if(!AC||hum)return;try{const o=out(),sr=AC.sampleRate,n=sr*2,b=
  const w=AC.createOscillator(),gW=AC.createGain();w.type="sine";w.frequency.value=1100;gW.gain.value=0;w.connect(gW);gW.connect(o);w.start();
  const n2=AC.createBuffer(1,n,sr),d2=n2.getChannelData(0);for(let i=0;i<n;i++)d2[i]=Math.random()*2-1;const s2=AC.createBufferSource();s2.buffer=n2;s2.loop=true;const hp=AC.createBiquadFilter();hp.type="highpass";hp.frequency.value=1400;const gWd=AC.createGain();gWd.gain.value=0;s2.connect(hp);hp.connect(gWd);gWd.connect(o);s2.start();
  hum={bp:bp,gR:gR,o1:o1,o2:o2,gT:gT,w:w,gW:gW,gWd:gWd,th:0}}catch(e){hum=null}}
-function humUpd(){if(!hum)return;const on=!mute&&(state==="play"||state==="menu");let th=0;if(on)th=state==="play"?.45+Math.min(.3,Math.abs(vel.x)*.012)+(K.f?.25:0):.3;
+function humUpd(){if(!hum)return;const on=!mute&&!engMute&&(state==="play"||state==="menu");let th=0;if(on)th=state==="play"?.45+Math.min(.3,Math.abs(vel.x)*.012)+(K.f?.25:0):.3;
  hum.th+=(th-hum.th)*.08;const t=hum.th,k=on?1:0;
  hum.gR.gain.value=k*(.03+t*.16);hum.bp.frequency.value=320+t*950;hum.o1.frequency.value=68+t*70;hum.o2.frequency.value=69.5+t*71;hum.gT.gain.value=k*(.015+t*.05);hum.w.frequency.value=850+t*1500;hum.gW.gain.value=k*(.002+t*.009);
  hum.gWd.gain.value=k*(.004+(pos.y/9)*.012+Math.abs(vel.y)*.0015+Math.abs(vel.x)*.0008)}
@@ -213,8 +216,9 @@ function kill(e){combo=(tNow-lastKill<2.4)?combo+1:1;lastKill=tNow;score+=e.pts*
  const r=Math.random();if(e.boss||e.kind==="bomber"||r<.18)dropPU(e.x,e.y,e.z,r<.5||e.boss?"hp":"gun");else if(r<.26)dropPU(e.x,e.y,e.z,"gun")}
 function say(t,ms){$("big").textContent=t;bigT=(ms||1800)/1000}
 function startWave(){sfx("wave");if(W>5){end(true);return}$("wv").textContent=W;spawnQ=total[W-1];spawnT=1;say(W===5?"الموجة الأخيرة!":"الموجة "+W,2000)}
-function reset(){for(const e of E){S.remove(e.m)}E.length=0;for(const b of EB.concat(PB)){b.on=0;b.m.visible=false}for(const p of PT){p.on=0;p.m.visible=false}for(const d of DB){d.on=0;d.m.visible=false}
- W=1;score=0;combo=0;gunT=0;for(const q of PU){q.on=0;q.m.visible=false}$("cmb").textContent="";$("gun").textContent="";hp=100;inv=0;pos.x=0;pos.y=4;vel.x=vel.y=0;$("sc").textContent=0;setHp();startWave()}
+function clearAll(){spawnQ=0;between=0;for(const e of E){S.remove(e.m)}E.length=0;for(const b of EB.concat(PB)){b.on=0;b.m.visible=false}for(const p of PT){p.on=0;p.m.visible=false}for(const d of DB){d.on=0;d.m.visible=false}
+ W=1;score=0;combo=0;gunT=0;for(const q of PU){q.on=0;q.m.visible=false}$("cmb").textContent="";$("gun").textContent="";hp=100;inv=0;pos.x=0;pos.y=4;vel.x=vel.y=0;$("sc").textContent=0;setHp()}
+function reset(){clearAll();startWave()}
 function setHp(){const h=$("hp");h.style.width=Math.max(0,hp)+"%";h.style.background=hp<30?"var(--danger)":"var(--ok)"}
 function end(win){state="over";if(score>best){best=score;try{localStorage.setItem("airwar_best",String(best))}catch(e){}}$("et").textContent=win?"انتصرت! 🏆":"سقطت طائرتك";$("es").textContent="النقاط: "+score+" — أفضل نتيجة: "+best+(win?"":" — وصلت إلى الموجة "+W);$("end").classList.remove("hide")}
 function sp0(){return 28+W*3}
@@ -307,6 +311,9 @@ function pause(on){if(on&&state==="play"){state="pause";K.f=0;$("big").textConte
 $("pz").onclick=function(){pause(state==="play")};
 addEventListener("keydown",e=>{if(e.code==="KeyP")pause(state==="play")});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){K.f=0;pause(true)}});
+$("eng").onclick=()=>{engMute=!engMute;$("eng").textContent=engMute?"🚫":"✈️";$("eng").title=engMute?"تشغيل صوت المحرك":"كتم صوت المحرك"};
+function goHome(){if(state==="menu")return;clearAll();state="menu";P.visible=true;bigT=0;$("big").textContent="";$("pz").textContent="⏸";$("end").classList.add("hide");$("start").classList.remove("hide");$("best").textContent=best?"أفضل نتيجة: "+best:"";$("wv").textContent=1}
+$("home").onclick=goHome;
 $("snd").onclick=()=>{mute=!mute;$("snd").textContent=mute?"🔇":"🔊";if(!mute)aud()};
 for(const b of document.querySelectorAll(".qb"))b.onclick=()=>setMode(b.dataset.q);
 $("best").textContent=best?"أفضل نتيجة: "+best:"";
