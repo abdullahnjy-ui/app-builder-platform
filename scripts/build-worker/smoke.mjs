@@ -61,8 +61,11 @@ export async function smoke(html, log = () => {}) {
           ? Promise.resolve({ ok: !!tt, text: () => Promise.resolve(tt) })
           : Promise.resolve({ ok: true, json: () => Promise.resolve(j) });
         await window.CityBridge.load();
-        return window.CityBridge.js(h);
+        return { js: window.CityBridge.js(h), th: !!window.CityBridge.usesThree(h) };
       }, [packTxt, html, threeTxt]);
+      // صفحة الفحص ليست سياقاً آمناً فلا يتوفر crypto.subtle للتحقق من البصمة؛ الملف هنا من المستودع نفسه فيُحقن مباشرة
+      const thTag = city.th && threeTxt && city.js.indexOf("REVISION") < 0 ? "<script>" + threeTxt.replace(/<\/script/gi, "<\\/script") + "<\/script>" : "";
+      city = thTag + city.js;
     } catch (_e) { /* بلا صور: يعمل المسار الاحتياطي */ }
     const injected = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + bridge + city) : bridge + city + html;
     await page.evaluate((h) => { document.getElementById("f").srcdoc = h; }, injected);

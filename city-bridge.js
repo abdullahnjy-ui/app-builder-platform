@@ -2,7 +2,9 @@
    الصور ملف ثابت من المنصة نفسها (assets/city-pack.json) وتُدرج في الصفحة كـ data: فتبقى اللعبة ملفاً واحداً بلا أي طلب شبكة.
    لا مفاتيح هنا ولا اتصال من داخل اللعبة. إن غابت الصور تعمل اللعبة بالأشكال الهندسية الاحتياطية. */
 (function () {
-  var PACK_URL = "assets/city-pack.json", THREE_URL = "assets/three.min.js";
+  var PACK_URL = "assets/city-pack.json", THREE_URL = "assets/three.min.js",
+      // بصمة SHA-256 للنسخة المثبّتة r169: أي ملف مختلف يُرفض ولا يُحقن (حدّثها مع الملف معاً)
+      THREE_SHA = "33b2d2d2c7310f8dae7947d230de46652e4a27cb29ef1f2936dfd9998c6c15a7";
   var RULES = [
     [/GL3\.soldier\(/, ["sol0", "sol1", "sol2", "sol3"]],
     [/GL3\.monster\(/, ["mon0", "mon1", "mon2", "mon3"]],
@@ -50,7 +52,14 @@
       .catch(function () { return null; });
     var getThree = fetch(THREE_URL, { credentials: "omit" })
       .then(function (r) { return r.ok ? r.text() : null; })
-      .then(function (t) { if (t && t.length > 300000 && t.indexOf("REVISION") > 0) three = t; return null; })
+      .then(function (t) {
+        if (!t || t.length < 300000 || t.indexOf("REVISION") < 0 || !window.crypto || !crypto.subtle) return null;
+        return crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)).then(function (b) {
+          var hex = Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+          if (hex === THREE_SHA) three = t;
+          return null;
+        });
+      })
       .catch(function () { return null; });
     pend = Promise.race([Promise.all([getPack, getThree]).then(function (a) { return a[0]; }), wait]).then(function (v) { done = true; return v || pack; });
     return pend;
