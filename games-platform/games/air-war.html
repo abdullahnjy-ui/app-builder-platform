@@ -88,7 +88,7 @@ try{const v=localStorage.getItem("airwar_q");if(v==="auto"||v==="0"||v==="1"||v=
 const touch=(navigator.maxTouchPoints||0)>0;
 function applyQ(l){ql=Math.max(0,Math.min(2,l));R.setPixelRatio(Math.min(window.devicePixelRatio||1,[1,1.5,2][ql]));
  sun.castShadow=ql>0;if(ql>0){const z=ql===2?2048:1024;if(sun.shadow.mapSize.x!==z){sun.shadow.mapSize.set(z,z);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
- S.environment=(ql>0&&ENV)?ENV:null;WU.uAmp.value=ql>0?1:0;for(const k in MC){const m=MC[k];m.metalness=ql>0?m.userData.mb:Math.min(m.userData.mb,.3)}cloudQ();PTMAX=[40,80,140][ql];LINES=[0,16,30][ql];resize();
+ S.environment=(ql>0&&ENV)?ENV:null;WU.uAmp.value=ql>0?1:0;GLASS.opacity=ql>0?.36:.5;for(const k in MC){const m=MC[k];m.metalness=ql>0?m.userData.mb:Math.min(m.userData.mb,.3)}cloudQ();PTMAX=[40,80,140][ql];LINES=[0,16,30][ql];resize();
  $("ql").textContent="الجودة: "+QN[ql]+(qMode==="auto"?" (تلقائي)":"")}
 function setMode(m){qMode=m;try{localStorage.setItem("airwar_q",m)}catch(e){}
  for(const b of document.querySelectorAll(".qb"))b.classList.toggle("on",b.dataset.q===m);
@@ -172,6 +172,9 @@ for(let i=0;i<14;i++){const g=cloud();g.position.set((Math.random()-.5)*260,18+M
 /* 7) خطوط سرعة جوية */
 const WL=[];{const gm=new THREE.BoxGeometry(.05,.05,7),mm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.28,fog:false});for(let i=0;i<30;i++){const m=new THREE.Mesh(gm,mm);m.position.set((Math.random()-.5)*34,Math.random()*14-1,-Math.random()*90);m.visible=false;S.add(m);WL.push(m)}}
 
+/* زجاج قمرة شبه واقعي: شفاف مع انعكاس البيئة وطلاء شفاف وطيار بخوذة داخلها */
+const GLASS=new THREE.MeshPhysicalMaterial({color:0xcfe8ff,roughness:.02,metalness:.15,transparent:true,opacity:.36,clearcoat:1,clearcoatRoughness:0,envMapIntensity:3,depthWrite:false,specularIntensity:1});
+const CKM={seat:new THREE.MeshStandardMaterial({color:0x1b1d22,roughness:.8}),suit:new THREE.MeshStandardMaterial({color:0x3a4a2f,roughness:.9}),helm:new THREE.MeshStandardMaterial({color:0xe8e8ea,roughness:.35,metalness:.2}),visor:new THREE.MeshStandardMaterial({color:0x151a22,roughness:.1,metalness:.8}),frame:new THREE.MeshStandardMaterial({color:0x2a2e36,roughness:.45,metalness:.8})};
 /* الطائرات: الأنف نحو -Z، مع أسطح تحكم متحركة (4) */
 function makePlane(col,acc){
  const g=new THREE.Group(),M=Mat;
@@ -184,9 +187,15 @@ function makePlane(col,acc){
  for(const sx of[-.62,.62]){const n=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,1.2),M(0x20242c,.7,.2));n.position.set(sx,-.1,-.5);g.add(n)}
  const el=[];for(const sx of[-1,1]){const pv=new THREE.Group();pv.position.set(sx*.95,.2,2.25);const a=new THREE.Mesh(new THREE.BoxGeometry(1.2,.08,.45),M(acc));a.position.z=.2;pv.add(a);g.add(pv);el.push(pv)}
  const tp=new THREE.Mesh(new THREE.BoxGeometry(2.4,.1,.8),M(col));tp.position.set(0,.2,1.8);g.add(tp);
- const can=new THREE.Mesh(new THREE.SphereGeometry(.5,14,10),new THREE.MeshPhysicalMaterial({color:0x88c8ff,roughness:.05,metalness:.7,clearcoat:1}));can.scale.set(1,.7,1.7);can.position.set(0,.45,-.6);g.add(can);
+ const cp=new THREE.Group();cp.position.set(0,.45,-.6);g.add(cp);
+ const seat=new THREE.Mesh(new THREE.BoxGeometry(.34,.3,.5),CKM.seat);seat.position.set(0,-.12,.25);cp.add(seat);
+ const body2=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,.3),CKM.suit);body2.position.set(0,.05,.1);cp.add(body2);
+ const helm=new THREE.Mesh(new THREE.SphereGeometry(.15,12,10),CKM.helm);helm.position.set(0,.27,.0);cp.add(helm);
+ const vis=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8,0,6.3,0,1.4),CKM.visor);vis.position.set(0,.27,-.06);vis.scale.set(1,.7,1);cp.add(vis);
+ for(const zz of[-.55,.0,.55]){const fr=new THREE.Mesh(new THREE.TorusGeometry(.5,.022,6,20,Math.PI),CKM.frame);fr.rotation.y=Math.PI/2;fr.position.set(0,0,zz*.6);fr.scale.set(1,.7,1-Math.abs(zz)*.45);cp.add(fr)}
+ const can=new THREE.Mesh(new THREE.SphereGeometry(.5,24,16),GLASS);can.scale.set(1,.7,1.7);cp.add(can);
  const fl=new THREE.Mesh(new THREE.ConeGeometry(.3,2.2,10),new THREE.MeshBasicMaterial({color:0xff9a2e,transparent:true,opacity:.85,fog:false}));fl.rotation.x=Math.PI/2;fl.position.set(0,0,3.4);g.add(fl);
- g.traverse(o=>{if(o.isMesh&&o!==fl)o.castShadow=true});
+ g.traverse(o=>{if(o.isMesh&&o!==fl)o.castShadow=true});can.castShadow=false;
  g.userData={fl:fl,ail:ail,el:el,rz:0,rx:0};return g}
 function animPlane(g,roll,pitch,dt){const u=g.userData,k=Math.min(1,dt*9);u.ail[0].rotation.x=u.ail[0].rotation.x+((roll*.6)-u.ail[0].rotation.x)*k;u.ail[1].rotation.x=u.ail[1].rotation.x+((-roll*.6)-u.ail[1].rotation.x)*k;
  for(const e of u.el)e.rotation.x=e.rotation.x+((pitch*.5)-e.rotation.x)*k}
