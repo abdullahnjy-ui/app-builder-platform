@@ -21,16 +21,17 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .btn{min-height:58px;min-width:240px;border-radius:14px;border:2px solid #fff;background:var(--accent);color:#fff;font-size:21px;font-weight:700;font-family:inherit}
 .hide{display:none!important}
 #flash{position:fixed;inset:0;background:radial-gradient(transparent 40%,rgba(229,57,46,.85));opacity:0;pointer-events:none;z-index:4}
-#pz{position:fixed;top:46px;left:62px;z-index:8;width:44px;height:44px;border-radius:12px;border:2px solid #fff;background:var(--surface);color:#fff;font-size:18px}
+
 #cmb{position:fixed;top:48px;right:12px;z-index:8;font-size:22px;font-weight:800;color:#ffd84a;text-shadow:0 2px 6px #000;pointer-events:none}
 #gun{position:fixed;top:78px;right:12px;z-index:8;font-size:15px;font-weight:700;color:#7fe7ff;text-shadow:0 2px 6px #000;pointer-events:none}
-#ql{position:fixed;top:96px;left:10px;z-index:8;font-size:12px;color:#cfe;text-shadow:0 1px 4px #000;pointer-events:none}
+#ql{position:fixed;top:110px;left:10px;z-index:8;font-size:12px;color:#cfe;text-shadow:0 1px 4px #000;pointer-events:none}
 .qrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .qb{min-height:44px;min-width:70px;border-radius:10px;border:2px solid #fff6;background:#1d2742;color:#fff;font:inherit;font-size:15px}
 .qb.on{background:var(--accent);border-color:#fff}
-#eng,#home{position:fixed;top:46px;z-index:8;width:44px;height:44px;border-radius:12px;border:2px solid #fff;background:var(--surface);color:#fff;font-size:18px}
-#eng{left:114px}#home{left:166px}
-#snd{position:fixed;top:46px;left:10px;z-index:8;width:44px;height:44px;border-radius:12px;border:2px solid #fff;background:var(--surface);color:#fff;font-size:20px}
+#snd,#pz,#eng,#home{position:fixed;top:44px;z-index:8;width:58px;height:60px;border-radius:12px;border:2px solid #fff;background:var(--surface);color:#fff;font-family:inherit;padding:2px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+#snd i,#pz i,#eng i,#home i{font-style:normal;font-size:21px;line-height:1.2}
+#snd small,#pz small,#eng small,#home small{font-size:11px;font-weight:700;line-height:1.2}
+#snd{left:8px}#pz{left:72px}#eng{left:136px}#home{left:200px}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud">
@@ -39,9 +40,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
  <div class="bar" aria-label="الصحة"><i id="hp"></i></div>
  <span>⭐ <b id="sc">0</b></span>
 </div>
-<button id="eng" aria-label="كتم صوت المحرك" title="كتم صوت المحرك">✈️</button><button id="home" aria-label="الرجوع للخيارات" title="الرجوع للخيارات">🏠</button>
-<button id="snd" aria-label="الصوت" title="الصوت">🔊</button>
-<div id="flash"></div><button id="pz" aria-label="إيقاف مؤقت">⏸</button><div id="cmb"></div><div id="gun"></div>
+<button id="eng" aria-label="كتم صوت المحرك" title="كتم صوت المحرك"><i id="engI">✈️</i><small id="engL">المحرك</small></button><button id="home" aria-label="الرجوع للخيارات" title="الرجوع للخيارات"><i>🏠</i><small>الرئيسية</small></button>
+<button id="snd" aria-label="الصوت" title="الصوت"><i id="sndI">🔊</i><small>الصوت</small></button>
+<div id="flash"></div><button id="pz" aria-label="إيقاف مؤقت"><i id="pzI">⏸</i><small id="pzL">إيقاف</small></button><div id="cmb"></div><div id="gun"></div>
 <div id="ql"></div>
 <div id="big"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -307,14 +308,14 @@ const km={ArrowLeft:"l",KeyA:"l",ArrowRight:"r",KeyD:"r",ArrowUp:"u",KeyW:"u",Ar
 addEventListener("keydown",e=>{if(km[e.code]){K[km[e.code]]=1;e.preventDefault();aud()}});
 addEventListener("keyup",e=>{if(km[e.code])K[km[e.code]]=0});
 addEventListener("blur",()=>{K.l=K.r=K.u=K.d=K.f=0;joy.x=joy.y=0});
-function pause(on){if(on&&state==="play"){state="pause";K.f=0;$("big").textContent="متوقفة";bigT=1e9;$("pz").textContent="▶"}else if(!on&&state==="pause"){state="play";bigT=0;$("big").textContent="";$("pz").textContent="⏸"}}
+function pause(on){if(on&&state==="play"){state="pause";K.f=0;$("big").textContent="متوقفة";bigT=1e9;$("pzI").textContent="▶";$("pzL").textContent="متابعة"}else if(!on&&state==="pause"){state="play";bigT=0;$("big").textContent="";$("pzI").textContent="⏸";$("pzL").textContent="إيقاف"}}
 $("pz").onclick=function(){pause(state==="play")};
 addEventListener("keydown",e=>{if(e.code==="KeyP")pause(state==="play")});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){K.f=0;pause(true)}});
-$("eng").onclick=()=>{engMute=!engMute;$("eng").textContent=engMute?"🚫":"✈️";$("eng").title=engMute?"تشغيل صوت المحرك":"كتم صوت المحرك"};
-function goHome(){if(state==="menu")return;clearAll();state="menu";P.visible=true;bigT=0;$("big").textContent="";$("pz").textContent="⏸";$("end").classList.add("hide");$("start").classList.remove("hide");$("best").textContent=best?"أفضل نتيجة: "+best:"";$("wv").textContent=1}
+$("eng").onclick=()=>{engMute=!engMute;$("engI").textContent=engMute?"🚫":"✈️";$("engL").textContent=engMute?"مكتوم":"المحرك";$("eng").title=engMute?"تشغيل صوت المحرك":"كتم صوت المحرك"};
+function goHome(){if(state==="menu")return;clearAll();state="menu";P.visible=true;bigT=0;$("big").textContent="";$("pzI").textContent="⏸";$("pzL").textContent="إيقاف";$("end").classList.add("hide");$("start").classList.remove("hide");$("best").textContent=best?"أفضل نتيجة: "+best:"";$("wv").textContent=1}
 $("home").onclick=goHome;
-$("snd").onclick=()=>{mute=!mute;$("snd").textContent=mute?"🔇":"🔊";if(!mute)aud()};
+$("snd").onclick=()=>{mute=!mute;$("sndI").textContent=mute?"🔇":"🔊";if(!mute)aud()};
 for(const b of document.querySelectorAll(".qb"))b.onclick=()=>setMode(b.dataset.q);
 $("best").textContent=best?"أفضل نتيجة: "+best:"";
 $("go").onclick=()=>{aud();$("start").classList.add("hide");state="play";reset()};
