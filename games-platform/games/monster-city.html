@@ -443,7 +443,7 @@ function update(dt){gameT+=dt;
  {const k=Math.min(1,dt*20),oy=P.yaw,op=P.pitch;P.yaw+=(P.yt-P.yaw)*k;P.pitch+=(P.pt-P.pitch)*k;P.yr=(P.yaw-oy)/Math.max(dt,1e-3);P.pr=(P.pitch-op)/Math.max(dt,1e-3)}
  if(coreHp<=0){hurtCore(0,{x:0,z:0});return}
  /* حركة اللاعب */
- {const jt=Math.abs(joy.x)>.15?joy.x:0;P.yt-=jt*2.9*dt}
+ {const a=Math.abs(joy.x),jt=a>.15?Math.sign(joy.x)*Math.pow((a-.15)/.85,1.6):0;P.yt-=jt*1.5*dt}
  let mx=(KEY.d?1:0)-(KEY.a?1:0),my=-joy.y+(KEY.w?1:0)-(KEY.s?1:0);const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}
  const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw),spd=8.2;
  const tvx=(fx*my+rx*mx)*spd,tvz=(fz*my+rz*mx)*spd;P.vx+=(tvx-P.vx)*Math.min(1,dt*9);P.vz+=(tvz-P.vz)*Math.min(1,dt*9);
