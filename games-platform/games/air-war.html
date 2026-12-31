@@ -15,6 +15,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:50px;top:50px;width:50px;height:50px;border-radius:50%;background:var(--accent);border:2px solid #fff}
 #fire{position:fixed;right:22px;bottom:34px;width:104px;height:104px;border-radius:50%;border:3px solid #fff;background:rgba(229,57,46,.78);color:#fff;font-size:20px;font-weight:800;font-family:inherit;z-index:6;touch-action:none}
 #fire:active,#fire.on{background:#ff6a5e}
+#bst{position:fixed;right:132px;bottom:122px;width:66px;height:66px;border-radius:50%;border:3px solid #fff;color:#fff;font-size:24px;line-height:1;font-family:inherit;z-index:6;touch-action:none;display:none}#bst small{display:block;font-size:11px;font-weight:700;text-shadow:0 1px 3px #000}
 #msl{position:fixed;right:138px;bottom:46px;width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:rgba(190,80,30,.88);color:#fff;font-size:24px;line-height:1;font-family:inherit;z-index:6;touch-action:none}#msl small{display:block;font-size:11px;font-weight:700}#msl:active{background:#ff8a4a}
 #bomb{position:fixed;right:40px;bottom:152px;width:76px;height:76px;border-radius:50%;border:3px solid #fff;background:rgba(40,70,140,.85);color:#fff;font-size:26px;line-height:1;font-family:inherit;z-index:6;touch-action:none;display:none}#bomb small{display:block;font-size:12px;font-weight:700}#bomb:active{background:#5a8cff}
 #big{position:fixed;top:28%;left:0;right:0;text-align:center;font-size:44px;font-weight:800;z-index:7;pointer-events:none;text-shadow:0 2px 12px #000}
@@ -58,6 +59,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="big"></div>
 <div id="joy"><div id="knob"></div></div>
 <button id="fire" aria-label="إطلاق">إطلاق</button>
+<button id="bst" aria-label="زيادة السرعة">⚡<small>تسريع</small></button>
 <button id="msl" aria-label="صاروخ موجّه">🚀<small>صاروخ</small></button>
 <button id="bomb" aria-label="قصف بالقنبلة">💣<small>قصف</small></button>
 <div id="start" class="pane"><h1>✈️ حرب الطائرات</h1>
@@ -93,7 +95,7 @@ try{const es=new THREE.Scene(),sk=new THREE.Mesh(new THREE.SphereGeometry(50,24,
  const sn=new THREE.Mesh(new THREE.SphereGeometry(4,12,8),new THREE.MeshBasicMaterial({color:0xfff2c8}));sn.position.set(-30,28,-30);es.add(sn);
  const pm=new THREE.PMREMGenerator(R);ENV=pm.fromScene(es,.03).texture;pm.dispose()}catch(e){ENV=null}
 let camMode="third",ckOn=false,dashT=0;
-function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);C.aspect=w/h;C.fov=(w/h<0.8?72:62)+(ckOn?14:0);C.updateProjectionMatrix()}
+function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);C.aspect=w/h;C.fov=(w/h<0.8?72:62)+(ckOn?14:0)+bkF;C.updateProjectionMatrix()}
 addEventListener("resize",resize);
 
 /* 10+11) مستويات الجودة والضبط التلقائي حسب أداء الجهاز */
@@ -353,7 +355,7 @@ function mkHum(){if(!AC||hum)return;try{const E=engBus(),o=E.b;NBF=mkBuf(1);WBF=
  const w1=AC.createOscillator(),w2=AC.createOscillator(),wf=AC.createBiquadFilter(),gW=AC.createGain();w1.type="sawtooth";w2.type="sine";w1.frequency.value=2000;w2.frequency.value=4000;wf.type="bandpass";wf.frequency.value=2200;wf.Q.value=5;gW.gain.value=0;w1.connect(wf);w2.connect(wf);wf.connect(gW);gW.connect(o);w1.start();w2.start();
  hum={rum:rum,roar:roar,hiss:hiss,abl:abl,abh:abh,wind:wind,o1:o1,o2:o2,gT:gT,w1:w1,w2:w2,wf:wf,gW:gW,th:0,ab:0}}catch(e){hum=null}}
 function humUpd(){if(!hum)return;const pl=state==="play",on=!mute&&!engMute&&(pl||state==="menu");let th=0,abT=0;
- if(on){th=pl?.5+Math.min(.25,Math.abs(vel.x)*.01)+(K.f?.15:0)+(vel.y>3?.1:0):.28;abT=pl?Math.min(1,(K.f?.55:0)+(K.u||vel.y>5?.5:0)):0}
+ if(on){th=pl?.5+Math.min(.25,Math.abs(vel.x)*.01)+(K.f?.15:0)+(vel.y>3?.1:0):.28;abT=pl?Math.min(1,(K.f?.55:0)+(K.u||vel.y>5?.5:0)+(bk>1.1?.8:0)):0}
  hum.th+=(th-hum.th)*.035;hum.ab+=(abT-hum.ab)*.07;const t=hum.th,ab=hum.ab,k=on?1:0;
  hum.rum.g.gain.value=k*(.1+.2*t+.16*ab);hum.rum.fl.frequency.value=130+70*t+90*ab;
  hum.roar.g.gain.value=k*(.03+.15*t+.09*ab);hum.roar.fl.frequency.value=360+880*t+300*ab;
@@ -409,7 +411,7 @@ function musTick(){if(!AC||!MB)return;const play=state==="play",menu=state==="me
   mNext+=sd;mSi++}}
 function setMus(v){musOn=v;try{localStorage.setItem("airwar_mus",v?"1":"0")}catch(e){}$("musI").textContent=v?"🎵":"🔕";$("musL").textContent=v?"الموسيقى":"مكتومة"}
 /* الحالة */
-let shT=0,msA=4,msCd=0,kills=0,bestCmb=0,cp=1,combo=0,lastKill=-9,gunT=0,flashV=0,best=0,state="menu",W=1,score=0,hp=100,inv=0,spawnQ=0,spawnT=0,between=0,cd=0,shake=0,bigT=0,tNow=0,gk=1,BY=-5.9,last=0,fAcc=0,fN=0,slow=0,fast=0,wlT=0;
+let bk=1,bE=100,bOn=false,bLock=false,bkF=0,shT=0,msA=4,msCd=0,kills=0,bestCmb=0,cp=1,combo=0,lastKill=-9,gunT=0,flashV=0,best=0,state="menu",W=1,score=0,hp=100,inv=0,spawnQ=0,spawnT=0,between=0,cd=0,shake=0,bigT=0,tNow=0,gk=1,BY=-5.9,last=0,fAcc=0,fN=0,slow=0,fast=0,wlT=0;
 function waveTotal(n){return n<=5?[2,4,8,16,32][n-1]:Math.min(60,32+(n-5)*4)}
 const THEMES=[{n:"☀️ نهار",sk:["#2f6fc0","#7fb8ee","#cfe6f7","#f3e6c8"],fog:0xcfe0ee,fn:90,ff:430,sc:0xfff1d0,si:2.6,hm:.9,env:1,sp:[-90,75,-380],spc:0xffffff,spv:1,wh:0xcfe6f7,wz:0x4a86cf,wd:0x0b3d6b,ws:0x1f9ab8},
  {n:"🌅 غروب",sk:["#27315f","#a2506a","#ff9a58","#ffd08a"],fog:0xe8a77c,fn:80,ff:400,sc:0xff9a55,si:2.2,hm:.55,env:.6,sp:[-90,24,-380],spc:0xffb070,spv:1,wh:0xffb47a,wz:0x5a4a8a,wd:0x1b2a4a,ws:0x7a5a6a},
@@ -633,11 +635,11 @@ function gBullets(b,dt){const p=b.m.position,x0=p.x-b.vx*dt,y0=p.y-b.vy*dt,z0=p.
  if(hit){b.on=0;b.m.visible=false;boom(p.x,p.y,p.z,b.ms?14:4,b.ms?1:.5);gHurt(hit,b.ms?3:1)}else if(p.y<=(landOn?GYL:GYS)+.15){b.on=0;b.m.visible=false;dust(p.x,p.z)}}
 function startWave(){const c5=5*Math.floor((W-1)/5)+1;if(c5>cp){cp=c5;try{localStorage.setItem("airwar_cp",String(cp))}catch(e){}}sfx("wave");$("wv").textContent=W;const nt=Math.floor((W-1)/3)%4,boss=isBossW(),gr=isG(),sp=stP();setTheme(nt);setLand(sp>=16);spawnQ=gr?gTotal():waveTotal(W);spawnT=1;say("المرحلة "+W+(gr?" — "+GNAME[sp]:boss?" — زعيم!":(W>1&&(W-1)%3===0?" "+THEMES[nt].n:"")),gr?3000:2200);if(gr)setTimeout(function(){if(state==="play"&&isG()&&sp===stP())say(sp===18?"اقصفها بزر 💣 حين تكون الدائرة فوقها":"زر 💣 للقصف",2400)},3100)}
 function clearAll(){spawnQ=0;between=0;for(const e of E){S.remove(e.m)}E.length=0;for(const b of EB.concat(PB)){b.on=0;b.m.visible=false}for(const p of PT){p.on=0;p.m.visible=false}for(const d of DB){d.on=0;d.m.visible=false}
- W=1;score=0;combo=0;gunT=0;shT=0;msA=4;msCd=0;kills=0;bestCmb=0;for(const e of G)S.remove(e.m);G.length=0;for(const b of BM){b.on=0;b.m.visible=false}bombCd=0;gk=1;hideLand();for(const q of PU){q.on=0;q.m.visible=false}$("cmb").textContent="";$("gun").textContent="";hp=100;inv=0;pos.x=0;pos.y=4;vel.x=vel.y=0;$("sc").textContent=0;setHp()}
+ W=1;bk=1;bE=100;bOn=false;bLock=false;score=0;combo=0;gunT=0;shT=0;msA=4;msCd=0;kills=0;bestCmb=0;for(const e of G)S.remove(e.m);G.length=0;for(const b of BM){b.on=0;b.m.visible=false}bombCd=0;gk=1;hideLand();for(const q of PU){q.on=0;q.m.visible=false}$("cmb").textContent="";$("gun").textContent="";hp=100;inv=0;pos.x=0;pos.y=4;vel.x=vel.y=0;$("sc").textContent=0;setHp()}
 function reset(){clearAll();startWave()}
 function setHp(){const h=$("hp");h.style.width=Math.max(0,hp)+"%";h.style.background=hp<30?"var(--danger)":"var(--ok)"}
 function end(win){state="over";if(score>best){best=score;try{localStorage.setItem("airwar_best",String(best))}catch(e){}}$("et").textContent=win?"انتصرت! 🏆":"سقطت طائرتك";$("es").textContent="النقاط: "+score+" — أفضل نتيجة: "+best+" — وصلت إلى المرحلة "+W+" — إسقاط: "+kills+" — أفضل كومبو: ×"+bestCmb+(cp>1?" — نقطة الحفظ: المرحلة "+cp:"");$("end").classList.remove("hide")}
-function sp0(){return(28+Math.min(W,16)*3)*gk}
+function sp0(){return(28+Math.min(W,16)*3)*gk*bk}
 function hurt(d){if(shT>0){flashV=.2;sfx("pick");return}flashV=.6;hp-=d;inv=1;shake=.5;sfx("hit");setHp();if(hp<=0&&state==="play"){boom(pos.x,pos.y,0,40,1.6);debris(pos.x,pos.y,0,8);sfx("boom");P.visible=false;end(false)}}
 
 function update(dt){
@@ -650,7 +652,7 @@ function update(dt){
  inv=Math.max(0,inv-dt);P.visible=inv<=0||Math.floor(tNow*14)%2===0;
  cd-=dt;
  gunT=Math.max(0,gunT-dt);if(combo>0&&tNow-lastKill>2.4){combo=0;$("cmb").textContent=""}
- $("gun").textContent=(gunT>0?"🔫 "+Math.ceil(gunT)+" ":"")+(shT>0?"🛡️ "+Math.ceil(shT)+" ":"")+"🚀 "+msA;shT=Math.max(0,shT-dt);msCd-=dt;SHD.visible=shT>0&&(shT>2||Math.floor(tNow*8)%2===0);SHD.scale.setScalar(1+Math.sin(tNow*6)*.04);
+ $("gun").textContent=(gunT>0?"🔫 "+Math.ceil(gunT)+" ":"")+(shT>0?"🛡️ "+Math.ceil(shT)+" ":"")+"🚀 "+msA;shT=Math.max(0,shT-dt);msCd-=dt;{if(bE<=0)bLock=true;if(bE>25)bLock=false;const want=bOn&&!bLock&&state==="play";bE=Math.max(0,Math.min(100,bE+(want?-35:12)*dt));bk+=((want?1.6:1)-bk)*Math.min(1,dt*4);const f=(bk-1)*14;if(Math.abs(f-bkF)>.3){bkF=f;resize()}const bb=$("bst"),pc=Math.round(bE);bb.style.background="linear-gradient(to top,rgba(255,196,40,.95) "+pc+"%,rgba(40,44,70,.85) "+pc+"%)";bb.style.opacity=bLock?.55:1;bb.style.display=state==="play"||state==="pause"?"block":"none"}SHD.visible=shT>0&&(shT>2||Math.floor(tNow*8)%2===0);SHD.scale.setScalar(1+Math.sin(tNow*6)*.04);
  if(K.f&&cd<=0){cd=.13;if(isG())gFire();else{bullet(bm1,PB,pos.x-.9,pos.y,-2,0,0,-150,1.6);bullet(bm1,PB,pos.x+.9,pos.y,-2,0,0,-150,1.6)}
   if(gunT>0&&!isG()){bullet(bm1,PB,pos.x,pos.y,-3,-22,0,-146,1.6);bullet(bm1,PB,pos.x,pos.y,-3,22,0,-146,1.6)}flash(pos.x-.9,pos.y,-2.6,1.5,.05);flash(pos.x+.9,pos.y,-2.6,1.5,.05);sfx("shot")}
  for(const q of PU){if(!q.on)continue;q.m.position.z+=sp0()*dt;q.m.rotation.y+=dt*3;q.m.rotation.x+=dt*1.5;
@@ -727,6 +729,8 @@ for(const n of["pointerup","pointercancel"])jEl.addEventListener(n,()=>{joy.id=n
 const fb=$("fire");
 fb.addEventListener("pointerdown",e=>{e.preventDefault();aud();K.f=1;fb.classList.add("on");try{fb.setPointerCapture(e.pointerId)}catch(x){}});
 for(const n of["pointerup","pointercancel"])fb.addEventListener(n,()=>{K.f=0;fb.classList.remove("on")});
+{const bs=$("bst"),on=e=>{e.preventDefault();aud();bOn=true},off=()=>{bOn=false};bs.addEventListener("pointerdown",on);for(const n of["pointerup","pointercancel","pointerleave"])bs.addEventListener(n,off)}
+addEventListener("keydown",e=>{if(e.code==="ShiftLeft"||e.code==="ShiftRight")bOn=true});addEventListener("keyup",e=>{if(e.code==="ShiftLeft"||e.code==="ShiftRight")bOn=false});
 $("msl").addEventListener("pointerdown",e=>{e.preventDefault();aud();fireMissile()});
 addEventListener("keydown",e=>{if(e.code==="KeyM"){aud();fireMissile()}});
 $("bomb").addEventListener("pointerdown",e=>{e.preventDefault();aud();dropBomb()});
@@ -761,7 +765,7 @@ $("go").onclick=()=>{aud();$("start").classList.add("hide");state="play";reset()
 $("again").onclick=()=>{$("end").classList.add("hide");state="play";P.visible=true;reset()};
 document.addEventListener("contextmenu",e=>e.preventDefault());
 setMode(qMode);setCam(camMode);setMus(musOn);$("mus").onclick=()=>{aud();setMus(!musOn)};
-window.__air={msl:fireMissile,ms:()=>({msA:msA,shT:shT,kills:kills}),mkz:()=>MKR.position.z,bomb:dropBomb,gl:()=>({g:G.length,alive:gAlive(),land:landOn,p:stP(),gk:gk,bm:BM.filter(b=>b.on).length,tiles:LND.filter(t=>t.g.visible).length,bombCd:bombCd}),G:G,mus:()=>({si:mSi,on:musOn,st:AC&&AC.state,mb:MB&&MB.gain.value}),proj:function(k,x,y,z,vz){bullet(k,EB,x,y,z,0,0,vz,6)},jump:function(n){clearAll();W=n;startWave()},cam:()=>camMode,setCam:setCam,drop:dropPU,boom:boom,get s(){return{state:state,W:W,score:score,hp:hp,en:E.length,q:spawnQ,combo:combo,gunT:gunT,pu:PU.filter(q=>q.on).length,ql:ql,shadows:sun.castShadow,env:!!S.environment,deb:DB.filter(d=>d.on).length,tm:R.toneMapping===THREE.ACESFilmicToneMapping}},K:K,pos:pos,setMode:setMode,setQ:applyQ};
+window.__air={bst:()=>({bk:bk,bE:bE,bLock:bLock,sp:sp0()}),bon:v=>{bOn=v},msl:fireMissile,ms:()=>({msA:msA,shT:shT,kills:kills}),mkz:()=>MKR.position.z,bomb:dropBomb,gl:()=>({g:G.length,alive:gAlive(),land:landOn,p:stP(),gk:gk,bm:BM.filter(b=>b.on).length,tiles:LND.filter(t=>t.g.visible).length,bombCd:bombCd}),G:G,mus:()=>({si:mSi,on:musOn,st:AC&&AC.state,mb:MB&&MB.gain.value}),proj:function(k,x,y,z,vz){bullet(k,EB,x,y,z,0,0,vz,6)},jump:function(n){clearAll();W=n;startWave()},cam:()=>camMode,setCam:setCam,drop:dropPU,boom:boom,get s(){return{state:state,W:W,score:score,hp:hp,en:E.length,q:spawnQ,combo:combo,gunT:gunT,pu:PU.filter(q=>q.on).length,ql:ql,shadows:sun.castShadow,env:!!S.environment,deb:DB.filter(d=>d.on).length,tm:R.toneMapping===THREE.ACESFilmicToneMapping}},K:K,pos:pos,setMode:setMode,setQ:applyQ};
 requestAnimationFrame(loop);
 })();
 </script></body></html>
