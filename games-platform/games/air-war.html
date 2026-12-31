@@ -165,11 +165,13 @@ let seed=12345;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/429
 function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;function h(a,b){let n=(a*374761393+b*668265263+s*1274126177)|0;n=(n^(n>>>13))*1274126177|0;return((n^(n>>>16))>>>0)/4294967296}
  const u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);return(h(xi,yi)*(1-u)+h(xi+1,yi)*u)*(1-v)+(h(xi,yi+1)*(1-u)+h(xi+1,yi+1)*u)*v}
 const ISL=[];
-function mkIsland(sd){const N=28,g=new THREE.PlaneGeometry(44,44,N,N);g.rotateX(-Math.PI/2);const p=g.attributes.position,col=new Float32Array(p.count*3);
- for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z)/22,n=vnoise(x*.12,z*.12,sd)*.6+vnoise(x*.3,z*.3,sd+7)*.4;let h=Math.max(0,(1-r*r)*(.35+n*1.1))*14-1.4;
-  p.setY(i,Math.max(h,-1.8));const y=p.getY(i);const c=y<-.3?[.1,.38,.58]:y<.8?[.85,.77,.52]:y<5?[.25,.55,.27]:[.5,.5,.52];col[i*3]=c[0];col[i*3+1]=c[1];col[i*3+2]=c[2]}
+function mkIsland(sd){const N=44,g=new THREE.PlaneGeometry(44,44,N,N);g.rotateX(-Math.PI/2);const p=g.attributes.position,col=new Float32Array(p.count*3);
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),an=Math.atan2(z,x),wob=1+.28*Math.sin(an*3+sd)+.16*Math.sin(an*5+sd*2)+.08*Math.sin(an*9+sd*3),r=Math.hypot(x,z)/(21*wob),n=vnoise(x*.1,z*.1,sd)*.6+vnoise(x*.28,z*.28,sd+7)*.4;
+  const h=Math.pow(Math.max(0,1-r*r),.8)*(.55+n*.9)*5-1.2;p.setY(i,Math.max(h,-1.8));const y=p.getY(i),t=vnoise(x*.22,z*.22,sd+3),j=(vnoise(x*.9,z*.9,sd+5)-.5)*.1;
+  let c;if(y<-.5)c=[.12,.42,.5];else if(y<.35)c=[.86,.78,.55];else if(y<.9)c=[.68,.68,.38];else if(y<4.2)c=t>.55?[.17,.4,.17]:[.27,.5,.2];else c=[.5,.46,.4];
+  col[i*3]=c[0]+j;col[i*3+1]=c[1]+j;col[i*3+2]=c[2]+j}
  g.setAttribute("color",new THREE.BufferAttribute(col,3));g.computeVertexNormals();return g}
-const ISG=[mkIsland(3),mkIsland(11),mkIsland(29),mkIsland(47)],ISM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,flatShading:true});
+const ISG=[mkIsland(3),mkIsland(11),mkIsland(29),mkIsland(47)],ISM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0});
 const SC=[];
 const CL=[];
 function puffTex(sd){const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");let q=sd;const r=()=>{q=(q*16807)%2147483647;return q/2147483647};
