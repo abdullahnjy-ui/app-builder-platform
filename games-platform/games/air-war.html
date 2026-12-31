@@ -35,6 +35,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #snd i,#pz i,#eng i,#home i,#cam i,#mus i{font-style:normal;font-size:21px;line-height:1.2}
 #snd small,#pz small,#eng small,#home small,#cam small,#mus small{font-size:11px;font-weight:700;line-height:1.2}
 #snd{left:8px}#pz{left:72px}#eng{left:136px}#home{left:200px}#cam{left:264px}#mus{left:328px}
+@media (max-width:400px){#snd,#pz,#eng,#home,#cam,#mus{width:50px}#snd{left:4px}#pz{left:58px}#eng{left:112px}#home{left:166px}#cam{left:220px}#mus{left:274px}}
+@media (max-height:440px){#snd,#pz,#eng,#home,#cam,#mus{top:36px;height:42px}#snd small,#pz small,#eng small,#home small,#cam small,#mus small{display:none}#cmb{top:84px}#gun{top:112px}#ql{top:84px}#big{top:22%;font-size:36px}#joy{width:124px;height:124px;bottom:14px}#fire{width:90px;height:90px;bottom:18px}#bst{width:58px;height:58px;right:120px;bottom:22px}#msl{width:58px;height:58px;right:120px;bottom:86px}#bomb{width:66px;height:66px;right:30px;bottom:116px}}
 #ck{position:fixed;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 130px 40px rgba(4,6,10,.8)}
 #ck .bow{position:absolute;top:0;left:0;right:0;height:9%;background:linear-gradient(rgba(6,8,12,.97),rgba(6,8,12,.55) 60%,rgba(6,8,12,0))}
 #ck .gl{position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.07) 0,rgba(255,255,255,0) 28%,rgba(255,255,255,0) 62%,rgba(255,255,255,.05) 74%,rgba(255,255,255,0) 80%)}
@@ -78,7 +80,7 @@ var NOGL=function(m){document.getElementById("start").insertAdjacentHTML("afterb
 if(typeof THREE==="undefined"){NOGL("تعذّر تحميل محرك الرسم.");return}
 const $=id=>document.getElementById(id);
 const cv=$("c");let R;
-try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:"high-performance"})}catch(e){NOGL("هذا الجهاز لا يدعم الرسومات ثلاثية الأبعاد.");return}
+try{R=new THREE.WebGLRenderer({canvas:cv,antialias:!(navigator.maxTouchPoints>0),powerPreference:"high-performance"})}catch(e){NOGL("هذا الجهاز لا يدعم الرسومات ثلاثية الأبعاد.");return}
 /* 1) نظام الرسوميات: ACES + sRGB + ظلال PCF ناعمة */
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=THREE.SRGBColorSpace;
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -103,7 +105,7 @@ const QN=["منخفضة","متوسطة","عالية"];
 let qMode="auto",ql=1,PTMAX=80,LINES=16;
 try{const v=localStorage.getItem("airwar_q");if(v==="auto"||v==="0"||v==="1"||v==="2")qMode=v}catch(e){}
 const touch=(navigator.maxTouchPoints||0)>0;
-function applyQ(l){ql=Math.max(0,Math.min(2,l));R.setPixelRatio(Math.min(window.devicePixelRatio||1,[1,1.5,2][ql]));
+function applyQ(l){ql=Math.max(0,Math.min(2,l));R.setPixelRatio(Math.min(window.devicePixelRatio||1,(touch?[.8,1.1,1.6]:[1,1.5,2])[ql]));
  sun.castShadow=ql>0;if(ql>0){const z=ql===2?2048:1024;if(sun.shadow.mapSize.x!==z){sun.shadow.mapSize.set(z,z);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
  S.environment=(ql>0&&ENV)?ENV:null;WU.uAmp.value=ql>0?1:0;GLASS.opacity=ql>0?.36:.5;for(const k in MC){const m=MC[k];m.metalness=ql>0?m.userData.mb:Math.min(m.userData.mb,.3)}cloudQ();landQ();islQ();PTMAX=[40,80,140][ql];LINES=[0,16,30][ql];resize();
  $("ql").textContent="الجودة: "+QN[ql]+(qMode==="auto"?" (تلقائي)":"")}
@@ -712,8 +714,9 @@ function render(dt){
  else{C.up.set(0,1,0);C.position.set(pos.x*.9+sx,pos.y*.5+3.4+gl*3.4+sy,10.5);C.lookAt(pos.x*.9,pos.y*.5+1.6-gl*9,-24)}
  R.render(S,C)}
 /* 10) ضبط الجودة تلقائياً: خفض عند بطء الإطارات، ورفع بعد ثبات طويل */
+let qBan=9,qBanT=0;
 function perf(dt){if(qMode!=="auto"||state!=="play")return;fAcc+=dt;fN++;if(fAcc<1)return;const avg=fAcc/fN;fAcc=0;fN=0;
- if(avg>1/24){slow++;fast=0;if(slow>=2&&ql>0){applyQ(ql-1);slow=0}}else if(avg<1/52){fast++;slow=0;if(fast>=8&&ql<2){applyQ(ql+1);fast=0}}else{slow=0;fast=0}}
+ if(avg>1/24){slow++;fast=0;if(slow>=2&&ql>0){qBan=ql;qBanT=tNow+60;applyQ(ql-1);slow=0}}else if(avg<1/52){fast++;slow=0;if(fast>=8&&ql<2&&!(ql+1>=qBan&&tNow<qBanT)){applyQ(ql+1);fast=0}}else{slow=0;fast=0}}
 function loop(ts){requestAnimationFrame(loop);const dt=Math.min(.05,(ts-last)/1000||0);last=ts;tNow+=dt;
  if(bigT>0){bigT-=dt;if(bigT<=0)$("big").textContent=""}
  if(state==="play"){try{update(dt);perf(dt)}catch(e){console.error(e)}}
