@@ -88,7 +88,7 @@ try{const v=localStorage.getItem("airwar_q");if(v==="auto"||v==="0"||v==="1"||v=
 const touch=(navigator.maxTouchPoints||0)>0;
 function applyQ(l){ql=Math.max(0,Math.min(2,l));R.setPixelRatio(Math.min(window.devicePixelRatio||1,[1,1.5,2][ql]));
  sun.castShadow=ql>0;if(ql>0){const z=ql===2?2048:1024;if(sun.shadow.mapSize.x!==z){sun.shadow.mapSize.set(z,z);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
- S.environment=(ql>0&&ENV)?ENV:null;PTMAX=[40,80,140][ql];LINES=[0,16,30][ql];resize();
+ S.environment=(ql>0&&ENV)?ENV:null;WU.uAmp.value=ql>0?1:0;PTMAX=[40,80,140][ql];LINES=[0,16,30][ql];resize();
  $("ql").textContent="الجودة: "+QN[ql]+(qMode==="auto"?" (تلقائي)":"")}
 function setMode(m){qMode=m;try{localStorage.setItem("airwar_q",m)}catch(e){}
  for(const b of document.querySelectorAll(".qb"))b.classList.toggle("on",b.dataset.q===m);
@@ -99,12 +99,40 @@ const MC={};
 function Mat(c,r,m){const k=c+"|"+r+"|"+m;return MC[k]||(MC[k]=new THREE.MeshPhysicalMaterial({color:c,roughness:r==null?.38:r,metalness:m==null?.55:m,clearcoat:.8,clearcoatRoughness:.2,envMapIntensity:1}))}
 
 /* البحر (يستقبل الظلال ويعكس البيئة) */
-function seaTex(){const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");x.fillStyle="#1c6aa5";x.fillRect(0,0,256,256);
- for(let i=0;i<260;i++){x.strokeStyle="rgba(255,255,255,"+(.04+Math.random()*.1)+")";x.lineWidth=1+Math.random()*2;const a=Math.random()*256,b=Math.random()*256,l=10+Math.random()*30;x.beginPath();x.moveTo(a,b);x.lineTo(a+l,b+(Math.random()-.5)*4);x.stroke()}
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(10,26);t.colorSpace=THREE.SRGBColorSpace;return t}
-const seaT=seaTex();
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(700,1500),new THREE.MeshStandardMaterial({map:seaT,roughness:.3,metalness:.25,envMapIntensity:.9}));
-sea.rotation.x=-Math.PI/2;sea.position.set(0,-6,-450);sea.receiveShadow=true;S.add(sea);
+const WV=`
+const vec4 WV[6]=vec4[6](vec4(.29,.96,.286,.5),vec4(-.49,.87,.48,.3),vec4(.8,.6,.78,.2),vec4(-.2,.98,1.26,.12),vec4(.91,.41,1.96,.07),vec4(-.7,.71,3.1,.04));`;
+const WU=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uTime:{value:0},uOff:{value:0},uAmp:{value:1},uSun:{value:new THREE.Vector3(-90,75,-380).normalize()},uDeep:{value:new THREE.Color(0x0b3d6b)},uShallow:{value:new THREE.Color(0x1f9ab8)},uSkyH:{value:new THREE.Color(0xcfe6f7)},uSkyZ:{value:new THREE.Color(0x4a86cf)}}]);
+const waterMat=new THREE.ShaderMaterial({uniforms:WU,fog:true,
+ vertexShader:`uniform float uTime,uOff,uAmp;varying vec3 vW;varying float vH;
+`+WV+`
+#include <fog_pars_vertex>
+void main(){vec4 wp=modelMatrix*vec4(position,1.);vec2 p=vec2(wp.x,wp.z-uOff);float h=0.;
+ for(int i=0;i<3;i++){vec2 d=normalize(WV[i].xy);float k=WV[i].z;h+=WV[i].w*sin(dot(d,p)*k+sqrt(9.8*k)*uTime*.6);}
+ wp.y+=h*uAmp;vW=wp.xyz;vH=h;vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`,
+ fragmentShader:`uniform float uTime,uOff;uniform vec3 uSun,uDeep,uShallow,uSkyH,uSkyZ;varying vec3 vW;varying float vH;
+`+WV+`
+#include <fog_pars_fragment>
+void main(){vec2 p1=vec2(vW.x,vW.z-uOff),p2=vec2(vW.x,vW.z-uOff*.6);float h=0.,dx=0.,dz=0.;
+ for(int i=0;i<6;i++){vec2 d=normalize(WV[i].xy);float k=WV[i].z,a=WV[i].w;vec2 pp=i<3?p1:p2;float ph=dot(d,pp)*k+sqrt(9.8*k)*uTime*.6;h+=a*sin(ph);float c=a*k*cos(ph);dx+=c*d.x;dz+=c*d.y;}
+ vec3 N=normalize(vec3(-dx*.8,1.,-dz*.8));vec3 V=normalize(cameraPosition-vW);
+ float fr=.02+.98*pow(1.-clamp(dot(N,V),0.,1.),5.);
+ vec3 R=reflect(-V,N);R.y=abs(R.y);
+ vec3 sky=mix(uSkyH,uSkyZ,pow(clamp(R.y,0.,1.),.5));float sd=max(dot(R,uSun),0.);
+ sky+=vec3(1.,.93,.75)*(pow(sd,900.)*6.+pow(sd,60.)*.35);
+ vec3 body=mix(uDeep,uShallow,clamp(h*.4+.35,0.,1.));body+=uShallow*.5*smoothstep(.5,1.,h);
+ vec3 col=mix(body,sky,clamp(fr,0.,1.));col=mix(col,vec3(.95),smoothstep(.95,1.25,h)*.35);
+ gl_FragColor=vec4(col,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+#include <fog_fragment>
+}`});
+const sea=new THREE.Mesh((function(){const g=new THREE.PlaneGeometry(700,1500,110,260);g.rotateX(-Math.PI/2);return g})(),waterMat);
+sea.position.set(0,-6,-450);sea.frustumCulled=false;S.add(sea);
+/* ظل الطائرة على الماء: ظل تقريبي (بقعة ناعمة) لأن الماء بمظلل خاص */
+const blob=(function(){const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d"),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,"rgba(0,20,40,.9)");g.addColorStop(1,"rgba(0,20,40,0)");x.fillStyle=g;x.fillRect(0,0,64,64);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,fog:false,opacity:.5}));m.rotation.x=-Math.PI/2;m.position.y=-5.9;m.renderOrder=1;S.add(m);return m})();
 /* شمس (توهج) */
 const sunSpr=(function(){const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d"),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,"rgba(255,250,220,1)");g.addColorStop(.2,"rgba(255,240,180,.9)");g.addColorStop(1,"rgba(255,220,150,0)");x.fillStyle=g;x.fillRect(0,0,128,128);
  const m=new THREE.Mesh(new THREE.PlaneGeometry(150,150),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,fog:false}));m.position.set(-90,75,-380);S.add(m);return m})();
@@ -278,7 +306,7 @@ function update(dt){
 }
 
 function render(dt){
- seaT.offset.y+=dt*.55;P.userData.fl.scale.set(1,.8+Math.random()*.5,1);if(flashV>0){flashV=Math.max(0,flashV-dt*1.6);$("flash").style.opacity=flashV}
+ WU.uTime.value=tNow;WU.uOff.value+=(state==='play'?sp0():22)*dt;{const hh=pos.y+6;blob.position.set(pos.x-hh*.52,-5.9,-hh*.35);blob.scale.setScalar(3.4+hh*.12);blob.material.opacity=Math.max(.08,.5-hh*.035);blob.visible=P.visible}P.userData.fl.scale.set(1,.8+Math.random()*.5,1);if(flashV>0){flashV=Math.max(0,flashV-dt*1.6);$("flash").style.opacity=flashV}
  sunSpr.lookAt(C.position);humUpd();
  for(const s of SC){s.o.position.z+=s.s*(30+W*3)*dt*(s.s>1?.6:1);if(s.o.position.z>60){s.o.position.z-=540;s.o.position.x=(Math.random()<.5?-1:1)*(s.s>1?Math.random()*130:34+Math.random()*70)}}
  for(let i=0;i<WL.length;i++){const m=WL[i];if(i>=LINES){m.visible=false;continue}m.visible=state==="play";m.position.z+=150*dt;if(m.position.z>14){m.position.z=-80-Math.random()*20;m.position.x=(Math.random()-.5)*34;m.position.y=Math.random()*14-1}}
