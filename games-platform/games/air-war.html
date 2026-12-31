@@ -177,7 +177,7 @@ function mkIsland(sd){const N=90,g=new THREE.PlaneGeometry(44,44,N,N);g.rotateX(
   p.setY(i,Math.max(h,-1.8));col[i*3]=cr}
  g.computeVertexNormals();const nm=g.attributes.normal,beach=[],rock=[];
  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),y=p.getY(i),sl=1-nm.getY(i),cr=col[i*3],t=vnoise(x*.22,z*.22,sd+3),j=(vnoise(x*.9,z*.9,sd+5)-.5)*.1;let c;
-  if(y<-.5)c=[.12,.42,.5];else if(y<.08)c=[.5,.45,.33];else if(y<.9)c=[.74+j*.3,.64+j*.3,.42+j*.3];else if(y<1.5)c=[.62,.62,.35];else if(y<4.3&&sl<.3)c=t>.55?[.17,.4,.17]:[.27,.5,.2];else c=[.52+j,.47+j,.41+j];
+  if(y<-.5)c=[.12,.42,.5];else if(y<.08)c=[.36,.32,.24];else if(y<.9)c=[.55+j*.3,.47+j*.3,.31+j*.3];else if(y<1.5)c=[.62,.62,.35];else if(y<4.3&&sl<.3)c=t>.55?[.17,.4,.17]:[.27,.5,.2];else c=[.52+j,.47+j,.41+j];
   if(y>2.6&&cr<.03)c=[.18,.16,.15];
   if(y>-.2&&y<.7&&sl<.3)beach.push(i);if((y>3.2&&sl>.1)||sl>.38)rock.push(i);
   col[i*3]=c[0]+j;col[i*3+1]=c[1]+j;col[i*3+2]=c[2]+j}
