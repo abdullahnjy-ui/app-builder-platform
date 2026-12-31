@@ -88,7 +88,7 @@ try{const v=localStorage.getItem("airwar_q");if(v==="auto"||v==="0"||v==="1"||v=
 const touch=(navigator.maxTouchPoints||0)>0;
 function applyQ(l){ql=Math.max(0,Math.min(2,l));R.setPixelRatio(Math.min(window.devicePixelRatio||1,[1,1.5,2][ql]));
  sun.castShadow=ql>0;if(ql>0){const z=ql===2?2048:1024;if(sun.shadow.mapSize.x!==z){sun.shadow.mapSize.set(z,z);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
- S.environment=(ql>0&&ENV)?ENV:null;WU.uAmp.value=ql>0?1:0;PTMAX=[40,80,140][ql];LINES=[0,16,30][ql];resize();
+ S.environment=(ql>0&&ENV)?ENV:null;WU.uAmp.value=ql>0?1:0;cloudQ();PTMAX=[40,80,140][ql];LINES=[0,16,30][ql];resize();
  $("ql").textContent="الجودة: "+QN[ql]+(qMode==="auto"?" (تلقائي)":"")}
 function setMode(m){qMode=m;try{localStorage.setItem("airwar_q",m)}catch(e){}
  for(const b of document.querySelectorAll(".qb"))b.classList.toggle("on",b.dataset.q===m);
@@ -148,10 +148,19 @@ function mkIsland(sd){const N=28,g=new THREE.PlaneGeometry(44,44,N,N);g.rotateX(
  g.setAttribute("color",new THREE.BufferAttribute(col,3));g.computeVertexNormals();return g}
 const ISG=[mkIsland(3),mkIsland(11),mkIsland(29),mkIsland(47)],ISM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,flatShading:true});
 const SC=[];
-function cloud(){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.88,fog:true});
- const n=4+(Math.random()*4|0);for(let i=0;i<n;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(5+Math.random()*6,8,6),m);s.position.set((Math.random()-.5)*22,Math.random()*3,(Math.random()-.5)*10);s.scale.y=.55;g.add(s)}return g}
+const CL=[];
+function puffTex(sd){const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");let q=sd;const r=()=>{q=(q*16807)%2147483647;return q/2147483647};
+ for(let k=0;k<16;k++){const a=r()*6.28,d=r()*34,px=64+Math.cos(a)*d,py=64+Math.sin(a)*d*.7,rad=16+r()*26,g=x.createRadialGradient(px,py,0,px,py,rad);g.addColorStop(0,"rgba(255,255,255,"+(.4+r()*.3)+")");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,128,128)}
+ x.globalCompositeOperation="source-atop";const g2=x.createLinearGradient(0,20,0,110);g2.addColorStop(0,"rgba(255,255,255,0)");g2.addColorStop(1,"rgba(110,130,168,.6)");x.fillStyle=g2;x.fillRect(0,0,128,128);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+const PTX=[puffTex(11),puffTex(23),puffTex(37),puffTex(51)];
+function cloud(){const g=new THREE.Group(),w=24+Math.random()*26,n=14;
+ for(let i=0;i<n;i++){const f=i/n,m=new THREE.SpriteMaterial({map:PTX[(Math.random()*4)|0],transparent:true,depthWrite:false,opacity:.5+Math.random()*.35,fog:true,color:new THREE.Color().setHSL(.6,.25,.82+Math.random()*.16)});
+  const s=new THREE.Sprite(m),sz=14+Math.random()*20;s.scale.set(sz*1.5,sz,1);s.position.set((Math.random()-.5)*w,(Math.random()-.4)*sz*.35,(Math.random()-.5)*10);s.userData.i=i;g.add(s)}
+ CL.push(g);return g}
+function cloudQ(){const k=[5,9,14][ql];for(const g of CL)for(const s of g.children)s.visible=s.userData.i<k}
 for(let i=0;i<8;i++){const m=new THREE.Mesh(ISG[i%4],ISM);m.position.set((i%2?-1:1)*(34+rnd()*70),-5.6,-i*70-rnd()*40);m.rotation.y=rnd()*6.28;const sc=.8+rnd()*.9;m.scale.set(sc,sc*(.7+rnd()*.6),sc);m.receiveShadow=true;m.castShadow=true;S.add(m);SC.push({o:m,s:1})}
-for(let i=0;i<16;i++){const g=cloud();g.position.set((Math.random()-.5)*260,18+Math.random()*50,-Math.random()*520);S.add(g);SC.push({o:g,s:1.4})}
+for(let i=0;i<14;i++){const g=cloud();g.position.set((Math.random()-.5)*260,18+Math.random()*50,-Math.random()*520);S.add(g);SC.push({o:g,s:1.4})}
 /* 7) خطوط سرعة جوية */
 const WL=[];{const gm=new THREE.BoxGeometry(.05,.05,7),mm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.28,fog:false});for(let i=0;i<30;i++){const m=new THREE.Mesh(gm,mm);m.position.set((Math.random()-.5)*34,Math.random()*14-1,-Math.random()*90);m.visible=false;S.add(m);WL.push(m)}}
 
