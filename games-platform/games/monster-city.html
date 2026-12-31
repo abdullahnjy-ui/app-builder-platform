@@ -264,7 +264,20 @@ function PS(max,add,size,grav,alphaK){const g=new THREE.BufferGeometry(),P=new F
    g.setDrawRange(0,o.n);g.attributes.position.needsUpdate=true;g.attributes.color.needsUpdate=true}};return o}
 const DST=PS(140,true,.13,0),SPK=PS(500,true,.28,-9),BLD=PS(500,false,.55,-14,1.6),SMK=PS(260,false,2.6,1.2,.7),FIR=PS(320,true,3,2.2);
 let shake=0,dmgFlash=0;
-function boom(x,y,z,s){s=s||1;FL.position.set(x,y+2,z);FL.userData.t=.35;FL.intensity=60*s;shake=Math.max(shake,.35*s);
+const FBM=[0,1,2,3,4,5].map(()=>{const m=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));m.visible=false;S.add(m);return{m,t:9,s:1}});let fbI=0;
+const DBR=[];for(let i=0;i<36;i++){const m=new THREE.Mesh(G_BOX,new THREE.MeshStandardMaterial({color:[0x6a6863,0x4a4945,0x8a857a][i%3],roughness:.9}));m.visible=false;m.castShadow=false;S.add(m);DBR.push({m,on:false,vx:0,vy:0,vz:0,rx:0,rz:0,t:0})}let dbI=0;
+const SCT=(()=>{const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d"),g=x.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,"rgba(5,5,6,.85)");g.addColorStop(.6,"rgba(10,9,8,.5)");g.addColorStop(1,"rgba(10,9,8,0)");x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+const SCR=[];for(let i=0;i<10;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:SCT,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,opacity:0}));m.rotation.x=-PI/2;m.visible=false;S.add(m);SCR.push({m,t:99})}let scI=0;
+function fxUp(dt){for(const f of FBM){if(f.t>=9)continue;f.t+=dt;const k=f.t/.55;if(k>=1){f.m.visible=false;f.t=9;continue}const e=1-Math.pow(1-k,3);f.m.scale.setScalar(f.s*(.4+2.4*e));f.m.material.opacity=.85*(1-k)*(1-k);f.m.material.color.setRGB(1,.75-.5*k,.35-.3*k)}
+ for(const d of DBR){if(!d.on)continue;d.t-=dt;if(d.t<=0){d.on=false;d.m.visible=false;continue}d.vy-=20*dt;d.m.position.x+=d.vx*dt;d.m.position.y+=d.vy*dt;d.m.position.z+=d.vz*dt;d.m.rotation.x+=d.rx*dt;d.m.rotation.z+=d.rz*dt;if(d.m.position.y<.08){d.m.position.y=.08;d.vy=Math.abs(d.vy)*.3;d.vx*=.6;d.vz*=.6;d.rx*=.5;d.rz*=.5}if(d.t<.5)d.m.scale.multiplyScalar(1-dt*2)}
+ for(const c of SCR){if(c.t>=99)continue;c.t+=dt;if(c.t>22){c.m.visible=false;c.t=99;continue}c.m.material.opacity=Math.min(1,c.t*6)*Math.max(0,1-(c.t-14)/8)}}
+function boom(x,y,z,s){s=s||1;
+ {const f=FBM[fbI++%6];f.t=0;f.s=2.2*s;f.m.position.set(x,Math.max(1,y+.8),z);f.m.visible=true;f.m.material.opacity=.85}
+ for(let i=0;i<9*s;i++){const d=DBR[dbI++%36],a=Math.random()*TAU,sp=rr(4,12)*Math.min(s,1.6);d.on=true;d.t=rr(1.6,2.8);d.m.visible=true;d.m.scale.set(rr(.1,.34),rr(.08,.26),rr(.1,.34));d.m.position.set(x,Math.max(.4,y+.5),z);d.vx=Math.cos(a)*sp;d.vz=Math.sin(a)*sp;d.vy=rr(5,13);d.rx=rr(-9,9);d.rz=rr(-9,9)}
+ if(y<5){const c=SCR[scI++%10];c.t=0;c.m.visible=true;c.m.scale.setScalar(rr(4.5,6.5)*s);c.m.position.set(x,.03,z);c.m.rotation.z=Math.random()*6;c.m.material.opacity=0}
+ for(let i=0;i<26*s;i++){const a=i/(26*s)*TAU+rr(-.1,.1),sp=rr(6,11)*s;SMK.em(x,.4,z,Math.cos(a)*sp,rr(.1,.8),Math.sin(a)*sp,rr(1.2,2),.5,.43,.34)}
+ for(let i=0;i<10*s;i++)SMK.em(x+rr(-1,1),y+1,z+rr(-1,1),rr(-.6,.6),rr(2.5,5),rr(-.6,.6),rr(3.2,5),.1,.09,.1);
+FL.position.set(x,y+2,z);FL.userData.t=.35;FL.intensity=60*s;shake=Math.max(shake,.35*s);
  for(let i=0;i<22*s;i++){const a=Math.random()*TAU,u=Math.random()*2-.6,sp=rr(3,13)*s;FIR.em(x,y,z,Math.cos(a)*sp,u*sp*.7+3,Math.sin(a)*sp,rr(.35,.8),1,rr(.4,.7),.12)}
  for(let i=0;i<34*s;i++){const a=Math.random()*TAU,u=Math.random()*2-.5,sp=rr(6,22)*s;SPK.em(x,y,z,Math.cos(a)*sp,u*sp*.6+4,Math.sin(a)*sp,rr(.4,1),1,rr(.7,.95),.4)}
  for(let i=0;i<14*s;i++){const a=Math.random()*TAU,sp=rr(1,6);SMK.em(x,y+1,z,Math.cos(a)*sp,rr(1,4),Math.sin(a)*sp,rr(1.4,2.6),.22,.2,.24)}}
@@ -488,6 +501,7 @@ function dmgM(m,dm,hx,hy,hz,head){if(m.st==="die")return;m.hp-=dm;m.hitT=.07;for
  if(m.hp<=0)killM(m);else if(m.k==="cr"||m.k==="fl")knock(m,P.x<m.x?1:-1,0,.5)}
 function killM(m){m.st="die";m.tm=2.6;m.side=Math.random()<.5?1:-1;m.vy=4;kills++;score+=m.d.score+Math.max(0,W-1)*2;for(const x of m.ms)x.material=MON_MAT;
  const n=m.k==="bo"?60:m.k==="br"?26:12;for(let i=0;i<n;i++)BLD.em(m.x,m.y+m.d.bodyY*m.sc*.7+.3,m.z,rr(-7,7),rr(1,9),rr(-7,7),rr(.5,1.2),BLM[0],BLM[1],BLM[2]);
+ for(let i=0;i<(m.k==="bo"?10:4);i++)SMK.em(m.x+rr(-.5,.5),m.y+.8,m.z+rr(-.5,.5),rr(-.8,.8),rr(1,2.2),rr(-.8,.8),rr(1.2,2.2),.16,.14,.15);
  sRoar(m.k,m.x,m.z);if(m.k==="bo"){for(let i=0;i<4;i++)setTimeout(()=>{{boom(m.x+rr(-4,4),rr(2,7),m.z+rr(-4,4),1.4);sBoom(m.x,m.z,1.4)}},i*260);for(let i=0;i<3;i++)drop(m.x+rr(-3,3),m.z+rr(-3,3),["hp","am","gr"][i])}
  else if(Math.random()<(m.k==="br"?.5:.18))drop(m.x,m.z)}
 const PKG=new THREE.OctahedronGeometry(.5),PKM={hp:new THREE.MeshStandardMaterial({color:0x2aff7a,emissive:0x16d060,emissiveIntensity:1.4}),am:new THREE.MeshStandardMaterial({color:0xffd24a,emissive:0xd09a10,emissiveIntensity:1.4}),gr:new THREE.MeshStandardMaterial({color:0x4aa8ff,emissive:0x1a6ad0,emissiveIntensity:1.4})};
@@ -518,7 +532,7 @@ function fireGun(){if(relT>0||mag<=0)return;mag--;fireT=.092;gunFlash=.05;P.kick
  const st=new THREE.Vector3(ox+r.x*.25+dx*.9,oy-.2,oz+r.z*.25+dz*.9);
  const t=bm2?bt:Math.min(tb,200),en=new THREE.Vector3(ox+dx*t,oy+dy*t,oz+dz*t);TR.add(st,en);
  if(bm2){const dm=(head?24:11)*(1+.04*(W-1));dmgM(bm2,dm,en.x,en.y,en.z,head);const xh=$("xh");xh.className=bm2.hp<=0||head?"hs":"hit";clearTimeout(fireGun.to);fireGun.to=setTimeout(()=>{xh.className=""},110);sTick(head)}
- else if(tb<200){for(let i=0;i<5;i++)SPK.em(en.x,en.y,en.z,rr(-3,3),rr(0,4),rr(-3,3),rr(.15,.35),1,.8,.4)}
+ else if(tb<200){for(let i=0;i<5;i++)SPK.em(en.x,en.y,en.z,rr(-3,3),rr(0,4),rr(-3,3),rr(.15,.35),1,.8,.4);for(let i=0;i<3;i++)SMK.em(en.x,en.y,en.z,rr(-.6,.6)-dx*.8,rr(.2,1),rr(-.6,.6)-dz*.8,rr(.5,1),.6,.55,.47)}
  ML.intensity=4;sShot();if(mag===0)reloadStart()}
 function reloadStart(){if(relT>0||mag>=30||reserve<=0||state!=="play")return;relT=1.45;sReload()}
 /* ---------- موجات ---------- */
@@ -557,7 +571,7 @@ function update(dt){gameT+=dt;ads+=((adsOn&&relT<=0?1:0)-ads)*Math.min(1,dt*10);
  if(spawnQ.length){spawnT-=dt;if(spawnT<=0&&alive()<QCAP){spawnT=Math.max(.35,1.1-W*.04);spawnOne()}}
  else if(alive()===0&&state==="play"){between+=dt;if(between>4){between=0;W++;P.hp=Math.min(100,P.hp+35);coreHp=Math.min(CMAX,coreHp+CMAX*.12);reserve=Math.min(300,reserve+60);gren=Math.min(6,gren+1);startWave()}else if(between<.1){$("big").textContent="تم صدّ الموجة "+W;$("sub").textContent="جاهز للتالية… +35 صحة، +60 ذخيرة";bigT=3.5}}
  for(let i=M.length-1;i>=0;i--)mUp(M[i],dt);
- spitUp(dt);grUp(dt);swUp(dt);pkUp(dt);
+ spitUp(dt);grUp(dt);swUp(dt);pkUp(dt);fxUp(dt);
  if(coreHp<CMAX*.3)CL.intensity=3+Math.sin(tNow*10)*2;else CL.intensity=3+Math.sin(tNow*2)*.5;
  core.userData.r0.rotation.z+=dt*.8;core.userData.r1.rotation.z-=dt*1.1;core.userData.r2.rotation.z+=dt*1.5;core.userData.cy.material.emissiveIntensity=.8+coreHp/CMAX*1.4;
  /* حرائق المباني */
