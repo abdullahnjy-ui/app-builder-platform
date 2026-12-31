@@ -177,25 +177,45 @@ const GLASS=new THREE.MeshPhysicalMaterial({color:0xcfe8ff,roughness:.02,metalne
 const CKM={seat:new THREE.MeshStandardMaterial({color:0x1b1d22,roughness:.8}),suit:new THREE.MeshStandardMaterial({color:0x3a4a2f,roughness:.9}),helm:new THREE.MeshStandardMaterial({color:0xe8e8ea,roughness:.35,metalness:.2}),visor:new THREE.MeshStandardMaterial({color:0x151a22,roughness:.1,metalness:.8}),frame:new THREE.MeshStandardMaterial({color:0x2a2e36,roughness:.45,metalness:.8})};
 /* الطائرات: الأنف نحو -Z، مع أسطح تحكم متحركة (4) */
 function makePlane(col,acc){
- const g=new THREE.Group(),M=Mat;
- const body=new THREE.Mesh(new THREE.CylinderGeometry(.55,.4,4.4,14),M(col));body.rotation.x=Math.PI/2;g.add(body);
- const nose=new THREE.Mesh(new THREE.ConeGeometry(.55,1.5,14),M(acc));nose.rotation.x=-Math.PI/2;nose.position.z=-2.9;g.add(nose);
- const wing=new THREE.Mesh(new THREE.BoxGeometry(6.4,.14,1.1),M(col));wing.position.set(0,0,-.1);g.add(wing);
- const ail=[];for(const sx of[-1,1]){const pv=new THREE.Group();pv.position.set(sx*2.35,0,.45);const a=new THREE.Mesh(new THREE.BoxGeometry(1.7,.1,.42),M(acc));a.position.z=.2;pv.add(a);g.add(pv);ail.push(pv);
-  const tip=new THREE.Mesh(new THREE.BoxGeometry(.5,.16,1.5),M(acc));tip.position.set(sx*3.1,0,.1);g.add(tip)}
- for(const sx of[-.55,.55]){const f=new THREE.Mesh(new THREE.BoxGeometry(.1,1.1,1),M(col));f.position.set(sx,.6,1.9);f.rotation.z=-sx*.25;g.add(f)}
- for(const sx of[-.62,.62]){const n=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,1.2),M(0x20242c,.7,.2));n.position.set(sx,-.1,-.5);g.add(n)}
- const el=[];for(const sx of[-1,1]){const pv=new THREE.Group();pv.position.set(sx*.95,.2,2.25);const a=new THREE.Mesh(new THREE.BoxGeometry(1.2,.08,.45),M(acc));a.position.z=.2;pv.add(a);g.add(pv);el.push(pv)}
- const tp=new THREE.Mesh(new THREE.BoxGeometry(2.4,.1,.8),M(col));tp.position.set(0,.2,1.8);g.add(tp);
- const cp=new THREE.Group();cp.position.set(0,.45,-.6);g.add(cp);
+ const g=new THREE.Group(),j=new THREE.Group(),M=Mat;j.scale.setScalar(.82);g.add(j);
+ /* جسم انسيابي: مخروط أنف مدبب يتسع ثم يضيق نحو العادم */
+ const pr=[[0,-4.6],[.1,-4.3],[.26,-3.6],[.46,-2.6],[.6,-1.4],[.66,0],[.62,1.4],[.52,2.8],[.44,3.7],[.4,4.0]].map(a=>new THREE.Vector2(a[0],a[1]));
+ const fg=new THREE.LatheGeometry(pr,22);fg.rotateX(Math.PI/2);fg.scale(1.08,.78,1);
+ const body=new THREE.Mesh(fg,M(col));j.add(body);
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8,0,6.3,0,1.6),M(acc));nose.rotation.x=-Math.PI/2;nose.position.z=-4.4;j.add(nose);
+ const pit=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,.9,6),M(0x20242c,.5,.6));pit.rotation.x=Math.PI/2;pit.position.set(0,0,-4.95);j.add(pit);
+ /* جناحان مجنّحان للخلف (مثلثا الشكل) */
+ const sw=new THREE.Shape();[[.5,-1.2],[3.9,1.5],[3.9,2.3],[1.3,2.6],[.5,2.6],[-.5,2.6],[-1.3,2.6],[-3.9,2.3],[-3.9,1.5],[-.5,-1.2]].forEach((a,i)=>i?sw.lineTo(a[0],a[1]):sw.moveTo(a[0],a[1]));
+ const wg=new THREE.ExtrudeGeometry(sw,{depth:.1,bevelEnabled:false});wg.rotateX(Math.PI/2);wg.translate(0,.05,0);
+ const wing=new THREE.Mesh(wg,M(col));wing.position.y=-.08;j.add(wing);
+ const ail=[];for(const sx of[-1,1]){const pv=new THREE.Group();pv.position.set(sx*2.85,-.03,1.95);const a=new THREE.Mesh(new THREE.BoxGeometry(1.5,.07,.5),M(acc));a.position.set(0,0,.2);pv.add(a);j.add(pv);ail.push(pv);
+  const tip=new THREE.Mesh(new THREE.BoxGeometry(.12,.1,.9),M(acc));tip.position.set(sx*3.9,-.03,1.9);j.add(tip);
+  /* صاروخ تحت الجناح بمشبك */
+  const ms=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,2.1,8),M(0xdfe3e8,.4,.5));ms.rotation.x=Math.PI/2;ms.position.set(sx*2.3,-.28,.55);j.add(ms);
+  const mt=new THREE.Mesh(new THREE.ConeGeometry(.09,.35,8),M(0xd6372b,.4,.3));mt.rotation.x=-Math.PI/2;mt.position.set(sx*2.3,-.28,-.67);j.add(mt);
+  const mp=new THREE.Mesh(new THREE.BoxGeometry(.05,.2,.5),M(0x30353d,.6,.6));mp.position.set(sx*2.3,-.17,.5);j.add(mp)}
+ /* ذيلان رأسيان مائلان للخارج */
+ const fs=new THREE.Shape();[[0,0],[1.5,0],[1.15,1.6],[.5,1.6]].forEach((a,i)=>i?fs.lineTo(a[0],a[1]):fs.moveTo(a[0],a[1]));
+ for(const sx of[-1,1]){const fgm=new THREE.ExtrudeGeometry(fs,{depth:.07,bevelEnabled:false});fgm.rotateY(-Math.PI/2);fgm.translate(0,0,0);const fin=new THREE.Mesh(fgm,M(col));fin.position.set(sx*.62,.2,2.2);fin.rotation.z=-sx*.22;j.add(fin);
+  const ft=new THREE.Mesh(new THREE.BoxGeometry(.09,.3,.55),M(acc));ft.position.set(sx*.62+sx*.35,1.7,3.0);ft.rotation.z=-sx*.22;j.add(ft)}
+ /* مثبتات أفقية ومصاعد */
+ const hs=new THREE.Shape();[[.45,2.7],[2.0,3.7],[2.0,4.1],[.45,4.1],[-.45,4.1],[-2.0,4.1],[-2.0,3.7],[-.45,2.7]].forEach((a,i)=>i?hs.lineTo(a[0],a[1]):hs.moveTo(a[0],a[1]));
+ const hg=new THREE.ExtrudeGeometry(hs,{depth:.08,bevelEnabled:false});hg.rotateX(Math.PI/2);const hst=new THREE.Mesh(hg,M(col));hst.position.y=0;j.add(hst);
+ const el=[];for(const sx of[-1,1]){const pv=new THREE.Group();pv.position.set(sx*1.25,-.04,3.95);const a=new THREE.Mesh(new THREE.BoxGeometry(1.1,.06,.38),M(acc));a.position.set(0,0,.14);pv.add(a);j.add(pv);el.push(pv)}
+ /* فتحتا الهواء والعادم */
+ for(const sx of[-1,1]){const n=new THREE.Mesh(new THREE.BoxGeometry(.46,.4,1.7),M(0x1c1f25,.75,.3));n.position.set(sx*.62,-.18,-1.3);j.add(n);
+  const nz=new THREE.Mesh(new THREE.CylinderGeometry(.27,.34,.9,14,1,true),M(0x3a3f48,.45,.9));nz.rotation.x=Math.PI/2;nz.position.set(sx*.32,0,4.1);j.add(nz)}
+ /* القمرة: زجاج بطيار */
+ const cp=new THREE.Group();cp.position.set(0,.42,-2.0);cp.scale.setScalar(1.05);j.add(cp);
  const seat=new THREE.Mesh(new THREE.BoxGeometry(.34,.3,.5),CKM.seat);seat.position.set(0,-.12,.25);cp.add(seat);
  const body2=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,.3),CKM.suit);body2.position.set(0,.05,.1);cp.add(body2);
  const helm=new THREE.Mesh(new THREE.SphereGeometry(.15,12,10),CKM.helm);helm.position.set(0,.27,.0);cp.add(helm);
  const vis=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8,0,6.3,0,1.4),CKM.visor);vis.position.set(0,.27,-.06);vis.scale.set(1,.7,1);cp.add(vis);
- for(const zz of[-.55,.0,.55]){const fr=new THREE.Mesh(new THREE.TorusGeometry(.5,.022,6,20,Math.PI),CKM.frame);fr.rotation.y=Math.PI/2;fr.position.set(0,0,zz*.6);fr.scale.set(1,.7,1-Math.abs(zz)*.45);cp.add(fr)}
- const can=new THREE.Mesh(new THREE.SphereGeometry(.5,24,16),GLASS);can.scale.set(1,.7,1.7);cp.add(can);
- const fl=new THREE.Mesh(new THREE.ConeGeometry(.3,2.2,10),new THREE.MeshBasicMaterial({color:0xff9a2e,transparent:true,opacity:.85,fog:false}));fl.rotation.x=Math.PI/2;fl.position.set(0,0,3.4);g.add(fl);
- g.traverse(o=>{if(o.isMesh&&o!==fl)o.castShadow=true});can.castShadow=false;
+ for(const zz of[-.55,.0,.55]){const fr=new THREE.Mesh(new THREE.TorusGeometry(.5,.022,6,20,Math.PI),CKM.frame);fr.rotation.y=Math.PI/2;fr.position.set(0,0,zz*.8);fr.scale.set(.85,.7,1-Math.abs(zz)*.45);cp.add(fr)}
+ const can=new THREE.Mesh(new THREE.SphereGeometry(.5,24,16),GLASS);can.scale.set(.85,.62,2.3);cp.add(can);
+ /* لهب العادم */
+ const fl=new THREE.Group();for(const sx of[-1,1]){const c=new THREE.Mesh(new THREE.ConeGeometry(.24,2.2,10),new THREE.MeshBasicMaterial({color:0xff9a2e,transparent:true,opacity:.85,fog:false}));c.rotation.x=Math.PI/2;c.position.set(sx*.32,0,5.3);fl.add(c)}j.add(fl);
+ g.traverse(o=>{if(o.isMesh&&!fl.children.includes(o))o.castShadow=true});can.castShadow=false;
  g.userData={fl:fl,ail:ail,el:el,rz:0,rx:0};return g}
 function animPlane(g,roll,pitch,dt){const u=g.userData,k=Math.min(1,dt*9);u.ail[0].rotation.x=u.ail[0].rotation.x+((roll*.6)-u.ail[0].rotation.x)*k;u.ail[1].rotation.x=u.ail[1].rotation.x+((-roll*.6)-u.ail[1].rotation.x)*k;
  for(const e of u.el)e.rotation.x=e.rotation.x+((pitch*.5)-e.rotation.x)*k}
@@ -332,7 +352,7 @@ function update(dt){
 }
 
 function render(dt){
- WU.uTime.value=tNow;WU.uOff.value+=(state==='play'?sp0():22)*dt;{const hh=pos.y+6;blob.position.set(pos.x-hh*.52,-5.9,-hh*.35);blob.scale.setScalar(3.4+hh*.12);blob.material.opacity=Math.max(.08,.5-hh*.035);blob.visible=P.visible}P.userData.fl.scale.set(1,.8+Math.random()*.5,1);if(flashV>0){flashV=Math.max(0,flashV-dt*1.6);$("flash").style.opacity=flashV}
+ WU.uTime.value=tNow;WU.uOff.value+=(state==='play'?sp0():22)*dt;{const hh=pos.y+6;blob.position.set(pos.x-hh*.52,-5.9,-hh*.35);blob.scale.setScalar(3.4+hh*.12);blob.material.opacity=Math.max(.08,.5-hh*.035);blob.visible=P.visible}P.userData.fl.scale.set(1,1,.8+Math.random()*.5);if(flashV>0){flashV=Math.max(0,flashV-dt*1.6);$("flash").style.opacity=flashV}
  sunSpr.lookAt(C.position);humUpd();
  for(const s of SC){s.o.position.z+=s.s*(30+W*3)*dt*(s.s>1?.6:1);if(s.o.position.z>60){s.o.position.z-=540;s.o.position.x=(Math.random()<.5?-1:1)*(s.s>1?Math.random()*130:34+Math.random()*70)}}
  for(let i=0;i<WL.length;i++){const m=WL[i];if(i>=LINES){m.visible=false;continue}m.visible=state==="play";m.position.z+=150*dt;if(m.position.z>14){m.position.z=-80-Math.random()*20;m.position.x=(Math.random()-.5)*34;m.position.y=Math.random()*14-1}}
