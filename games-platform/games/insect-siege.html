@@ -307,7 +307,7 @@ jz.addEventListener("pointermove",function(e){if(joy.id===e.pointerId)jm(e)});
 function jend(e){if(joy.id!==e.pointerId)return;joy.id=null;joy.x=joy.y=0;kb.style.left="45px";kb.style.top="45px"}
 jz.addEventListener("pointerup",jend);jz.addEventListener("pointercancel",jend);
 cv.addEventListener("pointerdown",function(e){if(e.pointerType==="mouse")return;if(look.id===null){look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;aud()}});
-window.addEventListener("pointermove",function(e){if(e.pointerType==="mouse")return;if(look.id===e.pointerId){P.yaw-=(e.clientX-look.x)*.006;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-(e.clientY-look.y)*.006));look.x=e.clientX;look.y=e.clientY}});
+window.addEventListener("pointermove",function(e){if(e.pointerType==="mouse")return;if(look.id===e.pointerId){P.yaw-=(e.clientX-look.x)*.0028;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-(e.clientY-look.y)*.0028));look.x=e.clientX;look.y=e.clientY}});
 function lend(e){if(look.id===e.pointerId)look.id=null}window.addEventListener("pointerup",lend);window.addEventListener("pointercancel",lend);
 cv.addEventListener("mousedown",function(e){aud();if(document.pointerLockElement!==cv&&cv.requestPointerLock)try{cv.requestPointerLock()}catch(x){}if(e.button===0)mouseL=true;else if(e.button===2)fireCannon()});
 window.addEventListener("mouseup",function(e){if(e.button===0)mouseL=false});
