@@ -43,7 +43,7 @@ main{max-width:760px;margin:0 auto;padding:8px 18px 40px}
 /* سجل الأدوات: كل مرحلة لاحقة تضيف أداتها هنا بـ register */
 var TOOLS=[],cur=null;
 function $(i){return document.getElementById(i)}
-function register(t){TOOLS.push(t);render()}
+function register(t){if(!t||typeof t.id!=="string"||typeof t.title!=="string"||typeof t.mount!=="function")return;if(TOOLS.some(function(x){return x.id===t.id}))return;TOOLS.push(t);render()}
 function show(id){
  cur=id;var v=$("view");v.textContent="";
  var t=TOOLS.filter(function(x){return x.id===id})[0];
@@ -66,7 +66,7 @@ function empty(){
  var p=document.createElement("p");p.textContent="هذه صفحة التأسيس. ستظهر هنا الأدوات حين تكتمل وتُجرَّب.";
  c.appendChild(w);c.appendChild(h);c.appendChild(p);v.appendChild(c);
 }
-window.Sada={register:register};
+window.Sada=Object.freeze({register:register});
 render();
 })();
 </script>
