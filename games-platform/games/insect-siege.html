@@ -130,6 +130,13 @@ var PITCH=40,NB=3;
   var b2=a.clone();b2.material=a.material;b2.rotation.z=PI/2;b2.position.set(0,.021,ln);S.add(b2)}
 })();
 var LIM=PITCH*NB-4;
+/* سور الساحة: حد مرئي لنهاية المعركة */
+(function(){var c=document.createElement("canvas");c.width=128;c.height=128;var g=c.getContext("2d");g.fillStyle="#7d7f82";g.fillRect(0,0,128,128);for(var i=0;i<260;i++){g.fillStyle="rgba("+(Math.random()<.5?"0,0,0":"255,255,255")+","+(Math.random()*.08)+")";g.fillRect(Math.random()*128,Math.random()*128,2+Math.random()*10,2+Math.random()*6)}
+ g.fillStyle="#2b2b2b";g.fillRect(0,92,128,36);g.fillStyle="#e8b923";for(var k=-2;k<10;k++){g.beginPath();g.moveTo(k*16,128);g.lineTo(k*16+10,128);g.lineTo(k*16+26,92);g.lineTo(k*16+16,92);g.fill()}
+ g.fillStyle="rgba(0,0,0,.35)";g.fillRect(0,0,128,3);g.fillRect(63,0,2,92);
+ var t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.repeat.set(16,1);t.anisotropy=4;
+ var m=new THREE.MeshStandardMaterial({map:t,roughness:.85,metalness:.05}),a=LIM+8,b=LIM+12,H=14,E=b+2;
+ [[-E,E,a,b],[-E,E,-b,-a],[a,b,-E,E],[-b,-a,-E,E]].forEach(function(r){var w=r[1]-r[0],d=r[3]-r[2],mm=new THREE.Mesh(new THREE.BoxGeometry(w,H,d),m);mm.position.set((r[0]+r[1])/2,H/2,(r[2]+r[3])/2);mm.castShadow=true;mm.receiveShadow=true;S.add(mm);BOX.push({x0:r[0],x1:r[1],z0:r[2],z1:r[3],h:H})})})();
 /* خريطة مسارات: تسير الحشرات الأرضية في الشوارع حول المباني */
 var GN=64,GC=4,GO=-GN*GC/2,GB=new Uint8Array(GN*GN),GD=new Int16Array(GN*GN),GQ=new Int16Array(GN*GN),gT=0,gP=-1;
 (function(){for(var i=0;i<GN;i++)for(var j=0;j<GN;j++){var x0=GO+i*GC-2,x1=GO+(i+1)*GC+2,z0=GO+j*GC-2,z1=GO+(j+1)*GC+2;for(var k=0;k<BOX.length;k++){var b=BOX[k];if(x1>b.x0&&x0<b.x1&&z1>b.z0&&z0<b.z1){GB[i+j*GN]=1;break}}}})();
@@ -286,7 +293,7 @@ function update(dt){
  /* حركة اللاعب */
  var mx=joy.x+((KEY.KeyD?1:0)-(KEY.KeyA?1:0)),mz=joy.y+((KEY.KeyW?1:0)-(KEY.KeyS?1:0)),ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml}
  var sy=Math.sin(P.yaw),cy=Math.cos(P.yaw),sp=9;
- P.x+=(mz*-sy+mx*cy)*sp*dt;P.z+=(mz*-cy-mx*sy)*sp*dt;P.x=Math.max(-LIM,Math.min(LIM,P.x));P.z=Math.max(-LIM,Math.min(LIM,P.z));
+ P.x+=(mz*-sy+mx*cy)*sp*dt;P.z+=(mz*-cy-mx*sy)*sp*dt;P.x=Math.max(-LIM-3,Math.min(LIM+3,P.x));P.z=Math.max(-LIM-3,Math.min(LIM+3,P.z));
  var pp={x:P.x,y:1,z:P.z};pushOut(pp,.7);P.x=pp.x;P.z=pp.z;
  P.kick=Math.max(0,P.kick-dt*6);P.shake=Math.max(0,P.shake-dt*1.6);
  var fx0=-sy,fz0=-cy,cd=4.2,cxp=P.x,czp=P.z,chh=Math.max(1.6,2.5-P.pitch*1.4);
