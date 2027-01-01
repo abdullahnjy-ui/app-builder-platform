@@ -104,6 +104,8 @@ try{const es=new THREE.Scene(),sk=new THREE.Mesh(new THREE.SphereGeometry(50,24,
  const sn=new THREE.Mesh(new THREE.SphereGeometry(4,12,8),new THREE.MeshBasicMaterial({color:0xfff2c8}));sn.position.set(-30,28,-30);es.add(sn);
  const pm=new THREE.PMREMGenerator(R);ENV=pm.fromScene(es,.03).texture;pm.dispose()}catch(e){ENV=null}
 let camMode="third",ckOn=false,dashT=0;
+function camZ(){const t=Math.tan((C.aspect<.8?72:62)*Math.PI/360)*C.aspect;return Math.max(10.5,Math.min(20,11.5/t))}
+function xLim(){if(ckOn)return FX.x;const h=Math.tan((C.aspect<.8?72:62)*Math.PI/360)*C.aspect*camZ();return Math.min(FX.x,Math.max(3,h-3.6))}
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);C.aspect=w/h;C.fov=(w/h<0.8?72:62)+(ckOn?14:0)+bkF;C.updateProjectionMatrix()}
 addEventListener("resize",resize);
 
@@ -743,7 +745,7 @@ function hurt(d){if(shT>0){flashV=.2;sfx("pick");return}flashV=.6;hp-=d;chEv("hi
 function update(dt){
  const ix=joy.x+(K.r-K.l),iy=-joy.y+(K.u-K.d);
  vel.x+=(ix*26-vel.x)*Math.min(1,dt*7);vel.y+=(iy*16-vel.y)*Math.min(1,dt*7);
- pos.x=Math.max(-FX.x,Math.min(FX.x,pos.x+(vel.x+windV)*dt));pos.y=Math.max(FX.ymin,Math.min(FX.ymax,pos.y+vel.y*dt));
+ {const xl=xLim();pos.x=Math.max(-xl,Math.min(xl,pos.x+(vel.x+windV)*dt))}pos.y=Math.max(FX.ymin,Math.min(FX.ymax,pos.y+vel.y*dt));
  /* 4) تحريك متقدم: نابض للميلان والانحدار + حركة الجنيحات */
  const U=P.userData;U.rz+=((-vel.x*.022)-U.rz)*Math.min(1,dt*6);U.rx+=((vel.y*.02)-U.rx)*Math.min(1,dt*6);
  P.position.set(pos.x,pos.y,0);P.rotation.z=U.rz;P.rotation.x=U.rx;animPlane(P,ix,iy,dt);
@@ -807,7 +809,7 @@ function render(dt){
  if(ck!==ckOn){ckOn=ck;for(const q of P.userData.pilot)q.visible=!ck;$("ck").classList.toggle("hide",!ck);resize()}
  if(ck){const U=P.userData,rr=U.rz*1.1;C.up.set(-Math.sin(rr),Math.cos(rr),0);C.position.set(pos.x+sx*.5,pos.y+.85+sy*.5+Math.sin(tNow*9)*.01,-1.2);C.lookAt(pos.x+vel.x*.02,pos.y+.75+U.rx*-6-gl*6,-40);
   dashT-=dt;if(dashT<=0){dashT=.1;drawDash();$("spd").textContent=Math.round(sp0()*18);$("alt").textContent=Math.round((pos.y+6)*60)}}
- else{C.up.set(0,1,0);C.position.set(pos.x*.9+sx,pos.y*.5+3.4+gl*3.4+sy,10.5);C.lookAt(pos.x*.9,pos.y*.5+1.6-gl*9,-24)}
+ else{C.up.set(0,1,0);C.position.set(sx,5.4+gl*3.4+sy,camZ());C.lookAt(0,3.6-gl*9,-24)}
  R.render(S,C)}
 /* 10) ضبط الجودة تلقائياً: خفض عند بطء الإطارات، ورفع بعد ثبات طويل */
 let qBan=9,qBanT=0;
