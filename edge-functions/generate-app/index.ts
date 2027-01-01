@@ -29,7 +29,9 @@ function checkApp(html: string, desc: string): string[] {
   const chatLike = /محادث|دردش|رسال|رسائل|شات|chat|سؤال|اسأل|مساعد/i.test(desc);
   if ((hasMic || (hasText && chatLike)) && !hasSend) w.push("no-send-button");
   if (/<(?:script|link|img|iframe)\b[^>]*(?:src|href)=["']?https?:/i.test(html)) w.push("external-resource");
-  if (/\b(?:localStorage|sessionStorage)\b|document\.cookie|\b(?:alert|confirm|prompt)\s*\(/.test(html)) w.push("forbidden-api");
+  // بعد أن يحقن autoFix شريط التنبيه يصير alert يعمل ومرئياً فلا نعدّه ممنوعاً (confirm وprompt يبقيان ممنوعين)
+  const src = /data-ab=["']alert-toast/.test(html) ? html.replace(/\balert\s*\(/g, "") : html;
+  if (/\b(?:localStorage|sessionStorage)\b|document\.cookie|\b(?:alert|confirm|prompt)\s*\(/.test(src)) w.push("forbidden-api");
   if (!/name=["']viewport["']/i.test(html)) w.push("no-viewport");
   if (!/dir=["']rtl["']/i.test(html)) w.push("no-rtl");
   return w;
@@ -53,9 +55,32 @@ function autoFix(html: string): { html: string; fixed: string[] } {
     h = h.replace(/<html\b([^>]*)>/i, (_m, a) => "<html" + a + add + ">");
     fixed.push("rtl");
   }
+  // للحقنين الجديدين فقط (كتلة viewport أعلاه بقيت حرفياً كما كانت): يضع النص بعد وسم charset إن كان في أول 1024 بايت كي لا يُدفع خارج نطاق قراءة الترميز، وإلا في أول <head> (أو ينشئه) ليسبق سكربتات التطبيق
+  const put = (x: string) => {
+    const cs = /<meta\b[^>]*charset[^>]*>/i, at = h.search(cs);
+    if (at >= 0 && at < 1024) h = h.replace(cs, (m) => m + x);
+    else if (/<head\b[^>]*>/i.test(h)) h = h.replace(/<head\b[^>]*>/i, (m) => m + x);
+    else if (/<html\b[^>]*>/i.test(h)) h = h.replace(/<html\b[^>]*>/i, (m) => m + "<head>" + x + "</head>");
+    else if (/<!doctype[^>]*>/i.test(h)) h = h.replace(/<!doctype[^>]*>/i, (m) => m + x);
+    else h = x + h;
+  };
+  // إرسال <form> داخل الإطار يعيد تحميل الصفحة ويمسح كل الحالة: نمنع الإرسال الافتراضي فقط (معالجات التطبيق تعمل كما هي)
+  if (/<form\b/i.test(h) && !/data-ab=["']form-guard/.test(h)) {
+    put('<script data-ab="form-guard">document.addEventListener("submit",function(e){e.preventDefault()},true)</script>');
+    fixed.push("form-guard");
+  }
+  // alert في الإطار المعزول لا يُعرض أبداً فتضيع رسائل التحقق: نعرضها شريطاً مؤقتاً (confirm وprompt لا يمكن تعويضهما هنا)
+  if (/\balert\s*\(/.test(h) && !/data-ab=["']alert-toast/.test(h) && !/window\.alert\s*=/.test(h)) {
+    put('<script data-ab="alert-toast">window.alert=function(m){try{var d=document,t=d.getElementById("ab-toast");if(!t){t=d.createElement("div");t.id="ab-toast";t.setAttribute("role","status");t.style.cssText="position:fixed;left:12px;right:12px;bottom:16px;z-index:2147483647;pointer-events:none;padding:12px 16px;border-radius:12px;background:#1f2937;color:#fff;font:16px/1.6 sans-serif;text-align:center;direction:rtl";(d.body||d.documentElement).appendChild(t)}t.textContent=String(m);t.style.display="block";clearTimeout(t.h);t.h=setTimeout(function(){t.style.display="none"},4000)}catch(e){}}</script>');
+    fixed.push("alert-toast");
+  }
   return { html: h, fixed };
 }
 
+// دالة قراءة الأرقام التي يُطلب من النموذج نسخها حرفياً في التطبيقات (مصدر واحد تختبره qa/test.mjs، فلا تُنسخ يدوياً في الموجّه).
+// القواعد: ٠-٩ و۰-۹ تُحوَّل؛ «٫» عشرية دائماً؛ «٬» (فاصل الآلاف العربي) ومسافة بين مجموعات من ثلاث خانات تُحذفان، و«،» تُقرأ فاصلة؛ آخر فاصل عشرية ما لم يتكرر (فيكون آلافاً)؛
+// فاصل واحد تليه ثلاث خانات بالضبط وقبله 1-3 خانات لا تبدأ بصفر (1,250 أو 1.500) غامض: يعيد NaN بدل تخمين صامت بخطأ ألف ضعف؛ وما ليس رقماً يعيد NaN.
+const NUM_HELPER = "const toNum=s=>{s=String(s).trim().replace(/[٠-٩۰-۹]/g,d=>d.charCodeAt(0)&15).replace(/،/g,',').replace(/([0-9])[\\s٬](?=[0-9]{3}([^0-9]|$))/g,'$1');if(/^-?[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(s))return NaN;s=s.replace(/٫/g,'.');const k=s.match(/[.,]/g)||[],L=k.pop(),c=k.includes(L)?'':L,i=c?s.lastIndexOf(c):s.length,t=s.slice(0,i),f=c?s.slice(i+1):'';return /^-?([0-9]*|[0-9]{1,3}(,[0-9]{3})+|[0-9]{1,3}([.][0-9]{3})+)$/.test(t)&&/^[0-9]*$/.test(f)?parseFloat(t.replace(/[.,]/g,'')+(c?'.'+f:'')):NaN};";
 const SYSTEM_BASE = `أنت مهندس واجهات يبني تطبيقات ويب صغيرة جاهزة للعمل من وصف المستخدم.
 أخرج ردك بهذه الصيغة فقط:
 السطر الأول: NAME: اسم قصير للتطبيق بالعربية (حتى 28 حرفاً)
@@ -284,7 +309,17 @@ function drawRuins(c,w,h,sc){c.fillStyle="#1e2530";c.fillRect(0,0,w,h);c.fillSty
 - لكل قائمة أو شاشة بيانات حالة فارغة، ورسالة خطأ لطيفة، وحالة تحميل عند الحاجة. والنصوص الطويلة تلتف في أسطر ولا تكسر التصميم.
 - عناصر HTML دلالية، وكل خانة لها label، وتركيز لوحة المفاتيح ظاهر، وأزرار الأيقونات لها aria-label.
 - اكتب كوداً مختصراً: لا يتجاوز نحو 450 سطراً، بلا تعليقات ولا تكرار، مع إنجاز كل الوظائف المطلوبة. الإيجاز يجعل البناء أسرع.
-- أي تطبيق فيه خانة كتابة لمحادثة أو رسائل أو أسئلة (أو مايك) يجب أن يحوي زراً ظاهراً من نوع button نصه «إرسال»، ومفتاح Enter يرسل أيضاً. المايك يملأ الخانة فقط ولا يرسل تلقائياً أبداً.`;
+- أي تطبيق فيه خانة كتابة لمحادثة أو رسائل أو أسئلة (أو مايك) يجب أن يحوي زراً ظاهراً من نوع button نصه «إرسال»، ومفتاح Enter يرسل أيضاً. المايك يملأ الخانة فقط ولا يرسل تلقائياً أبداً.
+
+إضافات لتطبيقات الأدوات والنماذج والقوائم والحاسبات والحجوزات واللوحات. لا تُطبَّق على الألعاب ولا على أي شاشة لعب، وإن جمع الطلب بين لعبة وأداة فقواعد الألعاب أعلاه لها الأولوية:
+- الأحداث: ضع <script> في آخر body واربط الأزرار بـ addEventListener، وأزرار الإجراء type="button". إرسال <form> يعيد تحميل الصفحة ويمسح كل الحالة، فلا تستعمله إلا مع e.preventDefault() في حدث submit. لا تستدعِ من onclick دالة معرّفة داخل دالة أخرى.
+- بدل alert وconfirm وprompt (لا تعمل هنا، وconfirm يرجع false دائماً فيبدو زر الحذف ميتاً): اعرض رسائل النجاح والخطأ والتحقق داخل الصفحة في عنصر role="status" قرب الخانة أو الزر، وللحذف اعرض داخل الصفحة زرّي «تأكيد الحذف» و«إلغاء».
+- الأرقام: خانات الأرقام type="text" inputmode="decimal" (type="number" يرفض الأرقام العربية ٠-٩). حوّل القيمة قبل أي حساب بهذه الدالة حرفياً وبهذا الاسم: ${NUM_HELPER} وهي تفهم ٣٫٥ و3,5 و1.234,5 و1,234.5، وتعيد NaN لما ليس رقماً وللغامض مثل 1,250 (ألف ومئتان وخمسون أم واحد فاصلة 250؟). إن أعادت NaN فلا تحسب، واعرض بجانب الخانة «الرقم غير واضح: اكتبه بلا فاصلة آلاف، مثل 1250 (ألف ومئتان وخمسون) أو 1.25 (واحد وربع)». لا تعرض NaN أبداً ولا تعرّف اسم toNum مرة ثانية. خزّن الأرقام أرقاماً ونسّقها عند العرض فقط بأسلوب واحد في الصفحة كلها، وقرّب كل ناتج حسابي قبل عرضه إلى خانتين عشريتين على الأكثر مثل Math.round(x*100)/100 (وإلا ظهر 30.299999999999997).
+- التخطيط عند 360px بلا تمرير أفقي: *{box-sizing:border-box}، وأبناء flex وgrid لهم min-width:0 وoverflow-wrap:anywhere، والجداول داخل div بـ overflow-x:auto، وارتفاع الصفحة min-height:100vh ثم min-height:100dvh.
+- الخانات وselect وtextarea بخط 16px على الأقل (أقل من ذلك يكبّر آيفون الصفحة عند الكتابة) وارتفاع 44px، وكل عنصر لمس لا يقل عن 44×44px وبينه وبين جاره 8px.
+- بعد كل إضافة أو حفظ أو حذف: حدّث القائمة فوراً وأظهر رسالة قصيرة وفرّغ الخانة، وإن استعملت appDB.save فعطّل الزر حتى يرد. تحقّق من المدخلات (فارغ، سالب، تاريخ خاطئ) برسالة عربية بجانب الخانة.
+- نص المستخدم يُعرض بـ textContent لا innerHTML (وإلا كسره حرف < أو &). نصوص الأزرار أفعال قصيرة وواضحة مثل «أضف مصروفاً» و«احفظ» و«احسب».
+- لا تدّعِ في الواجهة ما لا يفعله التطبيق: لا دفع حقيقي ولا إشعارات ولا رسائل SMS أو بريد أو توصيل أو اتصال. اكتب ما حدث فعلاً مثل «سُجّل الطلب في التطبيق»، ولا تكتب «تم الحفظ» إلا بعد نجاح appDB.save.`;
 const REPO = "abdullahnjy-ui/app-builder-platform";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JOB_MAX_MS = 28 * 60_000;
