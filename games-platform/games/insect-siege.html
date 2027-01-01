@@ -319,6 +319,13 @@ function update(dt){
   if(!d.fly&&dist>14){var c0=gcell(e.x)+gcell(e.z)*GN,ci0=c0%GN,cj0=(c0/GN)|0,bv=GD[c0],bi=-1;
    for(var ax=-1;ax<=1;ax++)for(var az=-1;az<=1;az++){if(!ax&&!az)continue;var ni=ci0+ax,nj=cj0+az;if(ni<0||nj<0||ni>=GN||nj>=GN)continue;if(ax&&az&&(GB[ci0+ax+cj0*GN]||GB[ci0+(cj0+az)*GN]))continue;var nn=ni+nj*GN;if(GD[nn]<bv){bv=GD[nn];bi=nn}}
    if(bi>=0){tx=GO+(bi%GN)*GC+GC/2-e.x;tz=GO+((bi/GN)|0)*GC+GC/2-e.z}}
+  if(!d.boss){/* سرب: تماسك مع الجيران القريبين وتباعد عن المتلاصقين */
+   var ccx=0,ccz=0,cn=0,ssx=0,ssz=0;
+   for(var jj=0;jj<ENM.length;jj++){var nb=ENM[jj];if(nb===e||nb.dead||nb.d.boss)continue;var ox=nb.x-e.x,oz=nb.z-e.z,o2d=ox*ox+oz*oz;
+    if(o2d<144){ccx+=ox;ccz+=oz;cn++}var sr=(d.r+nb.d.r)*1.3;if(o2d<sr*sr&&o2d>1e-4){var od=Math.sqrt(o2d);ssx-=ox/od*(sr-od);ssz-=oz/od*(sr-od)}}
+   var tl0=Math.hypot(tx,tz)||1;tx/=tl0;tz/=tl0;
+   if(cn>1){var cl0=Math.hypot(ccx,ccz)||1;tx+=ccx/cl0*.22;tz+=ccz/cl0*.22}
+   tx+=ssx*.9;tz+=ssz*.9}
   var tl=Math.hypot(tx,tz)||1;e.yaw=Math.atan2(tx,tz);
   if(dist>d.reach*.8){e.x+=tx/tl*mvs*dt;e.z+=tz/tl*mvs*dt}
   if(d.fly){var gy=dist<d.reach*2?1.8+d.r*.4:d.fly+Math.sin(t*2+e.ph)*.8;var gh=heightAt(e.x,e.z);if(gh+2.2>gy)gy=gh+2.2;e.y+=(gy-e.y)*Math.min(1,dt*2.5)}
