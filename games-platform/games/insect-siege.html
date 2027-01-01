@@ -257,7 +257,7 @@ function startStage(s,retry){stage=s;wave=1;setLook(s);P.x=0;P.z=FORT?LIM-8:0;P.
 function rmBug(g){g.traverse(function(o){if(o.isInstancedMesh)o.dispose()});S.remove(g)}
 function clearEnemies(){for(var i=0;i<ENM.length;i++)rmBug(ENM[i].g);ENM.length=0;for(i=0;i<PK.length;i++)S.remove(PK[i].m);PK.length=0}
 function crates(n){for(var i=0;i<n;i++){var a=rr(0,6.283),d=rr(10,24),x=P.x+Math.cos(a)*d,z=P.z+Math.sin(a)*d;if(Math.abs(x)>LIM||Math.abs(z)>LIM||heightAt(x,z)>0)continue;drop(x,z,Math.random()<.2?"med":"ammo")}}
-function endOver(win){if(state==="over"||state==="win")return;state=win?"win":"over";$("boss").style.display="none";document.exitPointerLock&&document.exitPointerLock();
+function endOver(win){if(state==="over"||state==="win")return;if(SC)toggleScope();C.fov=72;C.updateProjectionMatrix();KF=1;state=win?"win":"over";$("boss").style.display="none";document.exitPointerLock&&document.exitPointerLock();
  if(win){$("t").textContent="انتصرت!";$("m").textContent="سقط ملك الجعران وتفرّقت الحشرات المتبقية. عادت المدينة إلى أهلها بفضلك. نتيجتك "+score+" نقطة.";$("go").textContent="العب من جديد"}
  else{$("t").textContent="سقط المقاتل";$("m").textContent="غلبتك الحشرات هذه المرة. ستبدأ من المرحلة «"+STG[stage].n+"». نتيجتك "+score+" نقطة.";$("go").textContent="حاول مرة أخرى"}
  $("s").textContent="";$("ov").hidden=false}
@@ -279,7 +279,7 @@ function fireMG(){if(FORT){fireSniper();return}if(W.cd>0||W.rel>0||!live())retur
  if(h.e){hurtE(h.e,9,0);$("cross").className="hit"}else puff(end,2,0xffd070,.4,3,.2,-6);
  nz(.07,.5,1800);tn(140,60,.08,.25,"square");if(W.mag<=0)reload()}
 function reload(){if(FORT){reloadSN();return}if(W.rel>0||W.mag>=W.mx||W.res<=0)return;W.rel=1.5;nz(.05,.5,3000);setTimeout(function(){nz(.05,.5,2400)},700)}
-function fireCannon(){if(FORT){toggleScope();return}if(CN.cd>0||!live())return;if(CN.mag<=0){if(CN.res>0){CN.mag=Math.min(10,CN.res);CN.res-=CN.mag}else return}
+function fireCannon(){if(FORT){if(live())toggleScope();return}if(CN.cd>0||!live())return;if(CN.mag<=0){if(CN.res>0){CN.mag=Math.min(10,CN.res);CN.res-=CN.mag}else return}
  CN.cd=1.5;CN.mag--;var h=shootRay(.004),end=h.o.clone().add(h.d.clone().multiplyScalar(h.t)),tip=tipCN();tracer(tip,end);
  P.kick=1;P.shake=.5;boom(end,7,150);if(CN.mag<=0&&CN.res>0){CN.mag=Math.min(10,CN.res);CN.res-=CN.mag}}
 function fireSniper(){if(SN.cd>0||SN.rel>0||!live())return;if(SN.mag<=0){reloadSN();return}
@@ -386,7 +386,7 @@ cv.addEventListener("contextmenu",function(e){e.preventDefault()});
 window.addEventListener("mousemove",function(e){if(document.pointerLockElement===cv){P.yaw-=e.movementX*.0025*KF;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-e.movementY*.0025*KF))}});
 window.addEventListener("keydown",function(e){KEY[e.code]=1;if(e.code==="KeyR")reload();if(e.code==="KeyF")fireCannon()});
 window.addEventListener("keyup",function(e){KEY[e.code]=0});
-$("go").addEventListener("click",function(){aud();$("ov").hidden=true;if(state==="win"){FORT=false;score=0;P.hp=100;W.res=200;CN.res=14;W.mag=40;CN.mag=10;startStage(0)}
+$("go").addEventListener("click",function(){aud();$("ov").hidden=true;if(state==="win"){if(FORT){SN.mag=6;SN.res=42;SN.rel=0}score=0;P.hp=100;W.res=200;CN.res=14;W.mag=40;CN.mag=10;startStage(0)}
  else if(state==="over"){if(FORT){SN.mag=6;SN.res=Math.max(SN.res,30);SN.rel=0}P.hp=100;W.mag=40;W.res=Math.max(W.res,150);CN.mag=10;CN.res=Math.max(CN.res,10);startStage(stage,true)}
  else{FORT=false;score=0;P.hp=100;startStage(0)}});
 $("go2").addEventListener("click",function(){aud();$("ov").hidden=true;FORT=true;score=0;P.hp=100;SN.mag=6;SN.res=42;SN.rel=0;SN.cd=0;W.res=200;CN.res=14;W.mag=40;CN.mag=10;startStage(0)});
