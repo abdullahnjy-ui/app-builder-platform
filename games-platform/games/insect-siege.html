@@ -197,7 +197,7 @@ function buildQueue(){var n=6+stage*2+wave*3;Q=[];for(var i=0;i<n;i++)Q.push(pic
 /* مراحل وموجات */
 function banner(t,sec){var b=$("ban");b.textContent=t;b.style.display="block";cardT=sec;}
 function setLook(s){var L=STG[s],c=new THREE.Color(L.sky);S.background=c;S.fog=new THREE.Fog(c,L.fog[0],L.fog[1]);hemi.intensity=L.hemi;sun.intensity=L.sun;sun.color.setHex(L.sunc);torch.intensity=L.torch;for(var i=0;i<BM.length;i++)BM[i].emissiveIntensity=L.night*1.3}
-function startStage(s){stage=s;wave=1;setLook(s);P.x=0;P.z=0;P.y=1.7;if(s>0){P.hp=Math.min(100,P.hp+35);W.res=Math.min(400,W.res+120);CN.res=Math.min(30,CN.res+8)}
+function startStage(s,retry){stage=s;wave=1;setLook(s);P.x=0;P.z=0;P.y=1.7;if(s>0&&!retry){P.hp=Math.min(100,P.hp+35);W.res=Math.min(400,W.res+120);CN.res=Math.min(30,CN.res+8)}
  clearEnemies();buildQueue();bossE=null;banner("المرحلة "+(s+1)+": "+STG[s].n+" — "+STG[s].r,3.2);state="card";crates(3)}
 function clearEnemies(){for(var i=0;i<ENM.length;i++)S.remove(ENM[i].g);ENM.length=0;for(i=0;i<PK.length;i++)S.remove(PK[i].m);PK.length=0}
 function crates(n){for(var i=0;i<n;i++){var a=rr(0,6.283),d=rr(10,24),x=P.x+Math.cos(a)*d,z=P.z+Math.sin(a)*d;if(Math.abs(x)>LIM||Math.abs(z)>LIM||heightAt(x,z)>0)continue;drop(x,z,Math.random()<.2?"med":"ammo")}}
@@ -316,7 +316,7 @@ window.addEventListener("mousemove",function(e){if(document.pointerLockElement==
 window.addEventListener("keydown",function(e){KEY[e.code]=1;if(e.code==="KeyR")reload();if(e.code==="KeyF")fireCannon()});
 window.addEventListener("keyup",function(e){KEY[e.code]=0});
 $("go").addEventListener("click",function(){aud();$("ov").hidden=true;if(state==="win"){score=0;P.hp=100;W.res=200;CN.res=14;W.mag=40;CN.mag=10;startStage(0)}
- else if(state==="over"){P.hp=100;W.mag=40;W.res=Math.max(W.res,150);CN.mag=10;CN.res=Math.max(CN.res,10);startStage(stage)}
+ else if(state==="over"){P.hp=100;W.mag=40;W.res=Math.max(W.res,150);CN.mag=10;CN.res=Math.max(CN.res,10);startStage(stage,true)}
  else{score=0;P.hp=100;startStage(0)}});
 /* حلقة */
 setLook(0);var last=0;
