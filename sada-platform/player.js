@@ -81,5 +81,6 @@ function mount(v){
  el.list=mk("ul","plist");c.appendChild(el.list);
  el.clear=mk("button","btn","مسح القائمة");el.clear.type="button";el.clear.addEventListener("click",clearAll);c.appendChild(el.clear);
  v.appendChild(c);list();ui()}
+window.SadaPlayer={audio:audio,hasTrack:function(){return idx>=0}};
 window.Sada.register({id:"player",title:"المشغّل",mount:mount});
 })();
