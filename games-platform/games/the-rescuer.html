@@ -46,7 +46,7 @@ function snd(f,d,v){try{if(!au)au=new (window.AudioContext||window.webkitAudioCo
 function mk(stage){return{run:false,t:0,stage:stage,h:{x:VW/2,z:0,vz:0,hp:100,f:1,atk:0,cool:0,hit:0,inv:0,w:0},en:[],pk:[],left:ST[stage].e,boss:ST[stage].boss,sp:.8,clr:0,fx:[]}}
 S=mk(0);
 function spawn(isBoss){var side=Math.random()<.5?-1:1;S.en.push({x:side<0?-30:VW+30,hp:isBoss?130:30,mx:isBoss?130:30,f:-side,st:"walk",t:0,boss:isBoss,dead:0,w:Math.random()*6,sp:(isBoss?62:48)+S.stage*9})}
-function start(stage){S=mk(stage);S.run=true;ov.hidden=true}
+function start(stage){mode="play";S=mk(stage);S.run=true;ov.hidden=true}
 function show(t,m,b){document.getElementById("t").textContent=t;document.getElementById("m").textContent=m;document.getElementById("go").textContent=b;ov.hidden=false}
 var mode="start";
 document.getElementById("go").addEventListener("click",function(){
@@ -58,9 +58,9 @@ function hold(id,k){var b=document.getElementById(id);
  b.addEventListener("pointerdown",on);b.addEventListener("pointerup",off);b.addEventListener("pointercancel",off);b.addEventListener("pointerleave",off);
  b.addEventListener("contextmenu",function(e){e.preventDefault()})}
 hold("bl","l");hold("br","r");hold("bj","j");hold("ba","a");
-var KM={ArrowLeft:"l",a:"l",A:"l",ArrowRight:"r",d:"r",D:"r",ArrowUp:"j",w:"j",W:"j"," ":"j",j:"a",J:"a",k:"a",K:"a",x:"a",X:"a"};
-window.addEventListener("keydown",function(e){var k=KM[e.key];if(!k)return;e.preventDefault();if(!in_[k]&&(k==="j"||k==="a"))S["p"+k]=1;in_[k]=1});
-window.addEventListener("keyup",function(e){var k=KM[e.key];if(k)in_[k]=0});
+var KM={ArrowLeft:"l",KeyA:"l",ArrowRight:"r",KeyD:"r",ArrowUp:"j",KeyW:"j",Space:"j",KeyJ:"a",KeyK:"a",KeyX:"a"};
+window.addEventListener("keydown",function(e){var k=KM[e.code];if(!k)return;e.preventDefault();if(!in_[k]&&(k==="j"||k==="a"))S["p"+k]=1;in_[k]=1});
+window.addEventListener("keyup",function(e){var k=KM[e.code];if(k)in_[k]=0});
 function hurtHero(d,from){var h=S.h;if(h.inv>0||h.z>34)return;h.hp-=d;h.hit=.3;h.inv=.7;h.x+=(h.x<from?-1:1)*16;snd(120,.2,.08);
  if(h.hp<=0){h.hp=0;S.run=false;mode="lose";show("سقط المغامر","لا بأس، قم وحاول مرة أخرى. ستبدأ من المرحلة «"+ST[S.stage].n+"».","حاول مرة أخرى")}}
 function update(dt){
