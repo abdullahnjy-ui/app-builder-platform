@@ -125,23 +125,40 @@ function flow(px,pz){var s0=gcell(px)+gcell(pz)*GN,h=0,t=0;GD.fill(32000);GD[s0]
 /* الحشرات */
 var SPH=new THREE.SphereGeometry(1,16,12),CYL=new THREE.CylinderGeometry(1,1,1,6),CON=new THREE.ConeGeometry(1,1,8);
 function mt(c,m,r,e){return new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:m,roughness:r},e||{}))}
+/* خريطة انعكاس بسيطة (سماء وشمس) تجعل أجسام الحشرات المعدنية تعكس الضوء */
+var ENV=(function(){var pm=new THREE.PMREMGenerator(R),es=new THREE.Scene();
+ es.add(new THREE.Mesh(new THREE.SphereGeometry(10,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,vertexShader:"varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:"varying vec3 p;void main(){vec3 n=normalize(p);vec3 c=mix(vec3(.16,.14,.12),vec3(.5,.66,.95),smoothstep(-.25,.8,n.y));c+=vec3(1.,.9,.7)*smoothstep(.9,.99,dot(n,normalize(vec3(.4,.8,.3))))*2.;c+=vec3(.9,.95,1.)*smoothstep(.93,.99,dot(n,normalize(vec3(-.7,.3,-.4))))*1.5;gl_FragColor=vec4(c,1.);}"})));
+ var t=pm.fromScene(es,.02).texture;pm.dispose();return t})();
+var MTL=[];
+function mp(c,m,r,e){var o=new THREE.MeshPhysicalMaterial(Object.assign({color:c,metalness:m,roughness:r,clearcoat:1,clearcoatRoughness:.08,envMap:ENV,envMapIntensity:1.2},e||{}));MTL.push(o);return o}
 function stripe(c1,c2){return cv2(8,64,function(x,w,h){for(var i=0;i<8;i++){x.fillStyle=i%2?c2:c1;x.fillRect(0,i*8,w,8)}})}
-var MT={roach:mt(0x3b1d0c,.35,.3),roachQ:mt(0x64150f,.4,.28),ant:mt(0x2c0e08,.25,.4),wasp:mt(0x17130a,.2,.4),waspQ:mt(0x2a2008,.3,.35),beet:mt(0x17402e,.75,.2),beetK:mt(0x7a5e12,.85,.18),mant:mt(0x3f7a22,.2,.45),
- st:mt(0xffffff,.1,.4,{map:stripe("#f2c20f","#141008")}),stQ:mt(0xffffff,.2,.35,{map:stripe("#ffd84a","#2a1800")}),leg:mt(0x1a0f08,.2,.5),
+var MT={roach:mp(0x3b1d0c,.6,.2),roachQ:mp(0x64150f,.65,.18),ant:mp(0x2c0e08,.55,.22),wasp:mp(0x17130a,.6,.2),waspQ:mp(0x2a2008,.7,.16),beet:mp(0x17402e,.9,.12),beetK:mp(0x7a5e12,.95,.1),mant:mp(0x3f7a22,.6,.18),
+ st:mp(0xffffff,.4,.25,{map:stripe("#f2c20f","#141008")}),stQ:mp(0xffffff,.5,.2,{map:stripe("#ffd84a","#2a1800")}),leg:mt(0x1a0f08,.2,.5),
  wing:new THREE.MeshStandardMaterial({color:0xd8ecff,transparent:true,opacity:.35,side:THREE.DoubleSide,roughness:.1,depthWrite:false}),eye:new THREE.MeshBasicMaterial({color:0xff2a00})};
+var BRM=mt(0x140a05,.1,.75),SPN=new THREE.ConeGeometry(.02,.32,4);SPN.translate(0,.16,0);
+var _m4=new THREE.Matrix4(),_q4=new THREE.Quaternion(),_p4=new THREE.Vector3(),_s4=new THREE.Vector3(),_y4=new THREE.Vector3(0,1,0),_n4=new THREE.Vector3();
+function hairs(par,c,r,n,k){var im=new THREE.InstancedMesh(SPN,BRM,n);im.frustumCulled=false;
+ for(var i=0;i<n;i++){var u=Math.random()*2-1,a=Math.random()*6.283,sq=Math.sqrt(1-u*u),x=sq*Math.cos(a),y=u,z=sq*Math.sin(a);if(y<-.3){y=-y}
+  _p4.set(c[0]+x*r[0],c[1]+y*r[1],c[2]+z*r[2]);_n4.set(x/r[0],y/r[1],z/r[2]).normalize();_q4.setFromUnitVectors(_y4,_n4);_s4.setScalar(k*rr(.7,1.3));_m4.compose(_p4,_q4,_s4);im.setMatrixAt(i,_m4)}
+ par.add(im)}
+function legHairs(pv,sd,k,ll){var n=7,im=new THREE.InstancedMesh(SPN,BRM,n),a=sd*.55,dx=-Math.sin(a),dy=Math.cos(a),cx=sd*.3*k*ll,cy=-ll*k*.45;im.frustumCulled=false;
+ for(var i=0;i<n;i++){var t=(i/(n-1)-.5)*ll*k*.9;_p4.set(cx+dx*t,cy+dy*t,0);var o=i%3===0?[0,0,1]:i%3===1?[0,0,-1]:[sd*Math.cos(a),sd*Math.sin(a),0];_n4.set(o[0],o[1],o[2]);_q4.setFromUnitVectors(_y4,_n4);_s4.setScalar(k*rr(.8,1.2));_m4.compose(_p4,_q4,_s4);im.setMatrixAt(i,_m4)}
+ pv.add(im)}
 var TY={
- roach:{hp:42,spd:7.5,r:.95,cy:.4,dmg:7,reach:2.1,rate:.9,sc:10,m:"roach",bw:.45,bh:.22,bl:.8,hd:.22,legs:3,ant:1,s:1.4,ll:.5},
- ant:{hp:24,spd:11,r:.7,cy:.4,dmg:4,reach:1.7,rate:.6,sc:8,m:"ant",bw:.22,bh:.2,bl:.38,hd:.22,legs:3,abd:1,s:1.7,ll:.7,ant:1},
- wasp:{hp:36,spd:9,r:.8,fly:2.4,dmg:9,reach:2.2,rate:1.2,sc:20,m:"wasp",bw:.3,bh:.3,bl:.45,hd:.24,legs:3,abd:"st",wings:1,s:1.5,ll:.4,sting:1},
- beet:{hp:300,spd:4.2,r:1.6,cy:.95,dmg:18,reach:3.2,rate:1.6,sc:50,m:"beet",bw:.8,bh:.55,bl:1,hd:.34,legs:3,horn:1,s:1.5,ll:.7,arm:.4},
- b1:{hp:1500,spd:4.6,r:3.4,cy:1.3,dmg:25,reach:6,rate:1.5,sc:600,m:"roachQ",bw:.45,bh:.22,bl:.8,hd:.22,legs:3,ant:1,s:4.2,ll:.5,boss:1,sum:"roach",name:"ملكة الصراصير"},
- b2:{hp:1700,spd:6,r:2.9,fly:4.5,dmg:22,reach:5.5,rate:1.4,sc:700,m:"waspQ",bw:.3,bh:.3,bl:.45,hd:.24,legs:3,abd:"stQ",wings:1,s:4.6,ll:.4,sting:1,boss:1,sum:"wasp",name:"ملكة الدبابير"},
- b3:{hp:2100,spd:7.2,r:3,cy:1.6,dmg:32,reach:6.5,rate:1.4,sc:800,m:"mant",bw:.3,bh:.3,bl:1.1,hd:.26,legs:2,arms:1,s:3.6,ll:.9,boss:1,sum:"ant",name:"السرعوف العملاق"},
- b4:{hp:3400,spd:4.2,r:4.3,cy:2,dmg:42,reach:7.5,rate:1.6,sc:1200,m:"beetK",bw:.8,bh:.55,bl:1,hd:.34,legs:3,horn:1,s:3.2,ll:.7,arm:.5,boss:1,sum:"beet",name:"ملك الجعران"}};
+ roach:{hr:36,hp:42,spd:7.5,r:.95,cy:.4,dmg:7,reach:2.1,rate:.9,sc:10,m:"roach",bw:.45,bh:.22,bl:.8,hd:.22,legs:3,ant:1,s:1.4,ll:.5},
+ ant:{hr:22,hp:24,spd:11,r:.7,cy:.4,dmg:4,reach:1.7,rate:.6,sc:8,m:"ant",bw:.22,bh:.2,bl:.38,hd:.22,legs:3,abd:1,s:1.7,ll:.7,ant:1},
+ wasp:{hr:26,hp:36,spd:9,r:.8,fly:2.4,dmg:9,reach:2.2,rate:1.2,sc:20,m:"wasp",bw:.3,bh:.3,bl:.45,hd:.24,legs:3,abd:"st",wings:1,s:1.5,ll:.4,sting:1},
+ beet:{hr:44,hp:300,spd:4.2,r:1.6,cy:.95,dmg:18,reach:3.2,rate:1.6,sc:50,m:"beet",bw:.8,bh:.55,bl:1,hd:.34,legs:3,horn:1,s:1.5,ll:.7,arm:.4},
+ b1:{hr:70,hp:1500,spd:4.6,r:3.4,cy:1.3,dmg:25,reach:6,rate:1.5,sc:600,m:"roachQ",bw:.45,bh:.22,bl:.8,hd:.22,legs:3,ant:1,s:4.2,ll:.5,boss:1,sum:"roach",name:"ملكة الصراصير"},
+ b2:{hr:60,hp:1700,spd:6,r:2.9,fly:4.5,dmg:22,reach:5.5,rate:1.4,sc:700,m:"waspQ",bw:.3,bh:.3,bl:.45,hd:.24,legs:3,abd:"stQ",wings:1,s:4.6,ll:.4,sting:1,boss:1,sum:"wasp",name:"ملكة الدبابير"},
+ b3:{hr:50,hp:2100,spd:7.2,r:3,cy:1.6,dmg:32,reach:6.5,rate:1.4,sc:800,m:"mant",bw:.3,bh:.3,bl:1.1,hd:.26,legs:2,arms:1,s:3.6,ll:.9,boss:1,sum:"ant",name:"السرعوف العملاق"},
+ b4:{hr:80,hp:3400,spd:4.2,r:4.3,cy:2,dmg:42,reach:7.5,rate:1.6,sc:1200,m:"beetK",bw:.8,bh:.55,bl:1,hd:.34,legs:3,horn:1,s:3.2,ll:.7,arm:.5,boss:1,sum:"beet",name:"ملك الجعران"}};
 function bug(d){
  var g=new THREE.Group(),k=d.s,mb=MT[d.m],L=[],by=d.fly?0:d.cy;
  function part(geo,m,p,s,rot){var o=new THREE.Mesh(geo,m);o.position.set(p[0]*k,p[1]*k+by,p[2]*k);o.scale.set(s[0]*k,s[1]*k,s[2]*k);if(rot)o.rotation.set(rot[0],rot[1],rot[2]);o.castShadow=true;g.add(o);return o}
  part(SPH,mb,[0,0,0],[d.bw,d.bh,d.bl]);
+ if(d.hr)hairs(g,[0,by,0],[d.bw*k,d.bh*k,d.bl*k],d.hr,k);
  part(SPH,mb,[0,.05,d.bl+d.hd*.8],[d.hd,d.hd*.9,d.hd*1.1]);
  part(SPH,MT.eye,[d.hd*.55,.1,d.bl+d.hd*1.4],[d.hd*.22,d.hd*.22,d.hd*.22]);part(SPH,MT.eye,[-d.hd*.55,.1,d.bl+d.hd*1.4],[d.hd*.22,d.hd*.22,d.hd*.22]);
  if(d.abd){var am=d.abd===1?mb:MT[d.abd];part(SPH,am,[0,0,-d.bl-d.bl*1.1],[d.bw*.95,d.bl*1.0,d.bh*.95],[PI/2,0,0])}
@@ -151,7 +168,7 @@ function bug(d){
  if(d.arms){for(var a2=-1;a2<=1;a2+=2){part(CYL,mb,[a2*d.bw*1.1,-.05,d.bl+.6],[.07,.7,.07],[PI/2-.4,0,0]);part(CYL,mb,[a2*d.bw*1.1,-.35,d.bl+1.35],[.06,.5,.06],[.4,0,0])}}
  for(var i=0;i<d.legs;i++)for(var sd=-1;sd<=1;sd+=2){
   var pv=new THREE.Group();pv.position.set(sd*d.bw*.85*k,by,(d.bl*.7-i*d.bl*.7)*k);g.add(pv);
-  var lg=new THREE.Mesh(CYL,MT.leg);lg.scale.set(.05*k,(d.ll||.5)*k,.05*k);lg.position.set(sd*.3*k*d.ll,-d.ll*k*.45,0);lg.rotation.z=sd*.55;lg.castShadow=true;pv.add(lg);
+  var lg=new THREE.Mesh(CYL,MT.leg);lg.scale.set(.05*k,(d.ll||.5)*k,.05*k);lg.position.set(sd*.3*k*d.ll,-d.ll*k*.45,0);lg.rotation.z=sd*.55;lg.castShadow=true;pv.add(lg);legHairs(pv,sd,k,d.ll||.5);
   L.push({p:pv,ph:i*1.7+(sd>0?0:PI)})}
  var W=[];
  if(d.wings){for(var w=-1;w<=1;w+=2){var wp=new THREE.Group();wp.position.set(w*d.bw*.5*k,d.bh*.7*k+by,0);var wg=new THREE.Mesh(new THREE.PlaneGeometry(1,1),MT.wing);wg.scale.set(1.5*k,.6*k,1);wg.position.set(w*.75*k,0,-.1*k);wg.rotation.x=-PI/2;wp.add(wg);g.add(wp);W.push({p:wp,s:w})}}
@@ -196,7 +213,7 @@ function spawn(k,at){var d=TY[k],p=at||spawnPos(d.fly),g=bug(d);S.add(g);
 function buildQueue(){var n=6+stage*2+wave*3;Q=[];for(var i=0;i<n;i++)Q.push(pickType())}
 /* مراحل وموجات */
 function banner(t,sec){var b=$("ban");b.textContent=t;b.style.display="block";cardT=sec;}
-function setLook(s){var L=STG[s],c=new THREE.Color(L.sky);S.background=c;S.fog=new THREE.Fog(c,L.fog[0],L.fog[1]);hemi.intensity=L.hemi;sun.intensity=L.sun;sun.color.setHex(L.sunc);torch.intensity=L.torch;for(var i=0;i<BM.length;i++)BM[i].emissiveIntensity=L.night*1.3}
+function setLook(s){var L=STG[s];for(var mi2=0;mi2<MTL.length;mi2++)MTL[mi2].envMapIntensity=[1,.9,.4,.7][s];var c=new THREE.Color(L.sky);S.background=c;S.fog=new THREE.Fog(c,L.fog[0],L.fog[1]);hemi.intensity=L.hemi;sun.intensity=L.sun;sun.color.setHex(L.sunc);torch.intensity=L.torch;for(var i=0;i<BM.length;i++)BM[i].emissiveIntensity=L.night*1.3}
 function startStage(s,retry){stage=s;wave=1;setLook(s);P.x=0;P.z=0;P.y=1.7;if(s>0&&!retry){P.hp=Math.min(100,P.hp+35);W.res=Math.min(400,W.res+120);CN.res=Math.min(30,CN.res+8)}
  clearEnemies();buildQueue();bossE=null;banner("المرحلة "+(s+1)+": "+STG[s].n+" — "+STG[s].r,3.2);state="card";crates(3)}
 function clearEnemies(){for(var i=0;i<ENM.length;i++)S.remove(ENM[i].g);ENM.length=0;for(i=0;i<PK.length;i++)S.remove(PK[i].m);PK.length=0}
