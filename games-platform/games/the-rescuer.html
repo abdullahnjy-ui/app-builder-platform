@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>المنقذ</title>
+<style>
+:root{--accent:#f59e0b;--bg:#0b1020;--surface:rgba(18,24,44,.9);--danger:#ef4444;--ok:#22c55e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:#fff;font-family:"Noto Naskh Arabic","Droid Arabic Naskh",Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.pad{position:fixed;bottom:18px;width:72px;height:72px;border-radius:50%;border:3px solid #fff;background:rgba(30,41,59,.7);color:#fff;font-size:18px;font-weight:800;font-family:inherit;z-index:4;touch-action:none;padding:0;min-width:0;min-height:0}
+.pad:active,.pad.on{background:rgba(245,158,11,.85);color:#1a1205}
+#bl{left:10px}#br{left:88px}#bj{right:88px}#ba{right:10px;background:rgba(239,68,68,.75)}
+#ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,6,16,.78);z-index:6}
+#ov[hidden]{display:none}
+.card{width:100%;max-width:340px;background:var(--surface);border:2px solid var(--accent);border-radius:16px;padding:20px;text-align:center}
+.card h1{margin:0 0 8px;font-size:28px;color:var(--accent)}
+.card p{margin:0 0 14px;font-size:16px;line-height:1.7;overflow-wrap:anywhere}
+#go{min-height:48px;min-width:160px;padding:8px 24px;border:0;border-radius:12px;background:var(--accent);color:#1a1205;font-size:20px;font-weight:800;font-family:inherit}
+#go:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style></head><body>
+<canvas id="c" aria-label="لعبة المنقذ"></canvas>
+<button class="pad" id="bl" type="button" aria-label="يسار">◀</button>
+<button class="pad" id="br" type="button" aria-label="يمين">▶</button>
+<button class="pad" id="bj" type="button">قفز</button>
+<button class="pad" id="ba" type="button">اضرب</button>
+<div id="ov"><div class="card">
+<h1 id="t">المنقذ</h1>
+<p id="m">سمع مغامر شجاع أن عصابة خطفت طفلة صغيرة وأخفتها في وكرها. ذهب إليها وحده ليعيدها إلى أهلها. اقطع أربع مراحل واهزم زعيم العصابة.</p>
+<button id="go" type="button">ابدأ المغامرة</button>
+</div></div>
+<script>
+(function(){
+var cv=document.getElementById("c"),g=cv.getContext("2d"),ov=document.getElementById("ov");
+var VW=360,VH=640,W=0,H=0,K=1,OX=0,OY=0,GY=470;
+function fit(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;cv.width=W*d;cv.height=H*d;
+ if(W>=H){VW=640;VH=360}else{VW=360;VH=640}GY=Math.round(VH*.72);K=Math.min(W/VW,H/VH);OX=(W-VW*K)/2;OY=(H-VH*K)/2;g.setTransform(d,0,0,d,0,0)}
+window.addEventListener("resize",fit);fit();
+var ST=[
+ {n:"الزقاق",c:["#1e293b","#0f172a"],e:3,boss:0},
+ {n:"المستودع",c:["#3b2f2a","#1c1410"],e:4,boss:0},
+ {n:"السطح",c:["#312e81","#0f0a2e"],e:5,boss:0},
+ {n:"وكر العصابة",c:["#4a1d2e","#1a0a12"],e:2,boss:1}
+];
+var S,in_={l:0,r:0,j:0,a:0},au=null;
+function snd(f,d,v){try{if(!au)au=new (window.AudioContext||window.webkitAudioContext)();var o=au.createOscillator(),q=au.createGain();o.frequency.value=f;o.type="square";q.gain.value=v||.05;q.gain.exponentialRampToValueAtTime(.0001,au.currentTime+d);o.connect(q);q.connect(au.destination);o.start();o.stop(au.currentTime+d)}catch(e){}}
+function mk(stage){return{run:false,t:0,stage:stage,h:{x:VW/2,z:0,vz:0,hp:100,f:1,atk:0,cool:0,hit:0,inv:0,w:0},en:[],pk:[],left:ST[stage].e,boss:ST[stage].boss,sp:.8,clr:0,fx:[]}}
+S=mk(0);
+function spawn(isBoss){var side=Math.random()<.5?-1:1;S.en.push({x:side<0?-30:VW+30,hp:isBoss?130:30,mx:isBoss?130:30,f:-side,st:"walk",t:0,boss:isBoss,dead:0,w:Math.random()*6,sp:(isBoss?62:48)+S.stage*9})}
+function start(stage){mode="play";S=mk(stage);S.run=true;ov.hidden=true}
+function show(t,m,b){document.getElementById("t").textContent=t;document.getElementById("m").textContent=m;document.getElementById("go").textContent=b;ov.hidden=false}
+var mode="start";
+document.getElementById("go").addEventListener("click",function(){
+ if(mode==="start"||mode==="win"){start(0)}else if(mode==="lose"){start(S.stage)}
+ snd(440,.12)});
+function hold(id,k){var b=document.getElementById(id);
+ function on(e){e.preventDefault();in_[k]=1;b.classList.add("on");if(k==="j"||k==="a"){S["p"+k]=1}}
+ function off(){in_[k]=0;b.classList.remove("on")}
+ b.addEventListener("pointerdown",on);b.addEventListener("pointerup",off);b.addEventListener("pointercancel",off);b.addEventListener("pointerleave",off);
+ b.addEventListener("contextmenu",function(e){e.preventDefault()})}
+hold("bl","l");hold("br","r");hold("bj","j");hold("ba","a");
+var KM={ArrowLeft:"l",KeyA:"l",ArrowRight:"r",KeyD:"r",ArrowUp:"j",KeyW:"j",Space:"j",KeyJ:"a",KeyK:"a",KeyX:"a"};
+window.addEventListener("keydown",function(e){var k=KM[e.code];if(!k)return;e.preventDefault();if(!in_[k]&&(k==="j"||k==="a"))S["p"+k]=1;in_[k]=1});
+window.addEventListener("keyup",function(e){var k=KM[e.code];if(k)in_[k]=0});
+function hurtHero(d,from){var h=S.h;if(h.inv>0||h.z>34)return;h.hp-=d;h.hit=.3;h.inv=.7;h.x+=(h.x<from?-1:1)*16;snd(120,.2,.08);
+ if(h.hp<=0){h.hp=0;S.run=false;mode="lose";show("سقط المغامر","لا بأس، قم وحاول مرة أخرى. ستبدأ من المرحلة «"+ST[S.stage].n+"».","حاول مرة أخرى")}}
+function update(dt){
+ S.t+=dt;if(!S.run)return;var h=S.h,i;
+ h.inv-=dt;h.hit-=dt;h.cool-=dt;if(h.atk>0)h.atk-=dt;
+ var mv=in_.r-in_.l;if(mv&&h.hit<=0){h.x+=mv*150*dt;h.f=mv;h.w+=dt}
+ h.x=Math.max(18,Math.min(VW-18,h.x));
+ if(S.pj&&h.z<=0){h.vz=430;snd(500,.08)}S.pj=0;
+ if(h.z>0||h.vz>0){h.z+=h.vz*dt;h.vz-=1300*dt;if(h.z<=0){h.z=0;h.vz=0}}
+ if(S.pa&&h.cool<=0&&h.hit<=0){h.atk=.2;h.cool=.34;snd(300,.07,.06);
+  for(i=0;i<S.en.length;i++){var e=S.en[i];if(e.dead)continue;var dx=(e.x-h.x)*h.f;
+   if(dx>-8&&dx<(e.boss?70:58)&&h.z<50){e.hp-=10;e.st="hit";e.t=.28;e.x+=h.f*(e.boss?8:20);S.fx.push({x:e.x,t:0});snd(200,.09,.07);
+    if(e.hp<=0){e.dead=.001;if(!e.boss&&Math.random()<.3)S.pk.push({x:e.x})}}}}
+ S.pa=0;
+ S.sp-=dt;var alive=0;for(i=0;i<S.en.length;i++)if(!S.en[i].dead)alive++;
+ if(S.sp<=0&&alive<3){if(S.boss){spawn(true);S.boss=0}else if(S.left>0){spawn(false);S.left--}S.sp=1.3}
+ for(i=S.en.length-1;i>=0;i--){e=S.en[i];
+  if(e.dead){e.dead+=dt;if(e.dead>.6)S.en.splice(i,1);continue}
+  e.t-=dt;e.w+=dt*6;var d=h.x-e.x;
+  if(e.st==="walk"){e.f=d>0?1:-1;if(Math.abs(d)>36)e.x+=e.f*e.sp*dt;
+   else if(e.t<=0&&h.z<30){e.st="wind";e.t=.55}}
+  else if(e.st==="wind"){if(e.t<=0){if(Math.abs(h.x-e.x)<(e.boss?60:50))hurtHero(e.boss?14:8,e.x);e.st="rest";e.t=.7}}
+  else if(e.st==="rest"||e.st==="hit"){if(e.t<=0){e.st="walk";e.t=.2}}}
+ for(i=S.pk.length-1;i>=0;i--)if(Math.abs(S.pk[i].x-h.x)<24&&h.z<30){S.pk.splice(i,1);h.hp=Math.min(100,h.hp+20);snd(700,.15,.06)}
+ for(i=S.fx.length-1;i>=0;i--){S.fx[i].t+=dt;if(S.fx[i].t>.25)S.fx.splice(i,1)}
+ alive=0;for(i=0;i<S.en.length;i++)if(!S.en[i].dead)alive++;
+ if(!S.left&&!S.boss&&!alive&&S.run){
+  if(S.stage>=ST.length-1){S.run=false;mode="win";snd(880,.4,.08);show("أنقذت الطفلة!","هزم المغامر زعيم العصابة، وفتح القفص، وأخذ الطفلة بين ذراعيه. عادت الطفلة إلى أهلها سالمة، وانتهت المغامرة بنجاح.","العب من جديد")}
+  else{S.clr+=dt;if(S.clr>1.8){var hp=Math.min(100,S.h.hp+25),n=S.stage+1;S=mk(n);S.h.hp=hp;S.run=true;snd(660,.25,.07)}}}
+}
+function man(x,z,s,f,c,t,o){
+ var y=GY-z,sw=o.walk?Math.sin(t*12)*s*.09:0;
+ g.save();g.globalAlpha=o.a==null?1:o.a;
+ g.fillStyle="rgba(0,0,0,.35)";g.beginPath();g.ellipse(x,GY+2,s*.22,4,0,0,6.283);g.fill();
+ g.translate(x,y);g.scale(f,1);
+ if(o.flash)g.globalAlpha*=.55;
+ g.fillStyle=c.l;g.fillRect(-s*.13+sw,-s*.42,s*.11,s*.42);g.fillRect(s*.02-sw,-s*.42,s*.11,s*.42);
+ g.fillStyle=c.b;g.fillRect(-s*.18,-s*.78,s*.36,s*.4);
+ g.fillStyle=c.k;g.beginPath();g.arc(0,-s*.9,s*.13,0,6.283);g.fill();
+ g.fillStyle=c.h;g.fillRect(-s*.13,-s*1.04,s*.26,s*.08);
+ if(c.m){g.fillStyle=c.m;g.fillRect(-s*.13,-s*.92,s*.26,s*.06)}
+ g.fillStyle="#111";g.fillRect(s*.05,-s*.92,s*.04,s*.04);
+ g.fillStyle=c.k;var ext=o.atk?s*.5:o.wind?-s*.1:s*.12,ay=o.wind?-s*1.0:-s*.68;
+ g.fillRect(s*.14,ay,ext+s*.08,s*.1);g.fillRect(-s*.24,-s*.7,s*.07,s*.28);
+ g.restore();
+}
+var HC={k:"#f2c9a0",b:"#2563eb",l:"#1e293b",h:"#5b3a1e",m:"#f59e0b"};
+var EC={k:"#d9a877",b:"#3f3f46",l:"#18181b",h:"#18181b",m:"#dc2626"};
+var BC={k:"#c48b63",b:"#6d28d9",l:"#1f1147",h:"#0a0a0a",m:"#facc15"};
+function draw(){
+ g.clearRect(0,0,W,H);g.fillStyle="#000";g.fillRect(0,0,W,H);
+ g.save();g.translate(OX,OY);g.scale(K,K);g.beginPath();g.rect(0,0,VW,VH);g.clip();
+ var st=ST[S.stage],gr=g.createLinearGradient(0,0,0,GY);gr.addColorStop(0,st.c[0]);gr.addColorStop(1,st.c[1]);
+ g.fillStyle=gr;g.fillRect(0,0,VW,VH);
+ var i;g.fillStyle="rgba(255,255,255,.07)";
+ for(i=0;i<7;i++){var bw=44+(i*17)%30,bh=90+(i*53)%110;g.fillRect(i*(VW/6.2)+6,GY-bh,bw,bh)}
+ g.fillStyle="rgba(250,204,21,.35)";for(i=0;i<7;i++){g.fillRect(i*(VW/6.2)+14,GY-70-(i*29)%50,8,10)}
+ if(S.stage===3){var gx=VW-52;g.fillStyle="#f9a8d4";g.fillRect(gx-8,GY-44,16,28);g.fillStyle="#f2c9a0";g.beginPath();g.arc(gx,GY-52,8,0,6.283);g.fill();g.fillStyle="#3b2412";g.fillRect(gx-8,GY-62,16,6);g.fillStyle="#f9a8d4";g.fillRect(gx-6,GY-16,4,16);g.fillRect(gx+2,GY-16,4,16);
+  if(mode!=="win"){g.strokeStyle="#9ca3af";g.lineWidth=3;for(i=0;i<5;i++){g.beginPath();g.moveTo(gx-28+i*14,GY-80);g.lineTo(gx-28+i*14,GY);g.stroke()}g.beginPath();g.moveTo(gx-30,GY-80);g.lineTo(gx+30,GY-80);g.stroke()}}
+ g.fillStyle="#2a2f3a";g.fillRect(0,GY,VW,VH-GY);g.fillStyle="#3b4252";g.fillRect(0,GY,VW,5);
+ for(i=0;i<S.pk.length;i++){g.fillStyle="#22c55e";g.fillRect(S.pk[i].x-9,GY-18,18,18);g.fillStyle="#fff";g.fillRect(S.pk[i].x-2,GY-15,4,12);g.fillRect(S.pk[i].x-6,GY-11,12,4)}
+ for(i=0;i<S.en.length;i++){var e=S.en[i];man(e.x,0,e.boss?118:88,e.f,e.boss?BC:EC,e.w,{walk:e.st==="walk",wind:e.st==="wind",flash:e.st==="hit",a:e.dead?Math.max(0,1-e.dead/.6):1})}
+ var h=S.h;man(h.x,h.z,92,h.f,HC,h.w*1.6,{walk:!!(in_.l||in_.r)&&h.z<=0,atk:h.atk>0,flash:h.hit>0||(h.inv>0&&Math.floor(S.t*20)%2===0)});
+ for(i=0;i<S.fx.length;i++){var x=S.fx[i];g.strokeStyle="rgba(253,224,71,"+(1-x.t*4)+")";g.lineWidth=3;g.beginPath();g.arc(x.x,GY-50,8+x.t*70,0,6.283);g.stroke()}
+ g.fillStyle="rgba(0,0,0,.5)";g.fillRect(10,10,124,16);g.fillStyle=S.h.hp>35?"#22c55e":"#ef4444";g.fillRect(12,12,120*S.h.hp/100,12);
+ g.fillStyle="#fff";g.font="700 15px sans-serif";g.textAlign="center";g.fillText("المرحلة "+(S.stage+1)+": "+st.n,VW/2+40,22);
+ for(i=0;i<S.en.length;i++){if(S.en[i].boss&&!S.en[i].dead){var b=S.en[i];g.fillStyle="rgba(0,0,0,.5)";g.fillRect(VW/2-80,36,160,12);g.fillStyle="#a855f7";g.fillRect(VW/2-78,38,156*Math.max(0,b.hp)/b.mx,8);g.fillStyle="#fff";g.font="700 12px sans-serif";g.fillText("زعيم العصابة",VW/2,62)}}
+ if(S.clr>0){g.fillStyle="#fde047";g.font="800 26px sans-serif";g.fillText("أحسنت! المرحلة التالية",VW/2,VH*.32)}
+ g.restore();
+}
+var last=0;
+function loop(ts){var dt=Math.min(.05,(ts-last)/1000||0);last=ts;update(dt);if(!S.run)S.t+=dt;draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script></body></html>
