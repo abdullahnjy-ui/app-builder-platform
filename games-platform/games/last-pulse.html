@@ -48,7 +48,7 @@ function addCrack(){
   for(j=0;j<S.orbs.length;j++)if(Math.abs(S.orbs[j].s-s)<26)ok=false;
   if(ok){S.gaps.push({s:s,st:"warn",t:0});return}}
 }
-function fall(o){S.falls.push({x:at(o.s).x,y:at(o.s).y,vy:40,a:1});S.lost++;snd(150,.3,.09);if(S.lost>=5)over()}
+function fall(o){if(!S.run)return;S.falls.push({x:at(o.s).x,y:at(o.s).y,vy:40,a:1});S.lost++;snd(150,.3,.09);if(S.lost>=5)over()}
 function over(){
  S.run=false;
  if(S.score>best){best=S.score;try{localStorage.setItem("lastpulse_best",String(best))}catch(e){}}
