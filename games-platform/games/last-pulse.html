@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>النبض الأخير</title>
+<style>
+:root{--accent:#5eead4;--bg:#070a1a;--surface:rgba(16,22,48,.86);--gold:#fbbf24;--danger:#fb7185}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:#fff;font-family:"Noto Naskh Arabic","Droid Arabic Naskh",Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,6,16,.72);z-index:5}
+#ov[hidden]{display:none}
+.card{width:100%;max-width:340px;background:var(--surface);border:2px solid var(--accent);border-radius:16px;padding:20px;text-align:center}
+.card h1{margin:0 0 8px;font-size:28px;color:var(--accent)}
+.card p{margin:0 0 12px;font-size:16px;line-height:1.7;overflow-wrap:anywhere}
+.card small{display:block;margin-bottom:12px;font-size:14px;color:#b6c2e8}
+button{min-height:48px;min-width:160px;padding:8px 24px;border:0;border-radius:12px;background:var(--accent);color:#04121a;font-size:20px;font-weight:800;font-family:inherit}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style></head><body>
+<canvas id="c" aria-label="لعبة النبض الأخير"></canvas>
+<div id="ov"><div class="card">
+<h1 id="t">النبض الأخير</h1>
+<p id="m">كرات الطاقة تسير على المسار الزجاجي نحو البوابة الذهبية. عندما ينكسر المسار وتظهر حلقة برتقالية، <b>المس مكان الكسر</b> لإصلاحه قبل أن تسقط الكرات.</p>
+<small id="s">لديك 3 نبضات، وتعود واحدة كل بضع ثوانٍ. تسقط 5 كرات وتنتهي اللعبة.</small>
+<button id="go" type="button">ابدأ اللعب</button>
+</div></div>
+<script>
+(function(){
+var cv=document.getElementById("c"),g=cv.getContext("2d");
+var VW=360,VH=640,W=0,H=0,K=1,OX=0,OY=0;
+function fit(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;cv.width=W*d;cv.height=H*d;K=Math.min(W/VW,H/VH);OX=(W-VW*K)/2;OY=(H-VH*K)/2;g.setTransform(d,0,0,d,0,0)}
+window.addEventListener("resize",fit);fit();
+var P=[[30,90],[300,90],[300,190],[60,190],[60,290],[300,290],[300,390],[60,390],[60,490],[60,560],[290,560]];
+var CL=[0],L=0,i;
+for(i=1;i<P.length;i++){L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);CL.push(L)}
+function at(s){s=Math.max(0,Math.min(L,s));var k=1;while(k<CL.length-1&&CL[k]<s)k++;var a=P[k-1],b=P[k],f=(s-CL[k-1])/(CL[k]-CL[k-1]||1);return{x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,a:Math.atan2(b[1]-a[1],b[0]-a[0])}}
+var stars=[];for(i=0;i<60;i++)stars.push([Math.random()*VW,Math.random()*VH,Math.random()*1.4+.3,Math.random()*6]);
+var S,best=0;
+try{best=+localStorage.getItem("lastpulse_best")||0}catch(e){}
+function fresh(){return{run:false,t:0,orbs:[],falls:[],gaps:[],fx:[],score:0,lost:0,lvl:1,got:0,ch:3,chT:0,spawn:0,crack:2,burst:0}}
+S=fresh();
+var au=null;
+function snd(f,d,v){try{if(!au)au=new (window.AudioContext||window.webkitAudioContext)();var o=au.createOscillator(),q=au.createGain();o.frequency.value=f;o.type="sine";q.gain.value=v||.08;q.gain.exponentialRampToValueAtTime(.0001,au.currentTime+d);o.connect(q);q.connect(au.destination);o.start();o.stop(au.currentTime+d)}catch(e){}}
+function speed(){return 105+S.lvl*9}
+function addCrack(){
+ if(S.gaps.length>=3)return;
+ for(var n=0;n<12;n++){var s=140+Math.random()*(L-300),ok=true;
+  for(var j=0;j<S.gaps.length;j++)if(Math.abs(S.gaps[j].s-s)<90)ok=false;
+  for(j=0;j<S.orbs.length;j++)if(Math.abs(S.orbs[j].s-s)<26)ok=false;
+  if(ok){S.gaps.push({s:s,st:"warn",t:0});return}}
+}
+function fall(o){if(!S.run)return;S.falls.push({x:at(o.s).x,y:at(o.s).y,vy:40,a:1});S.lost++;snd(150,.3,.09);if(S.lost>=5)over()}
+function over(){
+ S.run=false;
+ if(S.score>best){best=S.score;try{localStorage.setItem("lastpulse_best",String(best))}catch(e){}}
+ document.getElementById("t").textContent="انتهى النبض";
+ document.getElementById("m").textContent="وصلت "+S.got+" كرة إلى البوابة، ونتيجتك "+S.score+" نقطة.";
+ document.getElementById("s").textContent="أفضل نتيجة: "+best;
+ document.getElementById("go").textContent="العب مرة أخرى";
+ document.getElementById("ov").hidden=false;
+}
+function update(dt){
+ if(!S.run)return;
+ S.t+=dt;
+ S.chT+=dt;if(S.ch<3&&S.chT>=3.5){S.ch++;S.chT=0}if(S.ch>=3)S.chT=0;
+ S.spawn-=dt;if(S.spawn<=0){S.orbs.push({s:0});S.spawn=Math.max(.35,.75-S.lvl*.03)}
+ S.crack-=dt;if(S.crack<=0){addCrack();S.crack=Math.max(1.3,3.6-S.lvl*.28)}
+ for(var j=S.gaps.length-1;j>=0;j--){var q=S.gaps[j];q.t+=dt;
+  if(q.st==="warn"&&q.t>1.3){q.st="open";q.t=0}
+  else if(q.st==="open"&&q.t>4){q.st="done";q.t=0}
+  else if(q.st==="sealed"&&q.t>3.5){q.st="done"}
+  if(q.st==="done")S.gaps.splice(j,1)}
+ for(j=S.orbs.length-1;j>=0;j--){var o=S.orbs[j];o.s+=speed()*dt;
+  var dead=false;
+  for(var k=0;k<S.gaps.length;k++){var z=S.gaps[k];if(z.st==="open"&&Math.abs(o.s-z.s)<16){dead=true;break}}
+  if(dead){fall(o);S.orbs.splice(j,1);continue}
+  if(o.s>=L){S.orbs.splice(j,1);S.got++;S.score+=10;S.burst=.5;snd(660+S.lvl*20,.2,.07);
+   if(S.got%12===0){S.lvl++;snd(880,.4,.09)}}}
+ for(j=S.falls.length-1;j>=0;j--){var f=S.falls[j];f.vy+=520*dt;f.y+=f.vy*dt;f.a-=dt*1.2;if(f.a<=0)S.falls.splice(j,1)}
+ for(j=S.fx.length-1;j>=0;j--){var e=S.fx[j];e.t+=dt;if(e.t>.5)S.fx.splice(j,1)}
+ if(S.burst>0)S.burst-=dt;
+}
+function press(px,py){
+ if(!S.run)return;
+ var x=(px-OX)/K,y=(py-OY)/K,bi=-1,bd=56;
+ for(var j=0;j<S.gaps.length;j++){var q=S.gaps[j];if(q.st!=="warn"&&q.st!=="open")continue;var p=at(q.s),d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;bi=j}}
+ if(bi<0||S.ch<1)return;
+ S.ch--;S.gaps[bi].st="sealed";S.gaps[bi].t=0;S.fx.push({x:at(S.gaps[bi].s).x,y:at(S.gaps[bi].s).y,t:0});snd(520,.18,.08);
+}
+cv.addEventListener("pointerdown",function(e){e.preventDefault();press(e.clientX,e.clientY)});
+document.getElementById("go").addEventListener("click",function(){S=fresh();S.run=true;document.getElementById("ov").hidden=true;snd(440,.15,.06)});
+function sphere(x,y,r,h,al){
+ var gr=g.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);
+ gr.addColorStop(0,"rgba(255,255,255,"+al+")");gr.addColorStop(.45,"hsla("+h+",90%,65%,"+al*.75+")");gr.addColorStop(1,"hsla("+h+",90%,40%,"+al*.35+")");
+ g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,6.283);g.fill();
+ g.strokeStyle="rgba(200,245,255,"+al*.8+")";g.lineWidth=1.5;g.stroke();
+}
+function trackPath(){g.beginPath();g.moveTo(P[0][0],P[0][1]);for(var j=1;j<P.length;j++)g.lineTo(P[j][0],P[j][1])}
+function draw(){
+ g.clearRect(0,0,W,H);g.fillStyle="#070a1a";g.fillRect(0,0,W,H);
+ g.save();g.translate(OX,OY);g.scale(K,K);
+ var n;for(n=0;n<stars.length;n++){var st=stars[n];g.globalAlpha=.4+.4*Math.sin(S.t*1.5+st[3]);g.fillStyle="#cfe3ff";g.fillRect(st[0],st[1],st[2],st[2])}g.globalAlpha=1;
+ g.lineJoin="round";g.lineCap="round";
+ trackPath();g.strokeStyle="rgba(167,139,250,.55)";g.lineWidth=40;g.stroke();
+ trackPath();g.strokeStyle="rgba(94,234,212,.5)";g.lineWidth=36;g.stroke();
+ trackPath();g.strokeStyle="#0d1530";g.lineWidth=32;g.stroke();
+ trackPath();g.strokeStyle="rgba(150,210,255,.12)";g.lineWidth=26;g.stroke();
+ var e=at(L),pu=.5+.5*Math.sin(S.t*4);
+ var gl=g.createRadialGradient(e.x,e.y,4,e.x,e.y,60+S.burst*60);gl.addColorStop(0,"rgba(251,191,36,.9)");gl.addColorStop(1,"rgba(251,191,36,0)");
+ g.fillStyle=gl;g.beginPath();g.arc(e.x,e.y,60+S.burst*60,0,6.283);g.fill();
+ g.strokeStyle="#fde68a";g.lineWidth=3;g.beginPath();g.arc(e.x,e.y,18+pu*4,0,6.283);g.stroke();
+ for(n=0;n<S.gaps.length;n++){var q=S.gaps[n],p=at(q.s);
+  g.save();g.translate(p.x,p.y);g.rotate(p.a);
+  if(q.st==="open"){g.fillStyle="#070a1a";g.fillRect(-16,-22,32,44);g.fillStyle="#a78bfa";g.fillRect(-16,-22,3,44);g.fillRect(13,-22,3,44)}
+  else if(q.st==="sealed"){g.fillStyle="rgba(94,234,212,"+(.9-q.t*.15)+")";g.fillRect(-18,-18,36,36)}
+  g.restore();
+  if(q.st==="warn"||q.st==="open"){g.strokeStyle=q.st==="warn"?"#fb923c":"#fb7185";g.lineWidth=3;g.globalAlpha=.5+.5*Math.sin(S.t*12);g.beginPath();g.arc(p.x,p.y,26+(q.st==="warn"?(1.3-q.t)*8:0),0,6.283);g.stroke();g.globalAlpha=1}}
+ for(n=0;n<S.orbs.length;n++){var o=S.orbs[n],a=at(o.s);
+  if(n>0&&Math.abs(S.orbs[n-1].s-o.s)<34){var b=at(S.orbs[n-1].s);g.strokeStyle="rgba(94,234,212,.6)";g.lineWidth=3;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}
+  sphere(a.x,a.y,11,185+S.lvl*12,1)}
+ for(n=0;n<S.falls.length;n++){var f=S.falls[n];sphere(f.x,f.y,11,350,Math.max(0,f.a))}
+ for(n=0;n<S.fx.length;n++){var x=S.fx[n];g.strokeStyle="rgba(94,234,212,"+(1-x.t*2)+")";g.lineWidth=4;g.beginPath();g.arc(x.x,x.y,20+x.t*90,0,6.283);g.stroke()}
+ g.fillStyle="#fff";g.font="700 16px sans-serif";g.textAlign="right";
+ g.fillText("النتيجة "+S.score,VW-12,24);
+ g.textAlign="center";g.fillText("المستوى "+S.lvl,VW/2,24);
+ g.textAlign="left";g.fillText("سقطت "+S.lost+" / 5",12,24);
+ for(n=0;n<3;n++){g.beginPath();g.arc(VW/2-24+n*24,VH-26,9,0,6.283);g.fillStyle=n<S.ch?"#5eead4":"rgba(94,234,212,.15)";g.fill();g.strokeStyle="#5eead4";g.lineWidth=2;g.stroke()}
+ g.restore();
+}
+var last=0;
+function loop(ts){var dt=Math.min(.05,(ts-last)/1000||0);last=ts;update(dt);if(!S.run)S.t+=dt;draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script></body></html>

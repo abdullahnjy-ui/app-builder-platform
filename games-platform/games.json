@@ -6,6 +6,7 @@
  ],
  "games": [
   {"id":"air-war","file":"games/air-war.html","category":"war","title":"حرب الطائرات","desc":"قُد مقاتلتك فوق البحر وواجه خمس موجات من الطائرات المعادية، وفي الأخيرة زعيم كبير.","engine":"three"},
-  {"id":"monster-city","file":"games/monster-city.html","category":"war","title":"مدينة الوحوش","desc":"غزت الوحوش المدينة! دافع عن قلب المدينة بسلاحك من منظور الشخص، واصمد أمام موجات من ثلاثة أنواع من الوحوش وزعيم كل خمس موجات.","engine":"three"}
+  {"id":"monster-city","file":"games/monster-city.html","category":"war","title":"مدينة الوحوش","desc":"غزت الوحوش المدينة! دافع عن قلب المدينة بسلاحك من منظور الشخص، واصمد أمام موجات من ثلاثة أنواع من الوحوش وزعيم كل خمس موجات.","engine":"three"},
+  {"id":"last-pulse","file":"games/last-pulse.html","category":"adventure","title":"النبض الأخير","desc":"كرات طاقة تسير على مسار زجاجي نحو البوابة الذهبية. المس أماكن الكسر لإصلاحها بنبضاتك القليلة قبل أن تسقط الكرات."}
  ]
 }
